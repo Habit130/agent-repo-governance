@@ -25,8 +25,9 @@ class VersionThreeRendered(support.TempDirCase):
         with open(confirmed, "w") as handle:
             json.dump(dict(materialized.tally_fixture()["confirmed"], review_bots=V3_REVIEW_BOTS), handle)
         code, facts = support.govern([
-            "render", "--version", str(self.VERSION), "--allow-unreleased", "--dest", self.dest,
-            "--repository", "Habit130/tally", "--default-branch", "main", "--confirmed", confirmed,
+            "render", "--store", support.REAL_STORE, "--version", str(self.VERSION), "--allow-unreleased",
+            "--dest", self.dest, "--repository", "Habit130/tally", "--default-branch", "main",
+            "--confirmed", confirmed,
         ])
         self.assertEqual(code, 0, facts)
 

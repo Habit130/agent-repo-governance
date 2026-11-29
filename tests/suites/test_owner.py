@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 import unittest
 
+import draft_counterparts
 import machine_support as ms
 import owner_support as ow
 import support
@@ -54,31 +55,56 @@ class OwnerCase(support.TempDirCase):
 class SeamD(OwnerCase):
     """Filled below: one test per case file."""
 
+    DRAFT_CASE_VERSIONS = {}
+
+
+def _assert_seam_case(self, result, case):
+    self.assert_safe(result)
+    expected = [(write[0], write[1]) for write in case.get("writes", [])]
+    self.assertEqual(ow.writes(result["log"]), expected, result["out"])
+    self.assertEqual([list(line) for line in ow.report_lines(result["out"])], case["report"], result["out"])
+    self.assertEqual(result["code"], case["exit"], result["out"])
+    if "accepted" in case:
+        with open(os.path.join(os.path.dirname(result["scratch"]), "gh.json")) as handle:
+            calls = json.load(handle)["calls"]
+        accepted = [entry for entry in result["log"] if calls[entry["call"]]["exit"] == 0]
+        self.assertEqual(ow.writes(accepted), [tuple(w) for w in case["accepted"]])
+        self.assertIn(case["total"], result["out"].splitlines()[-1])
+        for status, subject, detail in case["items"]:
+            line, = (s for s in result["out"].splitlines() if s.startswith("[%s] %s：" % (status, subject)))
+            self.assertIn(detail, line)
+
 
 def _add_case(name, case):
     def test(self):
         result = self.run_case(case)
-        self.assert_safe(result)
-        expected = [(write[0], write[1]) for write in case.get("writes", [])]
-        self.assertEqual(ow.writes(result["log"]), expected, result["out"])
-        self.assertEqual([list(line) for line in ow.report_lines(result["out"])], case["report"], result["out"])
-        self.assertEqual(result["code"], case["exit"], result["out"])
-        if "accepted" in case:
-            with open(os.path.join(os.path.dirname(result["scratch"]), "gh.json")) as handle:
-                calls = json.load(handle)["calls"]
-            accepted = [entry for entry in result["log"] if calls[entry["call"]]["exit"] == 0]
-            self.assertEqual(ow.writes(accepted), [tuple(w) for w in case["accepted"]])
-            self.assertIn(case["total"], result["out"].splitlines()[-1])
-            for status, subject, detail in case["items"]:
-                line, = (s for s in result["out"].splitlines() if s.startswith("[%s] %s：" % (status, subject)))
-                self.assertIn(detail, line)
+        _assert_seam_case(self, result, case)
 
     test.__doc__ = "owner case %s" % name
     setattr(SeamD, "test_" + re.sub(r"[^A-Za-z0-9]+", "_", name), test)
 
 
-for _name, _case in ow.cases():
+def _add_draft_case(name, case, draft):
+    def test(self):
+        draft_case = dict(case, version=draft)
+        result = self.run_case(draft_case)
+        _assert_seam_case(self, result, draft_case)
+
+    if draft is None:
+        test = unittest.skip("store has no draft")(test)
+    method_name = "test_draft_" + re.sub(r"[^A-Za-z0-9]+", "_", name)
+    test.__doc__ = "draft owner case %s (version %s)" % (name, draft)
+    setattr(SeamD, method_name, test)
+    SeamD.DRAFT_CASE_VERSIONS[name] = (method_name, draft)
+
+
+_owner_cases = list(ow.cases())
+_owner_source_version = draft_counterparts.owner_counterpart_source_version(_owner_cases)
+_draft_version = draft_counterparts.draft_version()
+for _name, _case in _owner_cases:
     _add_case(_name, _case)
+    if _owner_source_version is not None and _case.get("version", 1) == _owner_source_version:
+        _add_draft_case(_name, _case, _draft_version)
 
 
 class Report(OwnerCase):

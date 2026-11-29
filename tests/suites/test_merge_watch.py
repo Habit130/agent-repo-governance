@@ -28,12 +28,22 @@ import tempfile
 import unittest
 from unittest import mock
 
+import draft_counterparts
 import materialized
 from merge_watch_states import ReviewGrammarCases
 from merge_watch_history import EARLY, LATE, HistoricalEvidence, RecordedMerge, load_v4_case_for_v5  # noqa: F401
 from merge_watch_push import PushAndOpenRecords
-from merge_watch_declarations import SummaryDeclarations, VersionSixConsolidatedDeclarations  # noqa: F401
-from merge_watch_companion import CompanionInventory, CompanionReviewer, VersionSixCompanionInventory  # noqa: F401
+from merge_watch_declarations import (  # noqa: F401
+    DraftConsolidatedDeclarations,
+    SummaryDeclarations,
+    VersionSixConsolidatedDeclarations,
+)
+from merge_watch_companion import (  # noqa: F401
+    CompanionInventory,
+    CompanionReviewer,
+    DraftCompanionInventory,
+    VersionSixCompanionInventory,
+)
 import support
 from govlib import render, store
 from standins import environment
@@ -1128,15 +1138,16 @@ class VersionSixHistoricalPolicy(RecordedMerge):
         self.assertEqual(doc.count("Every merge-time fact is read at merge or reported INCOMPLETE."), 1)
 
     def test_inherited_evidence_on_v5_and_v6_bases_and_unknown_future_base(self):
-        for version in (5, 6):
+        for version in range(5, self.VERSION + 1):
             with self.subTest(version=version):
                 self.api[self.record_path] = self.record.replace("version: 5", f"version: {version}")
                 self.replay()
                 status = self.statuses.pop()
                 self.replay(missing=("reviewer",))
                 self.statuses.append(status)
-        self.api[self.record_path] = self.record.replace("version: 5", "version: 7")
-        self.replay(incomplete="unsupported historical version 7")
+        future = self.VERSION + 1
+        self.api[self.record_path] = self.record.replace("version: 5", f"version: {future}")
+        self.replay(incomplete=f"unsupported historical version {future}")
 
 
     pair_handlers = {
@@ -1163,6 +1174,13 @@ def _register_merge_time_pair(fact):
 
 for _fact in VersionSixHistoricalPolicy.case_pairs:
     _register_merge_time_pair(_fact)
+
+
+DraftHistoricalPolicy = draft_counterparts.draft_class(
+    VersionSixHistoricalPolicy,
+    name="DraftHistoricalPolicy",
+    exclude=("test_merge_watch_contract_uses_policy_homes",),
+)
 
 
 class VersionFivePush(PushAndOpenRecords, support.TempDirCase):

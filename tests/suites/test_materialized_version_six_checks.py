@@ -1,5 +1,6 @@
 """Version six's Checks first instructions and effective protection audit."""
 
+import draft_counterparts
 from branch_rules_recording import replay_branch_rules
 from materialized_version_support import VersionThreeRendered, flat, level_three_section
 
@@ -22,3 +23,13 @@ class VersionSixProtectionAudit(VersionThreeRendered):
         self.assertNotIn("Product checks retain their configured publishers", step_three)
         self.assertIn("missing confirmed check or wrong gate publisher, have habit rerun the owner script",
                       flat(step_four))
+
+
+DraftProtectionAudit = draft_counterparts.draft_class(
+    VersionSixProtectionAudit,
+    name="DraftProtectionAudit",
+    methods=(
+        "test_gate_has_every_confirmed_check_from_the_default_branch",
+        "test_existing_effective_branch_rules_cases_keep_their_verdicts",
+    ),
+)

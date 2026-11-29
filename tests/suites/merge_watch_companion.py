@@ -8,6 +8,7 @@ import sys
 import types
 from unittest import mock
 
+import draft_counterparts
 import support
 from govlib import render, store, storedform
 import materialized
@@ -189,14 +190,14 @@ class VersionSixCompanionInventory(RecordedMerge):
 
     def setUp(self):
         super().setUp()
-        self.record = self.record.replace("version: 5", "version: 6")
+        self.record = self.record.replace("version: 5", f"version: {self.VERSION}")
         self.api[self.record_path] = self.record
         self.change = case_file("v5/companion-change.json")["comparison"]
         self.api[self.change_path] = self.change
         self.declare("medium", "bot-1=clear(copilot)")
 
     def test_qualified_files_follow_the_v6_manifest(self):
-        manifest = json.loads(Path(support.REAL_STORE, "6", "manifest.json").read_text())
+        manifest = json.loads(Path(support.REAL_STORE, str(self.VERSION), "manifest.json").read_text())
         for entry in manifest["templates"]:
             with self.subTest(path=entry["path"]):
                 status = "removed" if entry["class"] == "record" else "added"
@@ -204,13 +205,19 @@ class VersionSixCompanionInventory(RecordedMerge):
                 self.replay(missing=() if entry["class"] == "skeleton" else ("merge-summary",))
 
     def test_v6_rendered_audit_keeps_the_v5_inventory_on_a_v5_base(self):
-        self.api[self.record_path] = self.record.replace("version: 6", "version: 5")
+        self.api[self.record_path] = self.record.replace(f"version: {self.VERSION}", "version: 5")
         for path, missing in ((".github/governance/handoff_recheck.py", ()),
                               ("docs/agents/class-retro.md", ()),
                               ("docs/agents/review.md", ("merge-summary",))):
             with self.subTest(path=path):
                 self.change["files"] = [{"status": "modified", "filename": path}]
                 self.replay(missing=missing)
+
+
+DraftCompanionInventory = draft_counterparts.draft_class(
+    VersionSixCompanionInventory,
+    name="DraftCompanionInventory",
+)
 
 
 def _load_watch_template(template_store, version):

@@ -2,6 +2,7 @@
 
 import json
 
+import draft_counterparts
 from merge_watch_history import EARLY, RecordedMerge
 
 
@@ -112,7 +113,7 @@ class VersionSixConsolidatedDeclarations(RecordedMerge):
     VERSION = 6
 
     def test_incomplete_line_still_checks_the_declared_reviewer(self):
-        self.api[self.record_path] = self.record.replace("version: 5", "version: 6")
+        self.api[self.record_path] = self.record.replace("version: 5", f"version: {self.VERSION}")
         reviewer, = self.statuses
         for slot, lacks_summary in (
             ("bot-1=clear(copilot)", ()),
@@ -126,7 +127,7 @@ class VersionSixConsolidatedDeclarations(RecordedMerge):
                     self.replay(missing=lacks_reviewer + lacks_summary)
 
     def test_codex_completion_counts_without_a_request_comment_on_the_head(self):
-        self.api[self.record_path] = self.record.replace("version: 5", "version: 6").replace('    - "copilot"\n', "")
+        self.api[self.record_path] = self.record.replace("version: 5", f"version: {self.VERSION}").replace('    - "copilot"\n', "")
         self.declare("medium", "bot-1=clear(codex)")
         completion = {"user": {"login": "chatgpt-codex-connector[bot]"}, "created_at": EARLY, "updated_at": EARLY}
         self.comments.append(completion)
@@ -139,3 +140,9 @@ class VersionSixConsolidatedDeclarations(RecordedMerge):
                 marker = {"code_review": {"commit_sha": sha, "status": status}}
                 completion["body"] = f"<!-- codex-review-state:v1 {json.dumps(marker)} -->"
                 self.replay(missing=missing)
+
+
+DraftConsolidatedDeclarations = draft_counterparts.draft_class(
+    VersionSixConsolidatedDeclarations,
+    name="DraftConsolidatedDeclarations",
+)

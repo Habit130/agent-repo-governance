@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+import draft_counterparts
 import support
 from materialized_version_support import VersionThreeRendered
 from standins import environment
@@ -334,3 +335,10 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
         self.assertEqual(confirmed.returncode, 0, confirmed.stderr)
         held = self.run_helper("confirm", receipt, check_pages=[self.page([failed, test])])
         self.assertNotEqual(held.returncode, 0)
+
+
+DraftHandoffRecheck = draft_counterparts.draft_class(
+    VersionSixHandoffRecheck,
+    name="DraftHandoffRecheck",
+    exclude=("test_summary_writer_routes_affected_uncertain_unaffected_and_initialize",),
+)
