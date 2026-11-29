@@ -52,6 +52,11 @@ green PR CI alone isn't that evidence. A failed default-branch run is observed b
 watch for a `red-default-branch` miss record. The governance workflows,
 `governance-gate.yml` and `merge-watch.yml`, are the generator's (`AGENTS.md`, Governance files).
 
+**Verification coverage** on a PR head, for `reviewer.md`, step 7: `linux` covers steps 2
+and 4, and `macos` covers steps 5 and 6 through its three shards. The other steps are
+uncovered: CI runs step 3 against a different base, and no required check runs steps 1 and
+7 to 9. `governance-gate` covers none.
+
 - **`linux`**, on `ubuntu-24.04` with its `python3`: steps 2 to 4. Checkout depth is two.
   On a PR, `HEAD` is GitHub's PR merge commit and `HEAD^1` is its base-branch parent;
   on a squash push to `main`, `HEAD` is the squash commit and `HEAD^1` is the previous
@@ -78,7 +83,8 @@ watch for a `red-default-branch` miss record. The governance workflows,
 CI uses no Actions secret: the only token is the checkout's read-only `GITHUB_TOKEN`, not
 kept in the checkout.
 
-Only habit writes Actions secrets (`AGENTS.md`, Secrets).
+For the owner action follow `AGENTS.md`, Secrets. Use the ticket fields from
+`planner.md`, Tickets.
 
 ## Commands only habit runs
 

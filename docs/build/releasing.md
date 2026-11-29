@@ -85,20 +85,12 @@ describes one review bot slot and habit confirms the enabled list during Initial
    `INCOMPLETE` line. Record the after-merge report and the rulesets after the owner-script
    run. Run the version's live checks on the same cutting head through `prepare` and `probe`.
 
-The cutting PR follows this repository's adopted version, version 5: one bot slot and a
+The cutting PR follows this repository's adopted version, version 6: one bot slot and a
 Reviewer whose vendor differs from every Builder session that pushed to the PR.
 After the merge, verify the squash commit's push CI on Linux and macOS and link its
 Merge watch result. Once push CI passes, habit runs the install (README.md) and confirms
 the installed version. Each repository adopts it by its own Upgrade. The cut's Merge summary
 names the version, its urgency, the install and the remaining verification gaps (#44 §8, Trigger).
-
-The cutting PR's after-merge report adds a Planner start request for the next class retro
-([Retros](../retro.md)), in this canonical form:
-
-```text
-habit invokes: retro #226.
-Role: Planner. Issue: #226.
-```
 
 ## Scenarios
 
