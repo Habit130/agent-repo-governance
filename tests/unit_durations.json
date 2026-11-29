@@ -106,6 +106,7 @@
   "test_materialized_version.VersionThreeReviewProviders": 1.4,
   "test_materialized_version.VersionThreeReviewerStartAndReread": 0.7,
   "test_materialized_version.VersionTwoPolicy": 0.9,
+  "test_merge_watch.CompanionInventory": 3.3,
   "test_merge_watch.CompanionReviewer": 28.3,
   "test_merge_watch.DeclaredWaivers": 0.4,
   "test_merge_watch.Entry": 2.8,

@@ -1,11 +1,18 @@
-"""Ticket #262: the conditional medium Reviewer, at the qualified Copilot push entry."""
+"""Tickets #262 and #356: the conditional medium Reviewer and its manifest-pinned inventory."""
 
 import json
+import os
 from pathlib import Path
+import shutil
+import sys
+import types
+from unittest import mock
 
+import support
+from govlib import render, store, storedform
+import materialized
 from merge_watch_history import EARLY, LATE, RecordedMerge, load_v4_case_for_v5
 from merge_watch_push import case_file
-import support
 
 
 class CompanionReviewer(RecordedMerge):
@@ -204,3 +211,196 @@ class VersionSixCompanionInventory(RecordedMerge):
             with self.subTest(path=path):
                 self.change["files"] = [{"status": "modified", "filename": path}]
                 self.replay(missing=missing)
+
+
+def _load_watch_template(template_store, version):
+    fixture = materialized.tally_fixture()
+    values = {
+        "version": str(version),
+        "repository": fixture["repository"],
+        "default_branch": fixture["default_branch"],
+    }
+    gate_path = template_store.template_path(version, ".github/governance/gate.py")
+    watch_path = template_store.template_path(version, ".github/governance/merge_watch.py")
+    gate_source = render.substitute(Path(gate_path).read_text(encoding="utf-8"), values, gate_path)
+    watch_source = render.substitute(Path(watch_path).read_text(encoding="utf-8"), values, watch_path)
+    gate_module = types.ModuleType(f"companion_gate_v{version}")
+    gate_module.__file__ = gate_path
+    exec(compile(gate_source, gate_path, "exec"), gate_module.__dict__)
+    watch_module = types.ModuleType(f"companion_merge_watch_v{version}")
+    watch_module.__file__ = watch_path
+    with mock.patch.dict(sys.modules, {"gate": gate_module}):
+        exec(compile(watch_source, watch_path, "exec"), watch_module.__dict__)
+    return watch_module
+
+
+def _manifest_companion_paths(template_store, version):
+    return {
+        entry["path"]
+        for entry in template_store.manifest(version)["templates"]
+        if entry["class"] in ("fixed", "fixed part")
+    }
+
+
+def _template_companion_paths(watch, version):
+    lookup = getattr(watch, "companion_paths", None)
+    if callable(lookup):
+        raw = lookup(version)
+    elif hasattr(watch, "V5_COMPANION_PATHS"):
+        # Pre-companion_paths templates (v5, and pre-#351 v6 such as ce0657f6) hold a single set.
+        raw = watch.V5_COMPANION_PATHS
+    else:
+        return None
+    if not isinstance(raw, (set, frozenset, list, tuple)) or not all(isinstance(item, str) for item in raw):
+        return None
+    return set(raw)
+
+
+def companion_inventory_mismatches(store_root):
+    """Compare each v6+ Merge watch template's companion_paths(base) against every manifest from v5 on.
+
+    v5's own template predates companion_paths, so v5's manifest is checked via v6+'s
+    companion_paths(5) (falling back to v5 only if the store holds no v6+).
+    """
+    template_store = store.Store(store_root)
+    versions = [version for version in template_store.versions() if version >= 5]
+    if not versions:
+        return ["store holds no versions from v5 on"]
+    manifests = {version: _manifest_companion_paths(template_store, version) for version in versions}
+    template_versions = [version for version in versions if version >= 6]
+    if not template_versions:
+        template_versions = [5]
+    watches = {version: _load_watch_template(template_store, version) for version in template_versions}
+    mismatches = []
+    for template_version in template_versions:
+        watch = watches[template_version]
+        for base_version in versions:
+            if base_version > template_version:
+                continue
+            label = (
+                f"v{base_version}"
+                if template_version == base_version
+                else f"v{base_version} (from v{template_version} Merge watch)"
+            )
+            actual = _template_companion_paths(watch, base_version)
+            if actual is None:
+                mismatches.append(f"{label}: Merge watch template has no readable companion inventory")
+                continue
+            expected = manifests[base_version]
+            missing = sorted(expected - actual)
+            extra = sorted(actual - expected)
+            if missing or extra:
+                parts = []
+                if missing:
+                    parts.append("missing: " + ", ".join(missing))
+                if extra:
+                    parts.append("extra: " + ", ".join(extra))
+                mismatches.append(f"{label}: {'; '.join(parts)}")
+    return mismatches
+
+
+class CompanionInventory(support.TempDirCase):
+    """#356: v6+ Merge watch templates' companion_paths(version) match every manifest from v5 on."""
+
+    def _add_draft(self):
+        root = Path(shutil.copytree(support.REAL_STORE, self.path("store")))
+        previous = max(store.Store(str(root)).versions())
+        source = root / str(previous)
+        draft_version = previous + 1
+        draft = root / str(draft_version)
+        shutil.copytree(source, draft, ignore=shutil.ignore_patterns("change-note.md"))
+        if not (source / "change-note.md").exists():
+            (source / "change-note.md").write_text(
+                "urgency: when convenient\nmust-act: no\n\n测试版本。\n", encoding="utf-8"
+            )
+        manifest_path = draft / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["version"] = draft_version
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        return root, draft, draft_version
+
+    def _write_template(self, draft, rel_path, template_class, content):
+        target = draft / "templates" / storedform.encode(rel_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        os.chmod(target, 0o644)
+        manifest_path = draft / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["templates"].append({"path": rel_path, "class": template_class, "mode": "100644"})
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    def test_every_store_version_from_v5_matches_its_manifest(self):
+        mismatches = companion_inventory_mismatches(support.REAL_STORE)
+        self.assertEqual(mismatches, [], "\n".join(mismatches))
+
+    def test_draft_added_fixed_and_fixed_part_fail_until_inventory_matches_while_skeleton_is_ignored(self):
+        root, draft, version = self._add_draft()
+        self._write_template(draft, "docs/agents/planted-skeleton.md", "skeleton", "# Skeleton\n")
+        added_fixed = "docs/agents/planted-fixed.md"
+        added_part = "docs/agents/planted-fixed-part.md"
+        self._write_template(
+            draft,
+            added_fixed,
+            "fixed",
+            "<!-- Generated by governance model version @@version@@. -->\n",
+        )
+        self._write_template(
+            draft,
+            added_part,
+            "fixed part",
+            "<!-- governance:begin v@@version@@ -->\n"
+            "<!-- Generated by governance model version @@version@@. -->\n"
+            "<!-- governance:end -->\n",
+        )
+        mismatches = companion_inventory_mismatches(str(root))
+        self.assertEqual(
+            mismatches,
+            [f"v{version}: missing: {added_part}, {added_fixed}"],
+        )
+
+        watch_path = draft / "templates" / storedform.encode(".github/governance/merge_watch.py")
+        watch_text = watch_path.read_text(encoding="utf-8")
+        watch_path.write_text(
+            watch_text
+            + "\n_orig_companion_paths = companion_paths\n"
+            "def companion_paths(version):\n"
+            "    paths = set(_orig_companion_paths(version))\n"
+            f"    if version >= {version}:\n"
+            f"        paths.update({{{added_fixed!r}, {added_part!r}}})\n"
+            "    return paths\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(companion_inventory_mismatches(str(root)), [])
+
+    def test_draft_extra_path_and_broken_historical_lookup_fail_naming_version_and_paths(self):
+        root, draft, version = self._add_draft()
+        manifest_path = draft / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        removed = next(
+            entry["path"]
+            for entry in manifest["templates"]
+            if entry["class"] == "fixed" and entry["path"].startswith("docs/agents/")
+        )
+        manifest["templates"] = [entry for entry in manifest["templates"] if entry["path"] != removed]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        (draft / "templates" / storedform.encode(removed)).unlink()
+
+        mismatches = companion_inventory_mismatches(str(root))
+        self.assertEqual(mismatches, [f"v{version}: extra: {removed}"])
+
+        watch_path = draft / "templates" / storedform.encode(".github/governance/merge_watch.py")
+        watch_text = watch_path.read_text(encoding="utf-8")
+        watch_path.write_text(
+            watch_text
+            + "\n_orig_companion_paths = companion_paths\n"
+            "def companion_paths(version):\n"
+            "    return _orig_companion_paths(6) if version == 5 else _orig_companion_paths(version)\n",
+            encoding="utf-8",
+        )
+        template_store = store.Store(str(root))
+        v5_paths = _manifest_companion_paths(template_store, 5)
+        v6_paths = _manifest_companion_paths(template_store, 6)
+        v5_extras = ", ".join(sorted(v6_paths - v5_paths))
+        mismatches = companion_inventory_mismatches(str(root))
+        self.assertIn(f"v5 (from v{version} Merge watch): extra: {v5_extras}", mismatches)
+        self.assertIn(f"v{version}: extra: {removed}", mismatches)
