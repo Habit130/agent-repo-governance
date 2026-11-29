@@ -333,7 +333,7 @@ The fixed workflow that runs after every merge and, without blocking anything, r
 The kind of defect a finding belongs to, named so that every instance of it gets fixed. A class retro counts bug classes across PRs.
 
 **Class retro**:
-A `retro` on the bug classes that repeat across merged PRs' confirmed Important-level findings, rather than on one miss record. This repository pilots it (`docs/retro.md`).
+A `retro` that looks for bug classes recurring in confirmed Important-level findings across merged PRs. See the [class retro procedure](docs/agents/class-retro.md).
 _Avoid_: finding class retro
 
 ## Credentials
