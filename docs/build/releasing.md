@@ -84,6 +84,10 @@ describes one review bot slot and habit confirms the enabled list during Initial
    and have no `UNREADABLE` line. From v5 also require a successful push audit with no
    `INCOMPLETE` line. Record the after-merge report and the rulesets after the owner-script
    run. Run the version's live checks on the same cutting head through `prepare` and `probe`.
+   Route every finding in generator-owned fixed content from the release Initialize into one
+   `needs-triage` issue (for example, #352), including any fixed in the cutting PR, each
+   marked as fixed with its commit. Triage then handles each finding under `planner.md`,
+   [Misses](../agents/planner.md#misses).
 
 The cutting PR follows this repository's adopted version, version 6: one bot slot and a
 Reviewer whose vendor differs from every Builder session that pushed to the PR.
