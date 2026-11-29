@@ -122,7 +122,7 @@ class RecordedMerge(VersionThreeRendered):
         self.last_edit = None
         self.description_response = None
         self.description_exit = 0
-        if self.VERSION == 6:
+        if self.VERSION >= 6:
             self.api[f"{self.prefix}/git/ref/pull/54/head"] = saved_pr_head(self.pr)
         self.unassociated = None
 
@@ -132,7 +132,7 @@ class RecordedMerge(VersionThreeRendered):
     def replay(self, missing=(), incomplete=None, notes=(), repository=None, observation=None, rate_limit=None, extra_records=()):
         """Serve the actual gh API shapes, then compare the posted records and workflow exit."""
         calls = []
-        if self.VERSION == 6:
+        if self.VERSION >= 6:
             owner, name = (repository or self.repo).split("/")
             data = self.snapshot() if self.description_response is None else self.description_response
             calls.append({"args": ["api", "--include", "-f", "query=" + DESCRIPTION_QUERY,

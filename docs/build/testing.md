@@ -72,7 +72,10 @@ against the real store. Machine-install verifies that copying draft bytes leaves
 installed version unchanged. The live runner selects the released version for a cut and
 tests the two-slot v3 and single-slot v4/v5 Initialize instructions offline, including the
 v5 Builder wait and manual continuation. The policy-text checks
-cover version 4's session marks and skill-invocation wording.
+cover version 4's session marks and skill-invocation wording. Every behavior test case pinned to
+the newest released version also runs against the draft through `draft_counterparts` (guarded by
+`draft-coverage`); a draft change meant to change behavior updates its counterpart's expectation
+rather than the frozen released case, and the version's change note records it.
 
 ### Suite index
 
@@ -93,6 +96,7 @@ Register a new suite there under the job appropriate to its dependencies.
 | `release-check` | Seam E covers [version transitions and copy equality](#unpublished-model-development), fixture preservation, and CI's PR/main-push event contract, jobs, runners, commands and permissions, with the `macos` aggregate depending on every shard, running after any outcome and reading their results and reports | linux |
 | `skill-copies` | Refreshing, verifying and listing changes against a local stand-in upstream, a planted one-byte change failing; the copies check on the real tree and on planted mismatches; both Codex key detectors on every shape in `tests/fixtures/machine/codex-policy-shapes.json`, one test per shape and detector | linux |
 | `suite-runner` | Real suites CLI with isolated synthetic modules: concurrent rendezvous across suites and across classes of one suite, serial scheduling and longest-measured-first order, chunked classes running each method once, interpreter identity, complete output blocks, selection, worker and shard limits, counts and per-unit and per-suite summaries, failures/errors/load failures/crashes with a passing sibling; shards partitioning the units by measured duration, a shard refusing an unmeasured or stale unit, and `shard-check` passing real reports and failing planted ones with an unassigned or doubly assigned unit, a missing or failed shard, or differing plans | linux |
+| `draft-coverage` | Counterpart coverage guard: fails when any behavior test case pinned to the newest released version lacks a draft counterpart across all suites and owner fixtures; verifies planted pinning styles, all-released stores, intended draft overrides, and automatic carry-forward onto a copied later-cut store | linux |
 | `standins` | The stand-in GitHub and the Codex stand-in, a stray call included | macos |
 | `machine-install` | Seam C: every install fixture of #44's Testing Decisions, the machine rules, forward-only refusals and the ready command against a local origin | macos |
 | `machine-check` | Seam C: each machine-check item failing on its own with the home unchanged, Codex absent, personal skills' Codex problems only reported, and the Codex key detector's shapes | macos |

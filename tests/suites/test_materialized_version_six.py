@@ -6,6 +6,7 @@ import re
 from textwrap import dedent
 from unittest import mock
 
+import draft_counterparts
 import support
 from govlib import render
 from materialized_version_support import VersionThreeRendered, flat
@@ -177,9 +178,9 @@ class VersionSixPolicy(VersionThreeRendered):
             with self.subTest(repository=repository):
                 dest = self.path(repository.rsplit("/", 1)[-1] + "-handoff")
                 code, facts = support.govern([
-                    "render", "--version", str(self.VERSION), "--allow-unreleased", "--dest", dest,
-                    "--repository", repository, "--default-branch", "main",
-                    "--confirmed", self.path("confirmed.json"),
+                    "render", "--store", support.REAL_STORE, "--version", str(self.VERSION),
+                    "--allow-unreleased", "--dest", dest, "--repository", repository,
+                    "--default-branch", "main", "--confirmed", self.path("confirmed.json"),
                 ])
                 self.assertEqual(code, 0, facts)
                 handoff = MERGE.read(support.read_text(os.path.join(dest, MERGE.path)))
@@ -219,3 +220,10 @@ class VersionSixPolicy(VersionThreeRendered):
                         self.assertTrue(failure.startswith("Floors:"), failure)
                         self.assertIn(path, failure)
                         self.assertIn(floor, failure)
+
+
+DraftPolicyGate = draft_counterparts.draft_class(
+    VersionSixPolicy,
+    name="DraftPolicyGate",
+    methods=("test_planner_docs_pr_uses_the_confirmed_floor",),
+)

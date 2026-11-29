@@ -15,8 +15,8 @@ from materialized_version_support import level_three_section
 from standins import environment
 
 
-def record_text(names):
-    header = ("version: 6\nagent_account: agent\nsensitive_paths:\n"
+def record_text(names, version=6):
+    header = (f"version: {version}\nagent_account: agent\nsensitive_paths:\n"
               "confirmed:\n  sensitive_paths:\n  required_checks:\n")
     return header + "".join("    - " + json.dumps(name) + "\n" for name in names)
 
@@ -73,7 +73,7 @@ def replay_branch_rules(self, filename, confirmed_checks=None):
                     if "record_error" in row:
                         calls.append(ow.http_error(record_call, row["record_error"], "Unavailable"))
                     else:
-                        record = row.get("record_text", record_text(names))
+                        record = row.get("record_text", record_text(names, version=getattr(self, "VERSION", 6)))
                         encoded = base64.b64encode(record.encode("utf-8")).decode("ascii")
                         calls.append(ow.ok(record_call, {"encoding": "base64", "content": encoded}))
                 root = tempfile.mkdtemp(dir=self.tmp)

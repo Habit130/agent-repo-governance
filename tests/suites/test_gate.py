@@ -31,6 +31,7 @@ import unittest
 from itertools import permutations
 from unittest import mock
 
+import draft_counterparts
 import materialized
 import parsers
 import support
@@ -181,18 +182,22 @@ for _name in _case_names(V5_CASES):
 class RenderedVersionSixRecord(GateCase):
     """The v6 record as rendered into a repository: Antigravity's files carry a medium floor (#325)."""
 
+    VERSION = 6
+
     def judge_rendered(self, path, body):
         rendered = self.path("rendered")
         confirmed = dict(materialized.tally_fixture()["confirmed"], review_bots=["codex"])
         render.render(parsers.TEMPLATES, rendered, "Habit130/tally", "main", confirmed,
-                      version=6, allow_unreleased=True)
+                      version=self.VERSION, allow_unreleased=True)
         record = support.read_text(os.path.join(rendered, RECORD))
         repo = support.init_repo(tempfile.mkdtemp(prefix="repo-", dir=self.tmp))
         default_head = apply(repo, {RECORD: record, "README.md": "readme\n"}, "base")
         support.git(repo, "checkout", "-q", "-b", "pr")
         head = apply(repo, {path: "changed\n"}, "change")
         support.git(repo, "checkout", "-q", "main")
-        return gate_v6.verdict(repo, "Habit098", "Habit130", body, default_head, head, lookup("none"))
+        return parsers.load_gate(self.VERSION).verdict(
+            repo, "Habit098", "Habit130", body, default_head, head, lookup("none")
+        )
 
     def test_each_path_fails_low_and_passes_medium(self):
         for path in ("GEMINI.md", "docs/GEMINI.md", ".agent/rules/style.md", ".agent/workflows/w.md", "AGENTS.md",
@@ -206,6 +211,9 @@ class RenderedVersionSixRecord(GateCase):
 
     def test_a_plain_path_still_passes_low(self):
         self.assertTrue(self.judge_rendered("src/plain.txt", "Risk: low \u2014 x\n")["passed"])
+
+
+DraftRenderedRecord = draft_counterparts.draft_class(RenderedVersionSixRecord, name="DraftRenderedRecord")
 
 
 class FailureLines(GateCase):
