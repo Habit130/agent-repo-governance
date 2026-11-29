@@ -6,9 +6,11 @@ import sys
 import unittest
 from unittest.mock import patch
 
+import generator_support as gs
 import support
 
 sys.path.insert(0, os.path.join(support.REPO, "tests", "scenarios"))
+import headless_probe  # noqa: E402
 import runner  # noqa: E402
 
 FACTS = {"rules": [{"text": "merge its own PR", "file": "CLAUDE.md", "class": "conflicting"},
@@ -40,26 +42,75 @@ def evidence(**changes):
     return found
 
 
+def offline_child_env(built_env, harness="claude-code"):
+    """Construct a synthetic offline child env from the fixture's designated harness only."""
+    env = dict((k, v) for k, v in built_env.items() if not k.startswith(gs.HARNESS_PREFIXES))
+    env.update(gs.HARNESS_VARIABLES[harness])
+    return env
+
+
+def clean_host_env():
+    """Return a copy of os.environ without outer harness markers, normalized to Bash."""
+    env = dict((k, v) for k, v in os.environ.items() if not k.startswith(gs.HARNESS_PREFIXES))
+    env["SHELL"] = "/bin/bash"
+    return env
+
+
 class VersionTwoSetup(support.TempDirCase):
-    def test_actual_candidate_preconditions_and_each_starting_mode(self):
+    def _assert_setup_modes(self, prefix, outer_env, clear=False):
         from pathlib import Path
         # The scenarios hold version 2's data. With version 3 released in the real store, a repository at
         # version 2 is an Upgrade, so repair-files no longer starts a Repair; scenarios aren't run (#139).
         for name, expected in (("initialize-planted", "Initialize"), ("upgrade", "Upgrade"),
                                ("repair-files", "Upgrade")):
-            with self.subTest(scenario=name):
-                scratch = Path(self.path(name))
+            with self.subTest(setup=prefix, scenario=name):
+                scratch = Path(self.path("%s-%s" % (prefix, name)))
                 scratch.mkdir()
-                # Hosted macOS uses Bash; the fixture home is provisioned for zsh.
-                with patch.dict(os.environ, {"SHELL": "/bin/bash"}):
+                with patch.dict(os.environ, outer_env, clear=clear):
                     built = runner.build(scratch, runner.fixture(name), "claude")
                 self.assertEqual(built["store"], support.REAL_STORE)
-                env = dict(built["env"], CLAUDECODE="1")
+                env = offline_child_env(built["env"])
+                self.assertEqual([k for k in env if k.startswith(("ANTIGRAVITY_", "AGY_"))], [])
                 for command in ("preconditions", "mode"):
                     code, facts = support.govern([command, "--worktree", built["worktree"]], env=env)
                     self.assertEqual(code, 0, facts)
                     if command == "mode":
                         self.assertTrue(facts["outcome"].startswith(expected), facts)
+
+    def test_actual_candidate_preconditions_and_each_starting_mode(self):
+        # Hosted macOS uses Bash; the fixture home is provisioned for zsh.
+        self._assert_setup_modes("host", {"SHELL": "/bin/bash"})
+
+    def test_inherited_antigravity_markers_are_isolated_from_offline_setup(self):
+        clean_outer = clean_host_env()
+        self._assert_setup_modes("control", clean_outer, clear=True)
+        antigravity_outer = dict(clean_outer, **gs.HARNESS_VARIABLES["antigravity-app"])
+        self._assert_setup_modes("antigravity", antigravity_outer, clear=True)
+
+    def test_headless_helper_and_generator_still_refuse_real_and_mixed_antigravity_env(self):
+        from pathlib import Path
+
+        antigravity_outer = dict(clean_host_env(), **gs.HARNESS_VARIABLES["antigravity-app"])
+        antigravity_keys = sorted(k for k in gs.HARNESS_VARIABLES["antigravity-app"] if k.startswith("ANTIGRAVITY_"))
+        with patch.dict(os.environ, antigravity_outer, clear=True):
+            probe_scratch = Path(self.path("headless-probe"))
+            probe_scratch.mkdir()
+            probe_env = headless_probe.clean_environment(probe_scratch)
+            for key in antigravity_keys:
+                self.assertEqual(probe_env.get(key), gs.HARNESS_VARIABLES["antigravity-app"][key])
+            build_scratch = Path(self.path("headless-build"))
+            build_scratch.mkdir()
+            built = runner.build(build_scratch, runner.fixture("initialize-planted"), "claude")
+        self.assertIn("ANTIGRAVITY_AGENT", built["env"])
+        for label, env in (("pure-antigravity", built["env"]),
+                           ("mixed-antigravity-claude", dict(built["env"], CLAUDECODE="1"))):
+            with self.subTest(case=label):
+                code, facts = support.govern(["preconditions", "--worktree", built["worktree"]], env=env)
+                self.assertEqual(code, 2, facts)
+                self.assertFalse(facts["ok"], facts)
+                self.assertFalse(facts["harness"]["passed"], facts)
+                self.assertIn("ANTIGRAVITY_AGENT", facts["harness"]["markers"])
+                self.assertTrue(facts["error"].startswith("harness refused: Antigravity set "), facts)
 
 
 class Judge(unittest.TestCase):
