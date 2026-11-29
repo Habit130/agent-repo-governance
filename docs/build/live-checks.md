@@ -6,7 +6,7 @@ habit-only commands. This reference describes the current state.
 ## Merge watch
 
 The rendered `.github/workflows/merge-watch.yml` and `.github/governance/merge_watch.py`
-come from version 5's fixed templates under `generator/govern-repository/store/5/templates/`
+come from version 6's fixed templates under `generator/govern-repository/store/6/templates/`
 (#41 §9). For what the audit records, its evidence and enforcement boundary, see the
 [Merge watch module contract](../../.github/governance/merge_watch.py).
 
@@ -138,8 +138,8 @@ the evidence the workflow could not establish and appears in the probe result.
 
 ## The owner script and live checks
 
-The rendered `.github/governance/owner.sh` comes from version 5's fixed template
-`generator/govern-repository/store/5/templates/dot-github/governance/owner.sh` (#44 §7). Its
+The rendered `.github/governance/owner.sh` comes from version 6's fixed template
+`generator/govern-repository/store/6/templates/dot-github/governance/owner.sh` (#44 §7). Its
 docstring gives the preconditions, the order of writes and the exit codes (0 in place, 1 an
 item failed or missing, 2 stopped before any write).
 
@@ -334,9 +334,8 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
   - `merge-watch-v4-miss`: high, no `Reviewer` status, and a summary omitting `reviewer`;
     exactly one `missing-review` record lacking `reviewer, merge-summary`.
 
-  If automatic Codex review completed on a probe head, it counts without a request
-  comment. Otherwise habit makes that probe's printed Codex request; agents never send a
-  bot trigger. Rerun the same probe command to collect reviews, post the summaries and
+  For a manual request follow Review → Review bots, including the rule for counting an
+  existing completion. Rerun the same probe command to collect reviews, post the summaries and
   report `READY`. A requested bot has its 30-minute wait; no answer is an environment
   blocker. habit alone runs each printed pinned merge after `READY`. After all three
   merges, run the same probe command with `--post`: every assertion must pass, and its
