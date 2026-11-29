@@ -90,6 +90,8 @@ class DraftBehaviorCoverage(support.TempDirCase):
             "class OlderBehaviorCase(unittest.TestCase):\n"
             f"    VERSION = {older}\n"
             "    def test_older(self):\n"
+            "        def items(seq): return seq\n"
+            "        for _ in items([1]): pass\n"
             "        return parsers.load_gate(self.VERSION).verdict\n"
             "class SyntheticSeamD(unittest.TestCase):\n"
             "    DRAFT_CASE_VERSIONS = {}\n"

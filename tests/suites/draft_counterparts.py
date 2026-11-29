@@ -325,7 +325,8 @@ def _pins_version(cls, reachable, newest, draft):
                     coll = _int_collection(top_assigns[child.iter.id])
                 if coll and newest in coll and draft not in coll:
                     return "version loop %s" % sorted(coll)
-                if isinstance(child.iter, ast.Call) and _call_name(child.iter) == "items":
+                if (isinstance(child.iter, ast.Call) and isinstance(child.iter.func, ast.Attribute)
+                        and child.iter.func.attr == "items"):
                     target = child.iter.func.value
                     if isinstance(target, ast.Name) and target.id in top_assigns:
                         coll = _int_collection(top_assigns[target.id])
