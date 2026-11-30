@@ -303,8 +303,14 @@ def _open_records(read, repository, problems):
     for issue in issues:
         if issue is UNKNOWN:
             return UNKNOWN
+        if "pull_request" in issue:
+            marker = issue["pull_request"]
+            url = marker.get("url") if isinstance(marker, dict) else None
+            if not isinstance(url, str) or not url.strip():
+                return unresolved(problems, "open miss records: malformed issue")
+            continue
         state = issue.get("state", "open")
-        if "pull_request" in issue or state == "closed":
+        if state == "closed":
             continue
         labels = issue.get("labels")
         if state != "open" or not isinstance(labels, list):

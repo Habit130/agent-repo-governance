@@ -304,6 +304,16 @@ class OpenRecordFailures(PushReplay):
             expected = [dict(row, labels=["miss"]) for row in case["expected"]]
             if name == "workflow_run":
                 expected[0]["body"] = expected[0]["body"].replace("ci failed", "ci concluded failure")
+                run = event["workflow_run"]
+                run_id = run["html_url"].rsplit("/", 1)[1]
+                api[f"{PREFIX}/actions/runs/{run_id}"] = dict(run, id=int(run_id))
+            self.replay_event(event, api, expected, name=name)
+            # The filtered endpoint can omit state. A genuine PR is ignored even
+            # when its title and body match the miss.
+            matching = expected[0]
+            api[OPEN] = [matching]
+            self.replay_event(event, api, [], name=name)
+            api[OPEN] = [dict(matching, pull_request={"url": f"https://api.github.com/{PREFIX}/pulls/1"})]
             self.replay_event(event, api, expected, name=name)
             unrelated = {"title": "Ordinary issue", "state": "open", "labels": ["miss"], "body": None}
             for value, problem in (
@@ -316,6 +326,8 @@ class OpenRecordFailures(PushReplay):
                 ([{"state": "open", "labels": ["miss"], "title": 42}], "open miss records: malformed issue"),
                 ([{"state": "open", "labels": ["miss"], "title": "Candidate", "body": {}}],
                  "open miss records: malformed issue"),
+                *[([dict(matching, pull_request=marker)], "open miss records: malformed issue")
+                  for marker in (None, "PR", {}, {"url": None}, {"url": ""}, {"url": " "})],
             ):
                 with self.subTest(event=name, open_records=value):
                     api[OPEN] = value

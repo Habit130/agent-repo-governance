@@ -13,3 +13,11 @@ class VersionSevenWaiverPolicy(VersionThreeRendered):
             "Merge watch checks each review waiver's author, head, item and tier eligibility after the merge.",
             flat(waivers),
         )
+
+    def test_the_summary_reserves_waived_for_eligible_required_reviews(self):
+        review = self.text("docs/agents/review.md")
+        summary = review.split("\n### On the PR\n", 1)[1].split("\n### In the terminal\n", 1)[0]
+        self.assertIn(
+            "Use `waived` only for a required review that habit may waive under [Waivers](#waivers).",
+            flat(summary),
+        )

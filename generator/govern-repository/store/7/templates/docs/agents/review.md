@@ -365,6 +365,7 @@ Security review applies: <yes|no>
 - Kinds, in this order, each one the tier requires (Minimum reviews) and any other that ran:
   `self-verification`, `bot-1`, `reviewer`, `security`.
 - `self-verification`, `reviewer` and `security` take `clear` or `waived`.
+  Use `waived` only for a required review that habit may waive under [Waivers](#waivers).
 - For a completed slot, write `clear(<bot>)` for the first enabled bot or, at medium and
   high, `fallback(<bot>)` for a later one. When habit waives a required slot for this head, write
   `waived(<bot>)` for an enabled provider or `waived(none)` when none was left.
