@@ -219,9 +219,9 @@ verification table, for one PR at one head.
   Builder's vendor. If no review ran, say so.
 - No agent writes, edits or widens a waiver. For merge authority, follow
   [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](#the-merge-handoff) for habit's command.
-- Merge watch checks each review waiver's author, head and item after the merge. The Merge
-  summary's writer checks a verification waiver the same way, and any condition a review
-  bot's subsection puts on a Reviewer waiver.
+- Merge watch checks each review waiver's author, head, item and tier eligibility after the
+  merge. The Merge summary's writer checks a verification waiver's author, head and item,
+  and any condition a review bot's subsection puts on a Reviewer waiver.
 
 ## Exceptions
 

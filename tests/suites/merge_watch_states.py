@@ -134,7 +134,7 @@ class ReviewGrammarCases:
                             case.check(self, watch, ("merge-summary",) if kind in required else ())
 
     def test_slot_state_and_provider_order(self):
-        def slot_verdict(state, provider, order, tier):
+        def slot_verdict(state, provider, order, tier, version):
             if state == "clear":
                 return () if provider in order[:1] else ("bot-1",)
             if state == "fallback":
@@ -146,7 +146,8 @@ class ReviewGrammarCases:
             if state == "no-provider":
                 return () if tier == "medium" else ("bot-1",)
             if state == "waived":
-                return () if provider == "none" or provider in order else ("bot-1",)
+                provider_enabled = provider == "none" or provider in order
+                return () if provider_enabled and (version < 7 or tier != "low") else ("bot-1",)
             self.fail(f"no evidence example for slot state {state}")
 
         for version, watch in self.versions():
@@ -166,7 +167,7 @@ class ReviewGrammarCases:
                                 for order in itertools.permutations(watch.PROVIDERS, size):
                                     with self.subTest(provider=provider, order=order):
                                         case.order(order)
-                                        expected = slot_verdict(state, provider, order, tier)
+                                        expected = slot_verdict(state, provider, order, tier, version)
                                         case.check(self, watch, expected)
                                         if expected:
                                             continue
@@ -216,17 +217,18 @@ class ReviewGrammarCases:
                                     case.declare(items(watch, tier, {kind: None}), decision)
                                     case.check(self, watch, ("merge-summary",) if kind in MINIMUM[tier] else ())
                             elif state == "waived":
-                                self.check_waiver(case, watch, kind)
+                                self.check_waiver(case, watch, kind, version)
                             else:
                                 self.fail(f"no evidence example for {kind}={state}")
 
-    def check_waiver(self, case, watch, kind):
+    def check_waiver(self, case, watch, kind, version):
         case.check(self, watch, (kind,))
         row = case.waiver(kind)
         good = row["body"]
         self.assertEqual(watch.WAIVER.fullmatch(good).group(1), kind)
         row["user"]["login"] = case.owner.swapcase()
-        case.check(self, watch)
+        eligible = kind in MINIMUM[case.tier] or (case.tier == "high" and kind == "security")
+        case.check(self, watch, () if version < 7 or eligible else (kind,))
         for author in ("HistoricalAgent", "AnotherAccount"):
             row["user"]["login"] = author
             case.check(self, watch, (kind,))
@@ -408,7 +410,8 @@ class ReviewGrammarCases:
                     case.check(self, watch)
                     for decision in (None, "unknown"):
                         case.declare(rows, decision)
-                        case.check(self, watch, ("merge-summary",))
+                        missing = ("security", "merge-summary") if state == "waived" and version >= 7 else ("merge-summary",)
+                        case.check(self, watch, missing)
                     case.declare(rows, "no")
                     case.check(self, watch, ("security",) if state == "waived" else ())
 

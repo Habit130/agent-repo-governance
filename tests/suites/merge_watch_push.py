@@ -20,7 +20,7 @@ def case_file(name):
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
-class PushAndOpenRecords:
+class PushReplay:
     """The workflow entry, with gh responses served in-process for multi-thousand-commit pushes."""
 
     def replay_event(self, event, api, expected, *, name="push", incomplete=None, throttled=None,
@@ -59,6 +59,8 @@ class PushAndOpenRecords:
         self.assertEqual(result, int(incomplete is not None or refused), output.getvalue()[:2000])
         self.assertEqual(sorted(posts, key=lambda rec: rec["body"]), sorted(expected, key=lambda rec: rec["body"]))
         self.assertEqual([call.args[0] for call in sleep.call_args_list], list(waits))
+        if not expected and not refused:
+            self.assertNotIn("MISS ", output.getvalue())
         if refused:
             self.assertIn("FAIL opening the record", output.getvalue())
         if incomplete:
@@ -66,6 +68,8 @@ class PushAndOpenRecords:
             self.assertIn(incomplete, output.getvalue())
             self.assertNotIn("No miss in this", output.getvalue())
 
+
+class PushAndOpenRecords(PushReplay):
     def test_only_a_genuine_open_red_record_covers_a_continuing_failure(self):
         case = case_file("cases/red-push-run.json")
         event = case["event"]
@@ -288,3 +292,31 @@ class PushAndOpenRecords:
             with self.subTest(explicit_attempt=number):
                 api[OPEN] = [dict(previous, body=previous["body"].replace(link, f"{link}/attempts/{number}"))]
                 self.replay_event(case["event"], api, expected, name="workflow_run")
+
+
+class OpenRecordFailures(PushReplay):
+    def test_unknown_open_records_suppress_all_writes(self):
+        for filename in ("push-without-pr", "red-push-run-with-no-pr"):
+            case = case_file(f"cases/{filename}.json")
+            name, event = case["event_name"], case["event"]
+            api = {path + ("&" if "?" in path else "?") + "per_page=100&page=1": data
+                   for path, data in case["github"].items()}
+            expected = [dict(row, labels=["miss"]) for row in case["expected"]]
+            if name == "workflow_run":
+                expected[0]["body"] = expected[0]["body"].replace("ci failed", "ci concluded failure")
+            self.replay_event(event, api, expected, name=name)
+            unrelated = {"title": "Ordinary issue", "state": "open", "labels": ["miss"], "body": None}
+            for value, problem in (
+                (None, "list could not be read"),
+                ({"issues": []}, "list could not be read"),
+                ([unrelated, None], "malformed list member"),
+                ([{}], "open miss records: malformed issue"),
+                ([dict(unrelated, labels=[{}])], "open miss records: malformed issue"),
+                ([{"state": "open", "labels": ["miss"], "title": "Candidate"}], "open miss records: malformed issue"),
+                ([{"state": "open", "labels": ["miss"], "title": 42}], "open miss records: malformed issue"),
+                ([{"state": "open", "labels": ["miss"], "title": "Candidate", "body": {}}],
+                 "open miss records: malformed issue"),
+            ):
+                with self.subTest(event=name, open_records=value):
+                    api[OPEN] = value
+                    self.replay_event(event, api, [], name=name, incomplete=problem)

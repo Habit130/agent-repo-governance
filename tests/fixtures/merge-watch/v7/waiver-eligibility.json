@@ -1,0 +1,9 @@
+{
+  "source": "https://github.com/Habit130/agent-repo-governance/issues/361",
+  "eligible": {
+    "low": ["self-verification"],
+    "medium": ["self-verification", "bot-1"],
+    "high": ["self-verification", "bot-1", "reviewer"],
+    "high-with-security": ["self-verification", "bot-1", "reviewer", "security"]
+  }
+}
