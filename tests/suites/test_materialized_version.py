@@ -7,6 +7,7 @@ its module. Shared rendering setup and checks live in materialized_version_suppo
 import unittest
 
 from protection_audit_cases import GeneratedProtectionAudit
+from test_gate_identity_invariant import DraftGateIdentity
 
 from test_materialized_version_one import (
     MaterializedVersionOne,

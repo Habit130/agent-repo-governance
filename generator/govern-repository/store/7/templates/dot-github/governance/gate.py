@@ -417,9 +417,23 @@ def parse_body(body):
 
 CHECK = "governance-gate"
 RECORD = ".github/governance/record.yml"
+# GET /apps/github-actions returns this publisher ID (read 2026-10-28).
+ACTIONS_APP = 15368
+GATE_WORKFLOW = ".github/workflows/governance-gate.yml"
+# GitHub runs this event using the default branch's copy of the workflow.
+GATE_EVENT = "pull_request_target"
 RANK = {"low": 0, "medium": 1, "high": 2}
 # Paths named in a failure line, before "and N more".
 SHOWN = 5
+
+
+def is_designated_gate_run(suite, head):
+    """Whether a GitHub check suite comes from the gate workflow on the reviewed head."""
+    app = (suite["app"] or {}).get("databaseId")
+    run = suite["workflowRun"] or {}
+    path = (run.get("file") or {}).get("path")
+    return (app == ACTIONS_APP and run.get("event") == GATE_EVENT
+            and path == GATE_WORKFLOW and (suite.get("commit") or {}).get("oid") == head)
 
 
 class GitError(Exception):

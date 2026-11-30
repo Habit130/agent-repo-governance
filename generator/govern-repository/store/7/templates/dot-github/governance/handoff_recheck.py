@@ -12,12 +12,10 @@ from urllib.parse import quote
 
 sys.dont_write_bytecode = True
 import gate
-from branch_rules import ACTIONS_APP, read
+from branch_rules import read
 
 REPOSITORY = "@@repository@@"
 SHA = re.compile(r"[0-9a-f]{40}")
-# pull_request_target runs only the default branch's copy of this file.
-GATE_WORKFLOW = ".github/workflows/governance-gate.yml"
 
 
 def snapshot(number, reviewed):
@@ -70,8 +68,9 @@ CHECKS_QUERY = """query($owner:String!, $repo:String!, $head:GitObjectID!, $pr:I
 def check_result(row, head):
     """A check's producer, ordering within that producer, and green state.
 
-    Only the default branch's gate workflow on the reviewed head can supply the gate. A
-    same-name success from any other producer is ignored; any same-name failure holds.
+    Only the designated gate check run on the reviewed head can satisfy the gate check.
+    Successes from other check runs with that name are ignored. A same-name check-run
+    failure or any same-name commit status holds the handoff.
     """
     name = row["name"]
     if not gate.is_text(name):
@@ -82,10 +81,7 @@ def check_result(row, head):
     suite = row["checkSuite"]
     app = (suite["app"] or {}).get("databaseId")
     run = suite["workflowRun"] or {}
-    path = (run.get("file") or {}).get("path")
-    designated = (app == ACTIONS_APP and run.get("event") == "pull_request_target"
-                  and path == GATE_WORKFLOW
-                  and (suite.get("commit") or {}).get("oid") == head)
+    designated = gate.is_designated_gate_run(suite, head)
     producer = (name, "run", app, (run.get("workflow") or {}).get("id"), run.get("event"), designated)
     if row["status"] != "COMPLETED" or not row["completedAt"]:
         raise ValueError("required check has not finished: " + name)
