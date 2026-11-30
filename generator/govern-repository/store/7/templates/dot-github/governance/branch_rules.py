@@ -14,6 +14,10 @@ PRO_REFUSAL = "Upgrade to GitHub Pro or make this repository public to enable th
 # #41 §7 defines the target facts. The default branch record supplies the product checks.
 ACTIONS_APP = 15368
 GATE_TYPES = ("deletion", "non_fast_forward", "pull_request", "required_status_checks")
+EXPECTED_BYPASS_ACTORS = {
+    "Gate": [],
+    "Merge": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],
+}
 
 
 def read(path, pages=False, private=False):
@@ -126,7 +130,36 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
     return not missing and required
 
 
-def check_ruleset(name, types, listed, effective, path, private, confirmed_checks=()):
+def check_bypass(name, ruleset_id, path, private, hidden_membership):
+    label = "%s #%d" % (name, ruleset_id)
+    try:
+        detail = read("%s/rulesets/%d" % (path, ruleset_id), private=private)
+    except (ValueError, OSError) as error:
+        print("%s: current_user_can_bypass could not be verified: %s" % (label, error))
+        return False
+
+    decision = detail.get("current_user_can_bypass")
+    if decision != "never":
+        print("%s: current_user_can_bypass %r (expected 'never'); check agent access and ruleset bypass settings"
+              % (label, decision))
+
+    actors = detail.get("bypass_actors")
+    actors_match = True
+    if actors is None:
+        hidden_membership.add(name)
+    elif isinstance(actors, list) and all(
+            isinstance(actor, dict) and type(actor.get("actor_id")) is int for actor in actors):
+        keys = ("actor_id", "actor_type", "bypass_mode")
+        actors_match = [{key: actor.get(key) for key in keys} for actor in actors] == EXPECTED_BYPASS_ACTORS[name]
+    else:
+        actors_match = False
+    if not actors_match:
+        print("%s: bypass_actors %r (expected %r); rerun the owner script"
+              % (label, actors, EXPECTED_BYPASS_ACTORS[name]))
+    return decision == "never" and actors_match
+
+
+def check_ruleset(name, types, listed, effective, path, private, hidden_membership, confirmed_checks=()):
     named = [item for item in listed if item.get("name") == name]
     if not named:
         print("%s ruleset missing; rerun the owner script" % name)
@@ -135,7 +168,10 @@ def check_ruleset(name, types, listed, effective, path, private, confirmed_check
     applying = [item for item in named if item.get("target") == "branch" and item.get("enforcement") == "active"
                 and type(item.get("id")) is int and item["id"] in effective_ids]
     if len(applying) == 1:
-        return check_candidate(applying[0], types, effective, path, private, confirmed_checks)
+        candidate, = applying
+        rules_ok = check_candidate(candidate, types, effective, path, private, confirmed_checks)
+        bypass_ok = check_bypass(name, candidate["id"], path, private, hidden_membership)
+        return rules_ok and bypass_ok
     if len(applying) > 1:
         print("%s attribution ambiguous across effective IDs %s; inspect each ruleset before restoring the target"
               % (name, ", ".join(str(item["id"]) for item in applying)))
@@ -161,8 +197,12 @@ def main():
     except (ValueError, OSError) as error:
         print(error)
         confirmed_checks = None
-    gate = check_ruleset("Gate", GATE_TYPES, listed, effective, path, private, confirmed_checks or ())
-    merge = check_ruleset("Merge", ("update",), listed, effective, path, private)
+    hidden_membership = set()
+    gate = check_ruleset("Gate", GATE_TYPES, listed, effective, path, private, hidden_membership,
+                         confirmed_checks or ())
+    merge = check_ruleset("Merge", ("update",), listed, effective, path, private, hidden_membership)
+    if hidden_membership:
+        print("Full bypass_actors membership is hidden from non-admins and verified by the owner script.")
     if gate and merge and confirmed_checks is not None:
         print("Protection verified")
         return 0
