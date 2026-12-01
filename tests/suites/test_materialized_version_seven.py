@@ -113,8 +113,8 @@ class VersionSevenReferences(VersionThreeRendered):
         agents = flat(self.text("AGENTS.md"))
         with self.subTest("pointer"):
             self.assertIn(
-                "- **References**: name an issue or PR number's type at first mention and another repository "
-                "every time (`issue-tracker.md`, Issue and PR references).",
+                "- **References**: give an issue or PR number's type at first mention; if it's another "
+                "repository's, name that repository every time (`issue-tracker.md`, Issue and PR references).",
                 self.flat_section(TALKING),
             )
         with self.subTest("one pointer"):
