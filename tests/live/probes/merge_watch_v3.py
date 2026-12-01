@@ -210,16 +210,16 @@ def _collect(context, spec, setup):
     if setup.pop("fresh", False):
         context.remember(_setup_key(spec), setup)
         return [Result("habit's steps for %s are done" % spec.name, False,
-                       "not yet: habit runs the printed steps for PR #%d at %s, then run `live.py probe` again"
-                       % (setup["pull"], head[:12]))]
+                       "not yet: habit runs the printed steps for %s at %s, then run `live.py probe` again"
+                       % (context.pr(setup["pull"]), head[:12]))]
     comments = _comments(context, setup)
     if "codex" in spec.bots and not [c for c in comments if watch._login(c).lower() == MAINTAINER.lower()
                                      and CODEX_REQUEST in (c.get("body") or "")]:
         return [Result("habit's Codex review bot request is on the probe PR", False,
-                       "not yet: habit runs the printed request for PR #%d, then run `live.py probe` again" % setup["pull"])]
+                       "not yet: habit runs the printed request for %s, then run `live.py probe` again" % context.pr(setup["pull"]))]
     if spec.habit_waiver and not _habit_waiver(spec, setup, comments):
         return [Result("habit's waiver comment is on the probe PR", False,
-                       "not yet: habit runs the printed waiver comment for PR #%d at %s" % (setup["pull"], head[:12]))]
+                       "not yet: habit runs the printed waiver comment for %s at %s" % (context.pr(setup["pull"]), head[:12]))]
     for bot in spec.bots:
         _await(context, setup, bot)
     if _summary(spec, setup, _comments(context, setup)) is None:
@@ -231,7 +231,7 @@ def _collect(context, spec, setup):
     if ready:
         _write_target(context, target(spec, "merge"), setup)
     return results + [Result("every fact read, so the PR is ready for habit's merge", ready,
-                             "READY: habit runs the printed pinned merge of PR #%d" % setup["pull"] if ready else "not ready: don't merge")]
+                             "READY: habit runs the printed pinned merge of %s" % context.pr(setup["pull"]) if ready else "not ready: don't merge")]
 
 
 def _missing_review(spec, setup):
@@ -243,19 +243,19 @@ def _missing_review(spec, setup):
 def _judge(context, spec, setup, pull):
     commit = pull.get("merge_commit_sha")
     results = [Result("habit merged the PR at the ready head", (pull.get("head") or {}).get("sha") == setup["head"],
-                      "PR #%d merged as %s, head %s" % (setup["pull"], commit, (pull.get("head") or {}).get("sha")))]
+                      "%s merged as %s, head %s" % (context.pr(setup["pull"]), commit, (pull.get("head") or {}).get("sha")))]
     run, outcomes = watch._await_run(context, commit)
     results.append(Result("Merge watch's own push run on the squash commit succeeded", run.get("conclusion") == "success",
-                          watch._run_detail(run, outcomes)))
+                          watch._run_detail(context, run, outcomes)))
     named = [issue for issue in watch._records(context) if (issue.get("title") or "").endswith(" in #%d" % setup["pull"])]
     if spec.lacks is None:
         results.append(Result("the run read every fact: no missing review, no unreadable fact, no note",
-                              outcomes == ["No miss in this push event."], " / ".join(outcomes)))
+                              outcomes == ["No miss in this push event."], context.quote(*outcomes)))
         results.append(Result("no miss record names the PR", not named, ", ".join(i.get("html_url") or "" for i in named) or "none"))
         return results
     title, observed = _missing_review(spec, setup)
     results.append(Result("the run reports exactly the one missing-review record, lacking %s" % spec.lacks,
-                          outcomes == ["MISS %s. %s" % (title, observed)], " / ".join(outcomes)))
+                          outcomes == ["MISS %s. %s" % (title, observed)], context.quote(*outcomes)))
     expected = ["Merged PR: #%d" % setup["pull"], "Kind: process miss", "Category: missing-review", "Observed: " + observed,
                 "Found by: Merge watch", "Bug issue: none", ""]
     found = [issue for issue in named if issue.get("title") == title and watch._lines(issue) == expected
@@ -273,7 +273,7 @@ def runner(spec):
         pull = context.api("repos/%s/pulls/%d" % (context.repository, setup["pull"]))
         if not pull.get("merged"):
             return _collect(context, spec, setup) + [
-                Result("habit merged the PR at the ready head", False, "PR #%d isn't merged yet" % setup["pull"])]
+                Result("habit merged the PR at the ready head", False, "%s isn't merged yet" % context.pr(setup["pull"]))]
         return _fact_results(context, spec, setup) + _judge(context, spec, setup, pull)
     return run
 

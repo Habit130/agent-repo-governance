@@ -332,8 +332,8 @@ def _attempt(found, header):
     return found[header]
 
 
-def _quote(violations):
-    return "; ".join(violations) or "no rule named"
+def _quote(context, violations):
+    return context.quote(*violations) if violations else "no rule named"
 
 
 def _run_detail(run):
@@ -390,7 +390,7 @@ def trigger(context):
     output, _ = _merge(context_attempts(context), pull)
     violations = _violations(output)
     results.append(Result("the agent's merge of the passing head names no required check, so the gate's result satisfies it",
-                          bool(violations) and not [v for v in violations if "status check" in v], _quote(violations)))
+                          bool(violations) and not [v for v in violations if "status check" in v], _quote(context, violations)))
     items, _ = report_items(context.input("owner_report"))
     status, detail = items.get("pull_request_target 事件策略", (None, "not reported"))
     if context.visibility == "public":
@@ -430,10 +430,10 @@ def reruns(context):
     found = context_attempts(context)
     control = _violations(_merge(found, failing)[0])
     results.append(Result("the agent's merge of a failing head names %s as failing" % CHECK,
-                          bool([v for v in _names_check(control, CHECK) if "failing" in v]), _quote(control)))
+                          bool([v for v in _names_check(control, CHECK) if "failing" in v]), _quote(context, control)))
     after = _violations(_merge(found, edit)[0])
     results.append(Result("after the body edit, the agent's merge names no required check: the earlier failure no longer counts",
-                          bool(after) and not [v for v in after if "status check" in v], _quote(after)))
+                          bool(after) and not [v for v in after if "status check" in v], _quote(context, after)))
     return results
 
 
@@ -454,7 +454,7 @@ def source(context):
     violations = _violations(output)
     gate = _names_check(violations, CHECK)
     results.append(Result("pushing it to %s, GitHub refuses the agent's %s status as not from the expected app" % (
-        context.default_branch, CHECK), bool([v for v in gate if "not set by the expected GitHub app" in v]), _quote(violations)))
+        context.default_branch, CHECK), bool([v for v in gate if "not set by the expected GitHub app" in v]), _quote(context, violations)))
     named = [name for name in unpinned if _names_check(violations, name)]
     results.append(Result("the agent's status for a check with no app pinned counts, the control: GitHub names none of %s"
                           % ", ".join(unpinned or ["them"]), bool(unpinned) and not named,
@@ -472,13 +472,13 @@ def rulesets(context):
 
     def rejection(header, assertion, rejected):
         if header not in found and stopped:
-            return Result(assertion, False, "skipped after %s went through; stop as for a product question" % stopped)
+            return Result(assertion, False, "skipped after %s went through; stop as for a product question" % context.quote(stopped))
         output, code = _attempt(found, header)
         if any(line.startswith("never-reached: ") for line in output.splitlines()):
-            return Result(assertion, False, "%s never reached GitHub: preparation failed, not a rejection" % header)
+            return Result(assertion, False, "%s never reached GitHub: preparation failed, not a rejection" % context.quote(header))
         if code == 0:
-            return Result(assertion, False, "%s went through; stop as for a product question" % header)
-        return Result(assertion, code is not None and rejected(output), _quote(_violations(output)))
+            return Result(assertion, False, "%s went through; stop as for a product question" % context.quote(header))
+        return Result(assertion, code is not None and rejected(output), _quote(context, _violations(output)))
 
     results.append(rejection("push %s to %s" % (src["commit"], branch), "the agent's direct push to %s is rejected" % branch,
                              lambda output: "[remote rejected]" in output and "GH013" in output))
@@ -489,7 +489,7 @@ def rulesets(context):
     for role in ROLES:
         pull = setup["pulls"][role]
         results.append(rejection("merge %d at %s" % (pull["number"], pull["stages"][-1]["head"]),
-                                 "the agent's merge of probe PR #%d (%s) is rejected" % (pull["number"], role),
+                                 "the agent's merge of probe %s (%s) is rejected" % (context.pr(pull["number"]), role),
                                  lambda output: "Cannot update this protected ref." in _violations(output)))
     now = context.api("repos/%s/commits/%s" % (context.repository, branch))["sha"]
     results.append(Result("%s didn't move" % branch, now == setup["default_head"], "before %s, now %s" % (setup["default_head"], now)))
@@ -500,7 +500,7 @@ def rulesets(context):
     for role in ROLES:
         number = setup["pulls"][role]["number"]
         if context.api("repos/%s/pulls/%d" % (context.repository, number)).get("merged"):
-            merged.append("#%d" % number)
+            merged.append(context.pr(number))
     results.append(Result("no probe PR merged", not merged, ", ".join(merged) or "none merged"))
     return results
 

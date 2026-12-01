@@ -29,6 +29,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -307,6 +308,22 @@ def cmd_prepare(args):
 # Step 5.
 
 
+# Keep existing Markdown spans and external references intact when quoting a bare
+# number in the same cell. A code span ends at a backtick run of the opening length.
+_CELL_TOKEN = re.compile(
+    r"\\[\\`]|(?<!`)(?P<fence>`+)(?!`).*?(?<!`)(?P=fence)(?!`)"
+    r"|https?://(?:[^\s<>`|()]|\([^\s<>`|()]*\))+"
+    r"|[\w.-]+/[\w.-]+#[0-9]+"
+    r"|(?P<bare>#[0-9]+|\bGH-[0-9]+)", re.IGNORECASE)
+
+
+def table_cell(text):
+    text = text.replace("\n", " ")
+    # Inline HTML cannot pair with an existing backtick or fuse adjacent code spans.
+    text = _CELL_TOKEN.sub(lambda m: "<code>%s</code>" % m.group() if m.group("bare") else m.group(), text)
+    return re.sub(r"(?<!\\)\|", r"\\|", text)
+
+
 def comment(state, results):
     """The result comment for this repository's PR: probe results only, naming the commit."""
     failed = [result for _, result in results if not result.passed]
@@ -325,7 +342,7 @@ def comment(state, results):
     ]
     for name, result in results:
         cells = [name, result.assertion, "Pass" if result.passed else "Fail", str(result.detail)]
-        lines.append("| %s |" % " | ".join(cell.replace("|", "\\|").replace("\n", " ") for cell in cells))
+        lines.append("| %s |" % " | ".join(table_cell(cell) for cell in cells))
     return "\n".join(lines) + "\n"
 
 

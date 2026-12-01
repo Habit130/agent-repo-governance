@@ -108,7 +108,7 @@ def cancelled(context):
     record = found[0]
     if record.get("state") == "open":
         _gh(context, ["issue", "close", str(record["number"]), "--repo", context.repository,
-                      "--comment", "Verified intentional timeout in the #135 live probe; closing this sandbox-only record to permit another check."])
+                      "--comment", "Verified intentional timeout in the %s probe; closing this sandbox-only record to permit another check." % NAME])
     closed = context.api("repos/%s/issues/%d" % (context.repository, record["number"]))
     results.append(Result("the probe's record is closed so it cannot suppress a later probe", closed.get("state") == "closed", closed.get("html_url", "")))
     return results

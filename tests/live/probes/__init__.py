@@ -29,10 +29,17 @@ import importlib
 import json
 import os
 import pkgutil
+import re
 import subprocess
 
 Probe = collections.namedtuple("Probe", "name sandboxes commands run")
 Result = collections.namedtuple("Result", "assertion passed detail")
+
+
+def code_span(text):
+    fence = "`" * (1 + max((len(run) for run in re.findall(r"`+", text)), default=0))
+    pad = " " if text.startswith(("`", " ")) or text.endswith(("`", " ")) else ""
+    return fence + pad + text + pad + fence
 
 
 class ProbeError(Exception):
@@ -60,6 +67,13 @@ class Context(object):
         self.repository, self.visibility, self.default_branch = repository, visibility, default_branch
         self.confirmed, self.commit, self.sandbox_pr, self.directory = confirmed, commit, sandbox_pr, directory
         self.version = version
+
+    def pr(self, number):
+        return "PR %s#%d" % (self.repository, number)
+
+    def quote(self, *lines):
+        """Show sandbox evidence literally, even when it contains backticks."""
+        return "%s: %s" % (self.repository, " / ".join(code_span(line) for line in lines))
 
     def input_path(self, name):
         return os.path.join(self.directory, "%s.txt" % name)

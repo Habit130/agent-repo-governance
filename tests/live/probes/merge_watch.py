@@ -211,7 +211,7 @@ def _await_codex(context, setup):
         if time.time() > deadline:
             said = [c.get("body") or "" for c in comments if _login(c) == CODEX_LOGIN]
             raise ProbeError("no completed Codex marker for %s within %d seconds: an environment blocker; the bot's last comment: %s" % (
-                setup["head"][:12], CODEX_WAIT_SECONDS, " ".join(said[-1].split())[:300] if said else "none"))
+                setup["head"][:12], CODEX_WAIT_SECONDS, context.quote(said[-1][:300]) if said else "none"))
         time.sleep(POLL_SECONDS)
 
 
@@ -220,7 +220,7 @@ def _collect(context, setup):
     head = setup["head"]
     if not [c for c in _comments(context, setup) if _login(c).lower() == MAINTAINER.lower() and CODEX_REQUEST in (c.get("body") or "")]:
         return [Result("habit's Codex review bot request is on the probe PR", False,
-                       "not yet: habit runs the printed Codex command, then run `live.py probe` again; PR #%d at %s" % (setup["pull"], head[:12]))]
+                       "not yet: habit runs the printed Codex command, then run `live.py probe` again; %s at %s" % (context.pr(setup["pull"]), head[:12]))]
     _await_bugbot(context, setup)
     _await_codex(context, setup)
     if _summary(_comments(context, setup), head) is None:
@@ -231,7 +231,7 @@ def _collect(context, setup):
     if ready:
         _write_target(context, MERGE_TARGET, setup)
     return results + [Result("all four facts read, so the PR is ready for habit's merge", ready,
-                             "READY: habit runs the printed pinned merge of PR #%d" % setup["pull"] if ready else "not ready: don't merge")]
+                             "READY: habit runs the printed pinned merge of %s" % context.pr(setup["pull"]) if ready else "not ready: don't merge")]
 
 
 # Merge watch's own run.
@@ -273,9 +273,9 @@ def _await_run(context, commit):
         time.sleep(POLL_SECONDS)
 
 
-def _run_detail(run, outcomes):
+def _run_detail(context, run, outcomes):
     return "run %s, event %s, %s, concluded %s; log: %s" % (run["id"], run.get("event"), run.get("path"), run.get("conclusion"),
-                                                            " / ".join(outcomes))
+                                                            context.quote(*outcomes))
 
 
 def _records(context):
@@ -287,16 +287,16 @@ def clean(context):
     setup = _setup(context)
     pull = context.api("repos/%s/pulls/%d" % (context.repository, setup["pull"]))
     if not pull.get("merged"):
-        return _collect(context, setup) + [Result("habit merged the PR at the ready head", False, "PR #%d isn't merged yet" % setup["pull"])]
+        return _collect(context, setup) + [Result("habit merged the PR at the ready head", False, "%s isn't merged yet" % context.pr(setup["pull"]))]
     merged_head, commit = (pull.get("head") or {}).get("sha"), pull.get("merge_commit_sha")
     results = _fact_results(context, setup)
     results.append(Result("habit merged the PR at the ready head", merged_head == setup["head"],
-                          "PR #%d merged as %s, head %s" % (setup["pull"], commit, merged_head)))
+                          "%s merged as %s, head %s" % (context.pr(setup["pull"]), commit, merged_head)))
     run, outcomes = _await_run(context, commit)
     results.append(Result("Merge watch's own push run on the squash commit succeeded", run.get("conclusion") == "success",
-                          _run_detail(run, outcomes)))
+                          _run_detail(context, run, outcomes)))
     results.append(Result("its token read all four: the run records no missing review and no unreadable fact",
-                          outcomes == ["No miss in this push event."], " / ".join(outcomes)))
+                          outcomes == ["No miss in this push event."], context.quote(*outcomes)))
     named = [issue.get("html_url") for issue in _records(context) if (issue.get("title") or "").endswith(" in #%d" % setup["pull"])]
     results.append(Result("no miss record names the PR", not named, ", ".join(named) or "none"))
     return results
@@ -309,12 +309,12 @@ def miss(context):
     title = "Miss: process miss, missing-review in #%d" % context.sandbox_pr
     results = [Result("Merge watch's own push run on the render PR's squash commit reports the miss",
                       run.get("conclusion") == "success" and any(line.startswith("MISS %s. " % title) for line in outcomes),
-                      _run_detail(run, outcomes))]
+                      _run_detail(context, run, outcomes))]
     observed_prefix = "Observed: Merged head %s," % head
     found = [issue for issue in _records(context) if issue.get("title") == title
              and any(line.startswith(observed_prefix) for line in _lines(issue))]
     if not found:
-        return results + [Result("a miss record names the render PR's head", False, "no miss record titled %r names %s" % (title, head))]
+        return results + [Result("a miss record names the render PR's head", False, "no miss record titled %s names %s" % (context.quote(title), head))]
     issue, lines = found[0], _lines(found[0])
     labels = [label.get("name") for label in issue.get("labels") or []]
     observed = _OBSERVED.match(lines[3]) if len(lines) > 3 else None
@@ -327,11 +327,11 @@ def miss(context):
         Result("the body opens with the six field lines, in order",
                [line.split(": ", 1)[0] for line in lines[:6]] == list(FIELDS)
                and lines[:3] == ["Merged PR: #%d" % context.sandbox_pr, "Kind: process miss", "Category: missing-review"]
-               and lines[4:6] == ["Found by: Merge watch", "Bug issue: none"], " / ".join(lines[:6])),
+               and lines[4:6] == ["Found by: Merge watch", "Bug issue: none"], context.quote(*lines[:6])),
         # Version 3 names the high tier's second review-bot slot `bot-2` where earlier versions name `codex` (#148).
         Result("the record names the head and lacks every review the probes didn't post",
                observed is not None and {"reviewer", "merge-summary"} <= lacks and bool({"codex", "bot-2"} & lacks),
-               lines[3] if len(lines) > 3 else "no Observed line"),
+               context.quote(lines[3]) if len(lines) > 3 else "no Observed line"),
     ]
 
 
