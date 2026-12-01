@@ -189,7 +189,7 @@ The final handoff that follows the Merge summary, holding the pinned merge comma
 habit's merge command, bound to the head the Merge summary describes, so a later push makes it fail.
 
 **Runnable product**:
-Anything in a repository that can be built, run, tested, published or deployed, except harness configuration and the governance scripts and workflows the generator wrote. Content that is unclear or can't be read counts as one.
+Anything in a repository that can be built, run, tested, published or deployed, except harness configuration and the governance scripts and workflows the generator wrote. A submodule, or content that is unclear or can't be read, counts as one.
 
 **Product smoke**:
 The check after a merge that builds, runs or tests the runnable product at the squash commit, through default-branch product CI or a local command.
