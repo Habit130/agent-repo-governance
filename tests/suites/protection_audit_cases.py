@@ -147,6 +147,8 @@ def rule_cases(target, path, rule, label):
             yield changed_field(target, path + (field,), f"other-{kind}", diagnostic)
             yield changed_field(target, path, REMOVE, diagnostic)
         elif field == "parameters":
+            if not value:
+                unhandled((path[0], kind, field))
             for param, wanted in value.items():
                 location = path + (field, param)
                 exemption = (path[0], kind, param)
@@ -296,6 +298,13 @@ class GeneratedProtectionAudit(unittest.TestCase):
             rule["parameters"][field] = value
             with self.subTest(field=field), self.assertRaisesRegex(AssertionError, field):
                 list(target_cases(target))
+
+    def test_new_empty_parameters_require_a_case(self):
+        target = {name: target_ruleset(name) for name in RULESET_IDS}
+        rule = next(rule for rule in target["Gate"]["rules"] if rule["type"] == "deletion")
+        rule["parameters"] = {}
+        with self.assertRaisesRegex(AssertionError, r"Gate\.deletion\.parameters"):
+            list(target_cases(target))
 
     def test_rule_type_pair_preserves_the_rules_parameters(self):
         target = {name: target_ruleset(name) for name in RULESET_IDS}
