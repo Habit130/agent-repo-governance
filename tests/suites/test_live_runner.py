@@ -878,6 +878,13 @@ class GateAttemptsCommand(ProbeCase):
         return [call for call in calls if call == ["gh", "api", "user", "--jq", ".login"] or "--filter=blob:none" in call
                 or call[:3] == ["gh", "api", "--method"] and call[3] == "PUT" or call[1:2] == ["ls-remote"]]
 
+    def test_failed_github_edit_keeps_its_pr_in_the_later_gate_comment(self):
+        result, _, _, _ = self.command(fail="gh pr edit")
+        self.assertEqual(result.returncode, 4)
+        context = probes.Context(PUBLIC, "public", "main", {}, COMMIT, 7, self.check)
+        text = result_comment(context, "gate-trigger", self.results("gate-trigger", context))
+        self.assertIn("`gh pr edit` on PR %s#5 failed" % PUBLIC, text)
+
     def test_a_setup_failure_stops_before_any_attempt_with_a_chinese_line_and_its_own_exit_status(self):
         result, calls, _, _ = self.command(fail="gh pr create")
         self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
@@ -1263,6 +1270,19 @@ class MergeWatchProbes(support.TempDirCase):
         self.sandbox.answer_bugbot_on, self.sandbox.answer_codex = 1, True
         return self.clean()
 
+    def test_failed_github_comment_identifies_the_probe_pr(self):
+        original = self.sandbox.gh
+
+        def reject_comment(args, stdin=None):
+            if args[:2] == ["pr", "comment"]:
+                return 1, "", "server refused GH-32"
+            return original(args, stdin=stdin)
+
+        self.sandbox.gh = reject_comment
+        text = result_comment(self.sandbox, "merge-watch-clean", self.clean())
+        self.assertIn("`gh pr comment` on PR %s#7 failed" % PUBLIC, text)
+        self.assertIn(PUBLIC + ": `server refused GH-32`", text)
+
     def test_private_clean_probe_names_its_pr_at_each_stage(self):
         self.sandbox = MergeWatchSandbox(tempfile.mkdtemp(dir=self.tmp), PRIVATE, "private")
 
@@ -1349,7 +1369,7 @@ class MergeWatchProbes(support.TempDirCase):
         self.sandbox.answer_bugbot_on = 1
         self.sandbox.comments.append(codex_marker(status="in_progress"))
         marker = codex_marker(head="e" * 40)
-        marker["body"] = marker["body"].replace("Reviewed.", "Reviewed `file` in #27.\nFollow GH-28.")
+        marker["body"] = marker["body"].replace("Reviewed.", "Reviewed `file` in #27.\r\nFollow GH-28.")
         self.sandbox.comments.append(marker)
         results = self.clean()
         self.assertIn("no completed Codex marker for %s" % CLEAN_HEAD[:12], results[0].detail)
@@ -2002,6 +2022,10 @@ class Comment(unittest.TestCase):
         state = {"commit": COMMIT, "sandbox": PUBLIC, "visibility": "public", "sandbox_pr": 4, "sandbox_head": RENDER_HEAD}
         escaped = live.comment(state, [("probe", probes.Result("check", True, r"Escape \#23 and \GH-11"))])
         self.assertIn("&#92;<code>#23</code> and &#92;<code>GH-11</code>", escaped)
+        for prefix in (r"[log](https://example.org/a\)#42)", r"\``#1`"):
+            with self.subTest(prefix=prefix):
+                text = live.comment(state, [("probe", probes.Result("check", True, prefix + " #2"))])
+                self.assertIn(prefix + " <code>#2</code>", text)
         for url in ("https://example.org/log#1", "https://example.org/a_(b_(c))#23"):
             with self.subTest(url=url):
                 message = f"<{url}> [log]({url})#2 and a literal ` before GH-3"
@@ -2552,6 +2576,21 @@ class CancelledRunProbe(ProbeCase):
             return (0, fixture["log"], "") if args[0] == "api" else (0, "", "")
         context.gh = gh
         return fixture, context, calls
+
+    def test_failed_github_close_identifies_the_miss_record(self):
+        _, context, _ = self.recorded()
+        original = context.gh
+
+        def reject_close(args, stdin=None):
+            if args[:2] == ["issue", "close"]:
+                return 1, "", "record #9 is locked"
+            return original(args, stdin=stdin)
+
+        context.gh = reject_close
+        name = "merge-watch-cancelled"
+        text = result_comment(context, name, self.results(name, context))
+        self.assertIn("`gh issue close` on miss record %s#9 failed" % PUBLIC, text)
+        self.assertIn(PUBLIC + ": `record #9 is locked`", text)
 
     def test_recorded_timeout_is_observed_then_its_record_is_closed(self):
         fixture, context, calls = self.recorded()

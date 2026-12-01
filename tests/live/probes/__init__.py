@@ -72,12 +72,15 @@ class Context(object):
         self.confirmed, self.commit, self.sandbox_pr, self.directory = confirmed, commit, sandbox_pr, directory
         self.version = version
 
+    def reference(self, kind, number):
+        return "%s %s#%s" % (kind, self.repository, number)
+
     def pr(self, number):
-        return "PR %s#%d" % (self.repository, number)
+        return self.reference("PR", number)
 
     def quote(self, *items):
         """Show sandbox evidence literally, keeping line breaks inside its table cell."""
-        quoted = ["<br>".join(_code_span(line) for line in item.split("\n")) for item in items]
+        quoted = ["<br>".join(_code_span(line) for line in re.split(r"\r\n|\r|\n", item)) for item in items]
         return "%s: %s" % (self.repository, " / ".join(quoted))
 
     def input_path(self, name):

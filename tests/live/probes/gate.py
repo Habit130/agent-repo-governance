@@ -86,6 +86,10 @@ def _git(args, cwd):
 def _gh(context, args, stdin=None):
     code, out, err = context.gh(args, stdin=stdin)
     if code != 0:
+        if len(args) >= 3 and args[0] in ("pr", "issue") and args[2].isdigit():
+            kind = "PR" if args[0] == "pr" else "miss record"
+            raise ProbeError("`gh %s %s` on %s failed: %s" %
+                             (args[0], args[1], context.reference(kind, args[2]), context.quote(err.rstrip("\r\n"))))
         raise ProbeError("`gh %s` failed: %s" % (" ".join(args[:3]), " ".join(err.split())))
     return out
 
