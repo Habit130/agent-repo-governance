@@ -74,7 +74,8 @@ A ticket carries no tier or difficulty. For changes to a published ticket, see
 **The dispatch plan.** When habit approves, the Planner's final handoff (`handoff.md`)
 carries the dispatch plan: every approved ticket of the effort, whether a spec, a map, a
 parent issue or a release, in dispatch order, each with its difficulty line, start instruction
-and its condition, such as "after #n merges" or "beside #n". A spec approved for whole-spec delivery
+and its condition, such as "after ticket #n's PR merges", "beside ticket #n" or, for a
+results-comment ticket, "after ticket #n is complete". A spec approved for whole-spec delivery
 is one entry, with the spec's start instruction. habit dispatches from it without opening a
 Planner after each merge.
 
@@ -84,10 +85,10 @@ Planner after each merge.
 - Read both tickets' acceptance criteria. If one ticket's acceptance test exercises an
   interface the other changes, record the ticket changing the interface as a native
   blocker of the ticket with the test. Schedule the ticket with the test to start from
-  the updated default branch after the blocker merges. Otherwise, the tickets may run
+  the updated default branch after the blocker's PR merges. Otherwise, the tickets may run
   together if they share no files or resources. When unsure, schedule one after the other.
 - If a ticket in the plan names a release in its Risk notes, place a class retro last,
-  after that release merges. A repository without releases runs one only when habit chooses.
+  after that ticket's PR merges. A repository without releases runs one only when habit chooses.
 - For each class retro, use the issue already open for that run. Otherwise, the Planner
   who places it in the plan or runs it standalone opens one issue. If there was a previous
   class retro, link its issue from this run's issue. When the run follows a release, title

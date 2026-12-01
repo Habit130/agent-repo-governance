@@ -90,6 +90,8 @@ tickets); reviews run; habit reads Merge summary and uses its pinned merge comma
 - **Agent to habit**: in the terminal, in plain Chinese; governance terms and product names
   in English; no code, diffs or paths. Name sender and target. Follow `docs/agents/handoff.md`
   for requests and handoffs; only the Planner arranges what comes next.
+- **References**: give an issue or PR number's type at first mention; if it's another
+  repository's, name that repository every time (`issue-tracker.md`, Issue and PR references).
 - **User-invoked skills**: at start, give habit the action in How to start. If a skill habit must invoke
   has not been invoked, stop and request its full invocation in the current session
   (`handoff.md`, Three kinds of message). Never read its text to follow it or substitute

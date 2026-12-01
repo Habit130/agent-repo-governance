@@ -87,10 +87,10 @@ Planner → habit：范围已经明确，下一步需要 habit 在本 session �
 /to-spec
 ```
 
-A start request for a retro on miss #51, with an argument on the skill line:
+A start request for a retro on miss record #51, with an argument on the skill line:
 
 ```text
-Builder → habit：miss #51 已记录，需要 Planner 处理。
+Builder → habit：miss record #51（导出漏掉午夜后的记录）已记录，需要 Planner 处理。
 
 给 habit：在本仓库新开 Planner session，不占用共享资源。在所选 harness 的输入框键入技能前缀，再粘贴下面整块作为首条消息。
 粘贴给 agent：
@@ -105,7 +105,7 @@ A Builder's final handoff to a substituting Reviewer, at medium. The start instr
 its own; the message's prose sits outside it:
 
 ```text
-Builder → habit：PR #57 已开，medium，self-verification 已 clear，所有启用的 review bot 均 unavailable，需要 Reviewer 替代。
+Builder → habit：PR #57（修正导出的日期范围）已开，medium，self-verification 已 clear，所有启用的 review bot 均 unavailable，需要 Reviewer 替代。
 
 给 habit：在本仓库新开独立 Reviewer session；难度：medium，ticket 固定结果，在单一区域选择实现并以测试确认（沿用派发计划），Reviewer 可以与 Builder 同 vendor，不占用共享资源。
 粘贴给 agent：
@@ -123,7 +123,7 @@ A Builder's final handoff to a Reviewer, at high. In this example the original B
 takeover Builder pushed using Anthropic. The vendor choice follows `review.md`, Minimum reviews.
 
 ```text
-Builder → habit：PR #58 已开，high，self-verification 已 clear，需要独立 Reviewer。
+Builder → habit：PR #58（更改导出规则）已开，high，self-verification 已 clear，需要独立 Reviewer。
 
 给 habit：在本仓库新开独立 Reviewer session。原 Builder 和接手的 Builder 都推送过 commit，按两者的 session marks 排除 OpenAI 和 Anthropic；其余符合条件的 harness、model 和 vendor 由 habit 选择。难度：high，需要判断新规则的效果，现有测试不能证明效果（沿用派发计划），不占用共享资源。
 粘贴给 agent：
@@ -146,7 +146,7 @@ PR #58 的合并情况还需核实。等待已停止，worktree 已保留。habi
 A substituting Reviewer's final handoff, at medium:
 
 ```text
-Reviewer → habit：PR #57 clear，Merge summary 已发在 PR 上。
+Reviewer → habit：PR #57（修正导出的日期范围）clear，Merge summary 已发在 PR 上。
 ```
 
 Give habit the command from `review.md`, The merge handoff, item 1, using PR #57 and the
@@ -160,12 +160,12 @@ A Planner's final handoff with a dispatch plan, a list whose every start instruc
 block of its own:
 
 ```text
-Planner → habit：spec #40 的三张 ticket 已批准，派发计划也已写在 #40 上。本 session 可以关闭。
+Planner → habit：spec #40（改进导出功能）的三张 ticket 已批准，派发计划也已写在 #40 上。本 session 可以关闭。
 
 派发计划：
 ```
 
-1. #41，现在即可派发。
+1. ticket #41（按日期导出），现在即可派发。
 
    给 habit：在本仓库新开 Builder session，可与 Planner 使用不同的 harness；难度：low，ticket 已固定改动与方法，测试确认结果。不占用共享资源。
    粘贴给 agent：
@@ -174,7 +174,7 @@ Planner → habit：spec #40 的三张 ticket 已批准，派发计划也已写�
    Role: Builder. Ticket: #41. Skills: tdd.
    ```
 
-2. #42，按派发计划与 #41 并行。
+2. ticket #42（按标签筛选），按派发计划与 ticket #41（按日期导出）并行。
 
    给 habit：在本仓库新开 Builder session；难度：medium，ticket 固定结果，在单一区域选择实现并以测试确认。不占用共享资源。
    粘贴给 agent：
@@ -183,7 +183,7 @@ Planner → habit：spec #40 的三张 ticket 已批准，派发计划也已写�
    Role: Builder. Ticket: #42. Skills: tdd.
    ```
 
-3. #43，在 #41 merge 之后。
+3. ticket #43（导出说明文档），在 ticket #41（按日期导出）的 PR merge 之后。
 
    给 habit：在本仓库新开 Builder session；难度：low，ticket 已固定改动与方法，测试确认结果。不占用共享资源。
    粘贴给 agent：

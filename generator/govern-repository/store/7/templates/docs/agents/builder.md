@@ -78,7 +78,11 @@ The Steps below apply to it as to a ticket, with these differences:
    `git worktree add -b <branch> <path> origin/<default branch>`.
 4. **Implement** with `tdd` and the skills the ticket names; for a bug, `diagnosing-bugs`.
    While working, run only focused tests for the change.
-5. **Commit** in English Conventional Commits.
+5. **Commit** in English Conventional Commits. End neither a commit title nor the PR title
+   with a ticket number: GitHub adds the PR number when squashing. The PR body still closes
+   the ticket, or names the spec or map for a Planner's docs PR. A title's reference to
+   another item follows `issue-tracker.md`, Issue and PR references. Keep an original title
+   quoted in a revert title unchanged.
 6. **Self-verify**. Before the first push and every later push (fixes and syncs included),
    run the full Verification once on the committed head. If it fails, fix the failure,
    commit and repeat on the new head. After it passes, start a subagent
@@ -87,10 +91,11 @@ The Steps below apply to it as to a ticket, with these differences:
    as the spec (for a whole-spec delivery, the spec and every ticket) and `AGENTS.md`'s
    Code Review Rules as the standards, and classify the tier on its own. Deal with its
    findings before the PR opens, and take its tier when it is higher.
-7. **Open the PR**: push, then fill `.github/PULL_REQUEST_TEMPLATE.md`, which wins over
-   `pr`'s shape, writing Summary and Merge Danger with `pr`, and the `Risk:` line
-   (`review.md`, The tier). Post the evidence comment under `review.md`, Evidence comment.
-   For pushes to an existing PR, follow `review.md`, Rounds, and Syncing and waiting below.
+7. **Open the PR**: push, title the PR as step 5 says, then fill
+   `.github/PULL_REQUEST_TEMPLATE.md`, which wins over `pr`'s shape, writing Summary and
+   Merge Danger with `pr`, and the `Risk:` line (`review.md`, The tier). Post the evidence
+   comment under `review.md`, Evidence comment. For pushes to an existing PR, follow
+   `review.md`, Rounds, and Syncing and waiting below.
 8. **Review**: from medium, fill the bot slot under `review.md`, Review bots, on every head
    that needs one. Answer findings and run rounds under `review.md`.
 9. **Hand over**: For the cause issue and merge condition, see `review.md`, Rerun-only passes.
