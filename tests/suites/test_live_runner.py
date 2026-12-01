@@ -346,6 +346,21 @@ class PrivateSecret(ProbeCase):
         self.assertEqual(self.failed(results), [])
         self.assertIn("Secret scanning is not available", results[1].detail)
 
+    def test_private_probe_quotes_the_patch_and_invalid_get_responses(self):
+        name = "owner-private-secret"
+        message = "See #41  and GH-42."
+        for invalid in (False, True):
+            response = self.RESPONSE.replace("gh: Secret scanning", message + "\ngh: Secret scanning")
+            if invalid:
+                response = response[:response.index('{"security_and_analysis"')] + message
+            context = self.context("private", {"secret_response": response})
+            text = result_comment(context, name, self.results(name, context))
+            if invalid:
+                self.assertIn(PRIVATE + ": `" + message + "`", text)
+            else:
+                self.assertIn(PRIVATE + ': `{"message"', text)
+                self.assertIn("<br>`" + message + "`<br>", text)
+
     def test_secret_protection_turned_on_fails(self):
         text = self.RESPONSE.replace('"secret_scanning":{"status":"disabled"}', '"secret_scanning":{"status":"enabled"}')
         failed = self.failed(self.results("owner-private-secret", self.context("private", {"secret_response": text})))
@@ -1430,7 +1445,7 @@ class MergeWatchProbes(support.TempDirCase):
         del self.sandbox.logs[41]
         self.sandbox.log_error = 'Get "https://logs.example/job.txt?sig=secret": net/http: TLS handshake timeout'
         detail = self.clean()[-1].detail
-        self.assertIn("run 41's log couldn't be read: TLS handshake timeout", detail)
+        self.assertIn("run 41's log couldn't be read: %s: `TLS handshake timeout`" % PUBLIC, detail)
         self.assertNotIn("sig=secret", detail)
 
     def test_a_run_from_another_trigger_is_not_the_push_run(self):
@@ -2045,10 +2060,15 @@ class Comment(unittest.TestCase):
         escaped = live.comment(state, [("probe", probes.Result("check", True, r"Escape \#23 and \GH-11"))])
         self.assertIn("&#92;<code>#23</code> and &#92;<code>GH-11</code>", escaped)
         for prefix in (r"[log](https://example.org/a\)#42)", r"\``#1`", "www.example.org/#42",
-                       "[log](/log#42)", "[log](#42)"):
+                       "[log](/log#42)", "[log](#42)", "[log](</log#42>)",
+                       "[log](<https://example.org/a b#42>)", "[log]( /log#42)", r"[log](relative\|part#23)"):
             with self.subTest(prefix=prefix):
                 text = live.comment(state, [("probe", probes.Result("check", True, prefix + " #2"))])
                 self.assertIn(prefix + " <code>#2</code>", text)
+        for invalid in ("www.#42", "https://#42", "status ](#42", "status ](#42)", "[status](#42 invalid", r"\[status](#42)"):
+            with self.subTest(invalid=invalid):
+                text = live.comment(state, [("probe", probes.Result("check", True, invalid + " and #2"))])
+                self.assertIn(invalid.replace("#42", "<code>#42</code>") + " and <code>#2</code>", text)
         text = live.comment(state, [("probe", probes.Result("check", True, r"https://example.org/a\)#42 and #2"))])
         self.assertIn(r"https://example.org/a\)<code>#42</code> and <code>#2</code>", text)
         for url in ("https://example.org/log#1", "https://example.org/a_(b_(c))#23"):

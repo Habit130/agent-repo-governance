@@ -245,7 +245,7 @@ def _outcomes(context, run):
     code, log, err = context.gh(["api", "--allow-escape-sequences", "repos/%s/actions/jobs/%s/logs" % (context.repository, job["id"])])
     if code != 0:
         # gh's message holds the log's signed URL, so only its last clause leaves here.
-        raise ProbeError("run %s's log couldn't be read: %s" % (run["id"], err.strip().rsplit(": ", 1)[-1]))
+        raise ProbeError("run %s's log couldn't be read: %s" % (run["id"], context.quote(err.strip().rsplit(": ", 1)[-1])))
     return _OUTCOME.findall(log)
 
 
