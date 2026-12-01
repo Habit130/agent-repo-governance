@@ -110,11 +110,19 @@ class Context(object):
                                 universal_newlines=True)
         return result.returncode, result.stdout, result.stderr
 
+    def item_api(self, kind, collection, number, suffix=""):
+        """An item read keeps its type even when GitHub serves PR comments under issues."""
+        path = "repos/%s/%s/%d%s" % (self.repository, collection, number, suffix)
+        try:
+            return self.api(path)
+        except ProbeError as error:
+            raise ProbeError("reading %s failed: %s" % (self.reference(kind, number), error)) from error
+
     def api(self, path):
         """The parsed JSON of `gh api <path>` as the agent account; ProbeError on a failure."""
         code, out, err = self.gh(["api", path])
         if code != 0:
-            raise ProbeError("`gh api %s` failed: %s" % (path, " ".join(err.split())))
+            raise ProbeError("`gh api %s` failed: %s" % (path, self.quote(err.rstrip("\r\n"))))
         return json.loads(out) if out.strip() else None
 
 

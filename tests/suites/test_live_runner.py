@@ -1270,6 +1270,20 @@ class MergeWatchProbes(support.TempDirCase):
         self.sandbox.answer_bugbot_on, self.sandbox.answer_codex = 1, True
         return self.clean()
 
+    def test_failed_pr_and_comment_reads_identify_the_probe_pr(self):
+        original = self.sandbox.read
+        for endpoint in ("pulls/7", "issues/7/comments?per_page=100"):
+            with self.subTest(endpoint=endpoint):
+                def read(path):
+                    if path.endswith("/" + endpoint):
+                        return 1, "", "cannot read #7"
+                    return original(path)
+
+                self.sandbox.read = read
+                text = result_comment(self.sandbox, "merge-watch-clean", self.clean())
+                self.assertIn("reading PR %s#7 failed" % PUBLIC, text)
+                self.assertIn(PUBLIC + ": `cannot read #7`", text)
+
     def test_failed_github_comment_identifies_the_probe_pr(self):
         original = self.sandbox.gh
 
@@ -1666,6 +1680,14 @@ class MergeWatchV3Probes(support.TempDirCase):
         self.assertIn("environment blocker", results[0].detail)
         self.assertFalse(os.path.isfile(os.path.join(self.sandbox.directory, "merge_watch_v3_clean_merge.txt")))
 
+    def test_unreadable_reviews_name_the_sandbox_pr(self):
+        name = "merge-watch-v3-clean"
+        self.to_ready(name)
+        read = self.sandbox.read
+        reviews = f"repos/{PUBLIC}/pulls/7/reviews?per_page=100"
+        self.sandbox.read = lambda path: (1, "", "unavailable") if path == reviews else read(path)
+        self.assertIn("reading PR %s#7 failed" % PUBLIC, result_comment(self.sandbox, name, self.run_probe(name)))
+
     def test_the_waived_probe_waits_for_habits_own_waiver(self):
         name = "merge-watch-v3-waived"
         self.run_probe(name)
@@ -2022,10 +2044,13 @@ class Comment(unittest.TestCase):
         state = {"commit": COMMIT, "sandbox": PUBLIC, "visibility": "public", "sandbox_pr": 4, "sandbox_head": RENDER_HEAD}
         escaped = live.comment(state, [("probe", probes.Result("check", True, r"Escape \#23 and \GH-11"))])
         self.assertIn("&#92;<code>#23</code> and &#92;<code>GH-11</code>", escaped)
-        for prefix in (r"[log](https://example.org/a\)#42)", r"\``#1`"):
+        for prefix in (r"[log](https://example.org/a\)#42)", r"\``#1`", "www.example.org/#42",
+                       "[log](/log#42)", "[log](#42)"):
             with self.subTest(prefix=prefix):
                 text = live.comment(state, [("probe", probes.Result("check", True, prefix + " #2"))])
                 self.assertIn(prefix + " <code>#2</code>", text)
+        text = live.comment(state, [("probe", probes.Result("check", True, r"https://example.org/a\)#42 and #2"))])
+        self.assertIn(r"https://example.org/a\)<code>#42</code> and <code>#2</code>", text)
         for url in ("https://example.org/log#1", "https://example.org/a_(b_(c))#23"):
             with self.subTest(url=url):
                 message = f"<{url}> [log]({url})#2 and a literal ` before GH-3"
@@ -2576,6 +2601,18 @@ class CancelledRunProbe(ProbeCase):
             return (0, fixture["log"], "") if args[0] == "api" else (0, "", "")
         context.gh = gh
         return fixture, context, calls
+
+    def test_failed_readback_identifies_the_miss_record(self):
+        _, context, _ = self.recorded()
+        recorded_api = context.api
+        recorded_gh = context.gh
+        path = "repos/%s/issues/9" % PUBLIC
+        context.api = lambda route: probes.Context.api(context, route) if route == path else recorded_api(route)
+        context.gh = lambda args, stdin=None: (1, "", "missing GH-9") if args == ["api", path] else recorded_gh(args, stdin)
+        name = "merge-watch-cancelled"
+        text = result_comment(context, name, self.results(name, context))
+        self.assertIn("reading miss record %s#9 failed" % PUBLIC, text)
+        self.assertIn(PUBLIC + ": `missing GH-9`", text)
 
     def test_failed_github_close_identifies_the_miss_record(self):
         _, context, _ = self.recorded()

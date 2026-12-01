@@ -136,13 +136,13 @@ def _setup(context, spec):
 
 
 def _comments(context, setup):
-    return context.api("repos/%s/issues/%d/comments?per_page=100" % (context.repository, setup["pull"])) or []
+    return context.item_api("PR", "issues", setup["pull"], "/comments?per_page=100") or []
 
 
 def _copilot(context, setup):
     """Copilot's review object on the head beside its completed check run there, as a detail; None without both."""
     head = setup["head"]
-    reviews = context.api("repos/%s/pulls/%d/reviews?per_page=100" % (context.repository, setup["pull"])) or []
+    reviews = context.item_api("PR", "pulls", setup["pull"], "/reviews?per_page=100") or []
     review = next((r for r in reviews if watch._login(r) == COPILOT_LOGIN and r.get("is_copilot_code_review") is True
                    and r.get("commit_id") == head), None)
     runs = (context.api("repos/%s/commits/%s/check-runs?check_name=%s&filter=all&per_page=100"
@@ -270,7 +270,7 @@ def _judge(context, spec, setup, pull):
 def runner(spec):
     def run(context):
         setup = _setup(context, spec)
-        pull = context.api("repos/%s/pulls/%d" % (context.repository, setup["pull"]))
+        pull = context.item_api("PR", "pulls", setup["pull"])
         if not pull.get("merged"):
             return _collect(context, spec, setup) + [
                 Result("habit merged the PR at the ready head", False, "%s isn't merged yet" % context.pr(setup["pull"]))]

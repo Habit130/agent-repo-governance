@@ -512,7 +512,7 @@ def rulesets(context):
     merged = []
     for role in ROLES:
         number = setup["pulls"][role]["number"]
-        if context.api("repos/%s/pulls/%d" % (context.repository, number)).get("merged"):
+        if context.item_api("PR", "pulls", number).get("merged"):
             merged.append(context.pr(number))
     results.append(Result("no probe PR merged", not merged, ", ".join(merged) or "none merged"))
     return results

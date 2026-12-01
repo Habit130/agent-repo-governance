@@ -98,7 +98,7 @@ def _setup(context, spec):
 
 
 def _comments(context, setup):
-    return context.api("repos/%s/issues/%d/comments?per_page=100" % (context.repository, setup["pull"])) or []
+    return context.item_api("PR", "issues", setup["pull"], "/comments?per_page=100") or []
 
 
 def _summary_header(spec, head, version):
@@ -211,7 +211,7 @@ def _judge(context, spec, setup, pull):
 def runner(spec):
     def run(context):
         setup = _setup(context, spec)
-        pull = context.api("repos/%s/pulls/%d" % (context.repository, setup["pull"]))
+        pull = context.item_api("PR", "pulls", setup["pull"])
         if not pull.get("merged"):
             return _collect(context, spec, setup) + [
                 Result("habit merged the PR at the ready head", False, "%s isn't merged yet" % context.pr(setup["pull"]))]

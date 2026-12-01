@@ -312,12 +312,12 @@ def cmd_prepare(args):
 # number in the same cell. A code span ends at a backtick run of the opening length.
 _CELL_TOKEN = re.compile(
     r"\\[\\`]|(?P<fence>`+)(?!`).*?(?<!`)(?P=fence)(?!`)|`+"
-    r"|<https?://[^<>\s]+>|(?P<url>https?://)"
+    r"|<https?://[^<>\s]+>|(?P<destination>\]\()|(?P<url>\b(?:https?://|www\.))"
     r"|(?<![\w.-])[\w.-]+/[\w.-]+#[0-9]+|&#[0-9]+;"
     r"|(?P<escape>\\)?(?P<bare>#[0-9]+|\bGH-[0-9]+)", re.IGNORECASE)
 
 
-def url_end(text, start):
+def url_end(text, start, explicit):
     """Keep balanced parentheses in a URL, leaving a Markdown link's closing delimiter."""
     depth = 0
     escaped = False
@@ -326,7 +326,7 @@ def url_end(text, start):
         if escaped:
             escaped = False
             continue
-        if char == "\\" and text[index + 1:index + 2] in ("(", ")", "\\"):
+        if explicit and char == "\\" and text[index + 1:index + 2] in ("(", ")", "\\"):
             escaped = True
             continue
         if char.isspace() or char in "<>`|" or (char == ")" and not depth):
@@ -345,8 +345,8 @@ def table_cell(text):
     while match := _CELL_TOKEN.search(text, start):
         parts.append(text[start:match.start()])
         start = match.end()
-        if match.group("url"):
-            start = url_end(text, start)
+        if match.group("url") or match.group("destination"):
+            start = url_end(text, start, explicit=bool(match.group("destination")))
         if match.group("bare"):
             # HTML code cannot pair with a backtick or fuse adjacent code spans.
             if match.group("escape"):

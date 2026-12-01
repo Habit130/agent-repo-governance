@@ -127,7 +127,7 @@ def _setup(context):
 
 
 def _comments(context, setup):
-    return context.api("repos/%s/issues/%d/comments?per_page=100" % (context.repository, setup["pull"])) or []
+    return context.item_api("PR", "issues", setup["pull"], "/comments?per_page=100") or []
 
 
 def _bugbot(context, head):
@@ -285,7 +285,7 @@ def _records(context):
 
 def clean(context):
     setup = _setup(context)
-    pull = context.api("repos/%s/pulls/%d" % (context.repository, setup["pull"]))
+    pull = context.item_api("PR", "pulls", setup["pull"])
     if not pull.get("merged"):
         return _collect(context, setup) + [Result("habit merged the PR at the ready head", False, "%s isn't merged yet" % context.pr(setup["pull"]))]
     merged_head, commit = (pull.get("head") or {}).get("sha"), pull.get("merge_commit_sha")
@@ -303,7 +303,7 @@ def clean(context):
 
 
 def miss(context):
-    pull = context.api("repos/%s/pulls/%d" % (context.repository, context.sandbox_pr))
+    pull = context.item_api("PR", "pulls", context.sandbox_pr)
     head = (pull.get("head") or {}).get("sha")
     run, outcomes = _await_run(context, pull.get("merge_commit_sha"))
     title = "Miss: process miss, missing-review in #%d" % context.sandbox_pr
