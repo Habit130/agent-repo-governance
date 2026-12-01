@@ -2065,7 +2065,8 @@ class Comment(unittest.TestCase):
             with self.subTest(prefix=prefix):
                 text = live.comment(state, [("probe", probes.Result("check", True, prefix + " #2"))])
                 self.assertIn(prefix + " <code>#2</code>", text)
-        for invalid in ("www.#42", "https://#42", "status ](#42", "status ](#42)", "[status](#42 invalid", r"\[status](#42)"):
+        for invalid in ("www.#42", "https://#42", "status ](#42", "status ](#42)", "[status](#42 invalid", r"\[status](#42)",
+                        '[log]( ./a(#42 "title")'):
             with self.subTest(invalid=invalid):
                 text = live.comment(state, [("probe", probes.Result("check", True, invalid + " and #2"))])
                 self.assertIn(invalid.replace("#42", "<code>#42</code>") + " and <code>#2</code>", text)

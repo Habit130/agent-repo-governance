@@ -338,7 +338,7 @@ def url_end(text, start, explicit=False):
         elif char == ")":
             depth -= 1
         index += 1
-    return index
+    return None if explicit and depth else index
 
 
 def link_end(text, start):
@@ -353,6 +353,8 @@ def link_end(text, start):
         pos = target.end()
     else:
         pos = url_end(text, pos, explicit=True)
+        if pos is None:
+            return start
     close = _LINK_CLOSE.match(text, pos)
     return close.end() if close else start
 
