@@ -188,6 +188,12 @@ The final handoff that follows the Merge summary, holding the pinned merge comma
 **Pinned merge command**:
 habit's merge command, bound to the head the Merge summary describes, so a later push makes it fail.
 
+**Runnable product**:
+Anything in a repository that can be built, run, tested, published or deployed, except harness configuration and the governance scripts and workflows the generator wrote. Content that is unclear or can't be read counts as one.
+
+**Product smoke**:
+The check after a merge that builds, runs or tests the runnable product at the squash commit, through default-branch product CI or a local command.
+
 **Pure revert**:
 A PR that exactly undoes one merged PR's squash commit on the default branch and nothing else, as the governance gate confirms: the commit's parent holds the governance record, and GitHub shows the PR merged into the default branch. A revert of a commit from before governance, the commit that first added the record included, or of one GitHub can't confirm, is unconfirmed and tiered as usual.
 
