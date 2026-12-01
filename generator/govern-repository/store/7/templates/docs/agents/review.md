@@ -124,7 +124,7 @@ counted, and never reported as unavailable.
   Builder's Reviewer handoff. It posts the Comment review and a successful `Reviewer` status
   on the head, then writes a readable Merge summary with `reviewer=clear` and the slot as
   `no-provider(none)` or `unavailable(<last enabled bot>)`, the last enabled bot in the
-  base record's ordered list. To use habit's slot waiver for this head, declare
+  base record's ordered list. To use habit's `bot-1` waiver for this head, declare
   `waived(<bot>)` or `waived(none)` (Waivers and Merge summary). No session skips
   the review on its own authority.
 - **No bot left at high.** Escalate to habit, who waits or waives the slot (Waivers).
@@ -172,10 +172,9 @@ Everything specific to one provider sits in its subsection.
   with habit's other use.
 - **Never the only judge** of fixed content or an instruction file: such a change is at
   least medium. At medium, when Copilot's is the head's only completed bot review, an
-  additional Reviewer is required and may use the Builder's vendor. That review cannot
-  be waived. At high the required Reviewer judges it, and its waiver keeps this condition
-  (Waivers). A PR touching a sensitive path
-  whose only completed bot review is Copilot's says so in its Merge summary.
+  additional Reviewer is required and may use the Builder's vendor. At high the required
+  Reviewer judges it. For Reviewer waiver eligibility, see [Waivers](#waivers). A PR touching
+  a sensitive path whose only completed bot review is Copilot's says so in its Merge summary.
   From v5, on a medium merge, Merge watch checks the merged change against the fixed
   files and instruction files of the merge base's version, and the completed reviews,
   to establish whether that companion was required. It checks the summary for
@@ -192,9 +191,14 @@ written as clear.
 
 ## Waivers
 
-habit may waive one named required review, `self-verification`, `bot-1`,
-`reviewer` or `security`, or one named required verification, a row of the repository's
-verification table, for one PR at one head.
+habit may waive one named item for one PR at one head. A verification waiver names a
+required row of the repository's verification table. For reviews, apply this eligibility list.
+
+- `self-verification` at every tier.
+- `bot-1` at medium or high. At medium, a waiver for an exhausted bot slot names `bot-1`.
+- `reviewer` at high only. A change to fixed content or an instruction file keeps its
+  Reviewer when Copilot is the head's only completed bot review.
+- `security` at high with `Security review applies: yes`.
 
 - **The approval** is habit's own PR comment, from the repository owner's account, whose
   first line is:
@@ -208,7 +212,7 @@ verification table, for one PR at one head.
   account's quoting habit included, and free text in a summary approve nothing.
 - **A new head voids it.** The same waiver on the new head needs a new comment.
 - **Never waived**: the required status checks, the `Risk:` line, the evidence comment and
-  the Merge summary; nor a Reviewer session that a review bot's subsection keeps.
+  the Merge summary.
 - **A waived Reviewer session.** The writer selected in Merge summary runs the checks,
   writes the summary and gives the merge handoff.
 - **No different vendor available.** A same-vendor review at high does not meet the
@@ -219,9 +223,9 @@ verification table, for one PR at one head.
   Builder's vendor. If no review ran, say so.
 - No agent writes, edits or widens a waiver. For merge authority, follow
   [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](#the-merge-handoff) for habit's command.
-- Merge watch checks each review waiver's author, head and item after the merge. The Merge
-  summary's writer checks a verification waiver the same way, and any condition a review
-  bot's subsection puts on a Reviewer waiver.
+- Merge watch checks each review waiver's author, head, item and tier eligibility after the
+  merge. The Merge summary's writer also checks the Copilot condition on a `reviewer`
+  waiver and a verification waiver's author, head and item.
 
 ## Exceptions
 
@@ -322,15 +326,21 @@ under [The merge handoff](#the-merge-handoff) for the summary. Then check:
    active Gate and Merge IDs and the effective rule types belonging to each. Gate must
    supply deletion, non-fast-forward, pull request and required status checks, including
    `governance-gate` from GitHub Actions (integration ID 15368). Merge must supply the
-   update restriction. The command verifies the required checks confirmed in the default
-   branch's governance record. Confirmed product checks are required by name, from any
-   publisher, and an owner-script rerun replaces a publisher binding added by hand.
+   update restriction. The command verifies `current_user_can_bypass` is `"never"` for both
+   rulesets and checks `bypass_actors` against the target wherever GitHub returns the list.
+   It verifies the required checks confirmed in the default branch's governance record.
+   Confirmed product checks are required by name, from any publisher, and an owner-script
+   rerun replaces a publisher binding added by hand.
 4. Report each missing, mismatched or unreadable fact to habit in Chinese. For a disabled
    ruleset, have habit re-enable it. If its name is taken by a tag or push ruleset, have
    habit rename that ruleset. If its reported scope excludes the default branch, have
    habit correct the scope or rename the ruleset before rerunning the owner script. For an
    absent ruleset, missing rule, missing confirmed check or wrong gate publisher, have
-   habit rerun the owner script. For an unreadable response, check agent access and retry.
+   habit rerun the owner script. For a bypass mismatch, confirm the command runs as the
+   agent account and have habit rerun the owner script. GitHub hides full `bypass_actors`
+   membership from non-admins. The owner script verifies that membership along with
+   Actions PR approval, secret scanning, push protection and the Actions event policy.
+   For an unreadable response, check agent access and retry.
    When GitHub specifically refuses private rules for lack of Pro, renew student verification
    or make the repository public. On Initialize, state that the owner script follows merge
    and the gate check applies from the next PR. Hand over the pinned merge command when
@@ -359,6 +369,7 @@ Security review applies: <yes|no>
 - Kinds, in this order, each one the tier requires (Minimum reviews) and any other that ran:
   `self-verification`, `bot-1`, `reviewer`, `security`.
 - `self-verification`, `reviewer` and `security` take `clear` or `waived`.
+  Use `waived` only for a required review that habit may waive under [Waivers](#waivers).
 - For a completed slot, write `clear(<bot>)` for the first enabled bot or, at medium and
   high, `fallback(<bot>)` for a later one. When habit waives a required slot for this head, write
   `waived(<bot>)` for an enabled provider or `waived(none)` when none was left.

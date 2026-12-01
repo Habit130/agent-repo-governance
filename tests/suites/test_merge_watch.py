@@ -32,11 +32,12 @@ import draft_counterparts
 import materialized
 from merge_watch_states import ReviewGrammarCases
 from merge_watch_history import EARLY, LATE, HistoricalEvidence, RecordedMerge, load_v4_case_for_v5  # noqa: F401
-from merge_watch_push import PushAndOpenRecords
+from merge_watch_push import OpenRecordFailures, PushAndOpenRecords
 from merge_watch_declarations import (  # noqa: F401
     DraftConsolidatedDeclarations,
     SummaryDeclarations,
     VersionSixConsolidatedDeclarations,
+    WaiverEligibilityMatrix,
 )
 from merge_watch_companion import (  # noqa: F401
     CompanionInventory,
@@ -619,7 +620,7 @@ class DeclaredWaivers(unittest.TestCase):
                 self.assertEqual(decide({**github, comments_path: comments + [waiver]}), [])
 
 
-class GeneratedReviewStates(ReviewGrammarCases, unittest.TestCase):
+class GeneratedReviewStates(ReviewGrammarCases, WaiverEligibilityMatrix, unittest.TestCase):
     load_watch = staticmethod(_load_watch)
 
 
@@ -951,7 +952,7 @@ class VersionSixHistoricalPolicy(RecordedMerge):
             "_on_workflow_run": ["_red_incident(observed, repository, default_branch, read, problems)",
                                  "MergeFacts(read, repository, problems, [])"],
             "decide": ["_event_records(event_name, event, read, notes, problems)"],
-            "_event_records": ["_open_records(read, repository, problems)"] * 2 + [
+            "_event_records": ["_open_records(read, repository, problems)"] * (1 if self.VERSION >= 7 else 2) + [
                 "_on_push(event, read, repository, default_branch, notes, problems)",
                 "_on_workflow_run(event, read, repository, default_branch, open_records, problems)",
             ],
@@ -1185,6 +1186,10 @@ DraftHistoricalPolicy = draft_counterparts.draft_class(
 
 class VersionFivePush(PushAndOpenRecords, support.TempDirCase):
     watch = watch_v5
+
+
+class VersionSevenOpenRecords(OpenRecordFailures, support.TempDirCase):
+    watch = _load_watch(7)
 
 
 class WorkflowPermissions(unittest.TestCase):

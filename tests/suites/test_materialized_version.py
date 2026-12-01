@@ -7,6 +7,7 @@ its module. Shared rendering setup and checks live in materialized_version_suppo
 import unittest
 
 from protection_audit_cases import GeneratedProtectionAudit
+from test_gate_identity_invariant import DraftGateIdentity
 
 from test_materialized_version_one import (
     MaterializedVersionOne,
@@ -44,6 +45,7 @@ from test_materialized_version_six_checks import DraftProtectionAudit, VersionSi
 from test_materialized_version_six_handoff import DraftHandoffRecheck, VersionSixHandoffRecheck
 from test_materialized_version_six_retro import VersionSixPlannerPolicy
 from test_materialized_version_six_marks import VersionSixSessionMarkNotice
+from test_materialized_version_seven import VersionSevenWaiverPolicy
 
 
 if __name__ == "__main__":

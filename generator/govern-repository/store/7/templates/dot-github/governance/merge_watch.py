@@ -55,9 +55,10 @@ time or retry budget runs out. For each pushed commit:
     An applicable review needs a `security` declaration;
   - **a waiver** requires the repository owner's PR comment for one required item on
     the exact head, in the fixed form `WAIVER` reads. From v5, only a `waived` declaration
-    can use it. A named bot must be enabled. At high, `security=waived` with
-    `Security review applies: no` records a missing security review even with an
-    exact-head security waiver.
+    can use it. A named bot must be enabled. From v7, the waiver also needs tier
+    eligibility under `docs/agents/review.md`, Waivers. V5 and v6 bases keep their
+    published rule that `security=waived` at high with `Security review applies: no`
+    records a missing security review.
     An omitted required row still yields `merge-summary` even when a waiver covers
     the underlying requirement. A v4 base keeps its published rule allowing a slot
     waiver to satisfy the required slot independently of its state.
@@ -91,6 +92,7 @@ may open a false record; that cost is accepted because a false record beats a lo
 
 Every merge-time fact is read at merge or reported INCOMPLETE.
 The workflow posts independently supported misses and exits 1 when a fact is incomplete.
+If open miss records cannot be established, it exits 1 without posting records for the event.
 Copilot requires a submitted review and a successful check tied to its dynamic Actions
 workflow, same head, job and check suite. A matching open miss issue must identify the miss
 in its title and six opening fields. Exact observations deduplicate a rerun. A genuine open
@@ -299,19 +301,32 @@ def _open_records(read, repository, problems):
     issues = read_rows(read, "repos/%s/issues?labels=%s&state=open" % (repository, LABEL), problems)
     keys = set()
     for issue in issues:
-        if issue is UNKNOWN or "pull_request" in issue or issue.get("state", "open") != "open":
+        if issue is UNKNOWN:
+            return UNKNOWN
+        if "pull_request" in issue:
+            marker = issue["pull_request"]
+            url = marker.get("url") if isinstance(marker, dict) else None
+            if not isinstance(url, str) or not url.strip():
+                return unresolved(problems, "open miss records: malformed issue")
             continue
-        labels = issue.get("labels", [])
-        if not isinstance(labels, list) or not any(
-            label == LABEL or isinstance(label, dict) and label.get("name") == LABEL for label in labels
-        ):
+        state = issue.get("state", "open")
+        if state == "closed":
             continue
-        if isinstance(issue.get("title"), str) and isinstance(issue.get("body"), str):
-            key = _record_key(issue["title"], issue["body"])
+        labels = issue.get("labels")
+        if state != "open" or not isinstance(labels, list):
+            return unresolved(problems, "open miss records: malformed issue")
+        names = [label.get("name") if isinstance(label, dict) else label for label in labels]
+        if not all(isinstance(name, str) for name in names):
+            return unresolved(problems, "open miss records: malformed issue")
+        if LABEL not in names:
+            continue
+        title, body = issue.get("title"), issue.get("body", UNKNOWN)
+        if not isinstance(title, str) or (body is not None and not isinstance(body, str)):
+            return unresolved(problems, "open miss records: malformed issue")
+        if body is not None:
+            key = _record_key(title, body)
             if key is not None:
                 keys.add(key)
-        elif issue.get("body") is not None or not isinstance(issue.get("title"), str):
-            unresolved(problems, "open miss records: malformed issue")
     return keys
 
 
@@ -917,12 +932,18 @@ def _bot_slot(pull, summary, bots, tier, agent):
             and summary.get("reviewer") == ("clear", None) and pull.at_merge("reviewer_status", agent))
 
 
-def _declared_missing(pull, summary, bots, tier, agent, waivers):
+def _waiver_eligible(tier, kind, security_applies):
+    return kind in REQUIRED[tier] or (tier == "high" and kind == "security" and security_applies)
+
+
+def _declared_missing(pull, summary, bots, tier, agent, waivers, version, security_applies):
     """For reviews above the minimum, see `docs/agents/review.md`, Minimum reviews."""
     missing = []
     for kind, (state, provider) in summary.items():
         if state == "waived":
             evidence = waivers[kind]
+            if version >= 7 and not _waiver_eligible(tier, kind, security_applies):
+                evidence = False
             if kind == "bot-1" and provider != NO_PROVIDER and bots is not None and provider not in bots:
                 evidence = False
         elif kind == "bot-1":
@@ -936,10 +957,9 @@ def _declared_missing(pull, summary, bots, tier, agent, waivers):
     return missing
 
 
-def _high_security_missing(lines, summary, waiver):
-    decision = lines[2].rstrip(" \t") if len(lines) > 2 else ""
+def _high_security_missing(decision, summary, waiver, version):
     if decision == "Security review applies: no":
-        return ("security",) if summary.get("security") == ("waived", None) else ()
+        return ("security",) if version < 7 and summary.get("security") == ("waived", None) else ()
     if decision != "Security review applies: yes":
         return (MERGE_SUMMARY,)
     if "security" in summary:
@@ -990,12 +1010,14 @@ def missing_reviews(pull, agent_account, owner, tier, bots, version):
     minimum = REQUIRED[tier]
     missing = set()
     if version >= 5 and isinstance(summary, dict):
-        missing.update(_declared_missing(pull, summary, bots, tier, agent_account, waivers))
+        decision = lines[2].rstrip(" \t") if len(lines) > 2 else ""
+        missing.update(_declared_missing(pull, summary, bots, tier, agent_account, waivers,
+                                         version, decision == "Security review applies: yes"))
         minimum = set(minimum).difference(summary)
         if minimum:
             missing.add(MERGE_SUMMARY)
         if tier == "high":
-            missing.update(_high_security_missing(lines, summary, waivers["security"]))
+            missing.update(_high_security_missing(decision, summary, waivers["security"], version))
     elif isinstance(summary, dict):  # Published v4 waiver and minimum rules.
         for kind in ("self-verification", "reviewer", "security"):
             if summary.get(kind) == ("waived", None) and waivers[kind] is False:
@@ -1207,14 +1229,16 @@ def _event_records(event_name, event, read, notes, problems):
     """Yield each known miss so a large push can post it before reading the next commit."""
     repository = event["repository"]["full_name"]
     default_branch = event["repository"]["default_branch"]
-    if event_name == "push" and event.get("ref") == "refs/heads/" + default_branch:
-        open_records = _open_records(read, repository, problems)
-        records = _on_push(event, read, repository, default_branch, notes, problems)
-    elif event_name == "workflow_run":
-        open_records = _open_records(read, repository, problems)
-        records = _on_workflow_run(event, read, repository, default_branch, open_records, problems)
-    else:
+    on_default_push = event_name == "push" and event.get("ref") == "refs/heads/" + default_branch
+    if not on_default_push and event_name != "workflow_run":
         return
+    open_records = _open_records(read, repository, problems)
+    if open_records is UNKNOWN:
+        return
+    if on_default_push:
+        records = _on_push(event, read, repository, default_branch, notes, problems)
+    else:
+        records = _on_workflow_run(event, read, repository, default_branch, open_records, problems)
     for rec in records:
         if _record_key(rec["title"], rec["body"]) not in open_records:
             yield rec

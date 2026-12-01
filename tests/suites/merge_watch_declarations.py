@@ -1,9 +1,12 @@
-"""Ticket #234: judge v5 Merge summaries through the rendered push workflow."""
+"""Judge Merge summary declarations through the rendered push workflow."""
 
 import json
+from itertools import product
 
 import draft_counterparts
 from merge_watch_history import EARLY, RecordedMerge
+from merge_watch_push import case_file
+from merge_watch_states import ReviewCase, items
 
 
 class SummaryDeclarations(RecordedMerge):
@@ -146,3 +149,25 @@ DraftConsolidatedDeclarations = draft_counterparts.draft_class(
     VersionSixConsolidatedDeclarations,
     name="DraftConsolidatedDeclarations",
 )
+
+
+class WaiverEligibilityMatrix:
+    def test_waiver_eligibility_by_tier_and_security_applicability(self):
+        for version, watch in self.versions():
+            if version >= 7:
+                self.check_waiver_eligibility_matrix(version, watch)
+
+    def check_waiver_eligibility_matrix(self, version, watch):
+        # The fixture records the eligibility agreed in #361.
+        eligible = case_file("v7/waiver-eligibility.json")["eligible"]
+        for tier, kind in product(watch.REQUIRED, watch.KINDS):
+            decisions = ("no", "yes") if tier == "high" else (None,)
+            for decision in decisions:
+                with self.subTest(version=version, tier=tier, kind=kind, security_applies=decision):
+                    case = ReviewCase(version, tier)
+                    overrides = {"security": "clear"} if decision == "yes" else {}
+                    overrides[kind] = "waived(copilot)" if kind == "bot-1" else "waived"
+                    case.declare(items(watch, tier, overrides), decision)
+                    case.waiver(kind)
+                    policy = "high-with-security" if decision == "yes" else tier
+                    case.check(self, watch, () if kind in eligible[policy] else (kind,))

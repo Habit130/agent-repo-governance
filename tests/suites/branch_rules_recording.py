@@ -34,6 +34,10 @@ def replay_branch_rules(self, filename, confirmed_checks=None):
     with open(os.path.join(fixtures, fixture["gate_recording"])) as handle:
         gate = json.load(handle)["ruleset"]
     branch = fixture["branch"]
+    # The released recordings keep their original fields. Draft replay also reads
+    # the detail endpoint, with the non-admin bypass fields from the GitHub recording.
+    bypass_detail = ({key: gate[key] for key in ("current_user_can_bypass", "bypass_actors")}
+                     if getattr(self, "VERSION", 0) >= 7 else {})
     listed = [{"id": i, "name": name, "target": "branch", "enforcement": "active"}
               for i, name in ((41, "Gate"), (42, "Merge"), (51, "Other"))]
     for row in fixture["cases"]:
@@ -62,11 +66,13 @@ def replay_branch_rules(self, filename, confirmed_checks=None):
                     ow.ok(["api", "--paginate", "--slurp", "repos/Habit130/tally/rulesets?includes_parents=false"],
                           [[gate_meta], [listed[1], other_meta]]),
                     response,
-                    ow.ok(ow.api("/rulesets/41"), {"conditions": {"ref_name": {
+                    ow.ok(ow.api("/rulesets/41"), {**bypass_detail, "conditions": {"ref_name": {
                         "include": row.get("gate_scope", ["~DEFAULT_BRANCH"]), "exclude": []}}}),
-                    ow.ok(ow.api("/rulesets/42"), {"conditions": {"ref_name": {
+                    ow.ok(ow.api("/rulesets/42"), {**bypass_detail, "conditions": {"ref_name": {
                         "include": ["~DEFAULT_BRANCH"], "exclude": []}}}),
                 ]
+                if bypass_detail:
+                    calls.append(ow.ok(ow.api("/rulesets/51"), bypass_detail))
                 if "confirmed_checks" in fixture or confirmed_checks is not None:
                     names = row.get("confirmed_checks", fixture.get("confirmed_checks", confirmed_checks))
                     record_call = ow.api("/contents/.github/governance/record.yml?ref=" + ref)
