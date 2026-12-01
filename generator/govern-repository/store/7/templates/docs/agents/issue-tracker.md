@@ -18,8 +18,51 @@ see `AGENTS.md`, How to start.
   `--remove-label "..."`.
 - **Close an issue**: `gh issue close <n> --repo @@repository@@ --comment "..."`
 
-GitHub shares one number space between issues and PRs: resolve a bare `#42` with
-`gh pr view 42 --repo @@repository@@` first, then `gh issue view 42 --repo @@repository@@`.
+## Issue and PR references
+
+GitHub shares one number space between issues and PRs. This section covers GitHub issue and
+PR numbers, including those in other repositories, in terminal messages, on GitHub and in
+repository documents. Numbering inside a text isn't covered, such as items, finding labels,
+rounds and section numbers. Existing comments, issues, PRs and commits aren't rewritten.
+Other documents and code comments follow this section when the relevant text is next edited.
+
+- **Type words.** Write "PR" for a PR. For an issue, write the most specific of "ticket",
+  "spec", "map" and "miss record". If none fits or you aren't sure, write "issue". Add no
+  symbols, prefixes or abbreviations.
+- **Where they go.** Put the type word before a number's first mention in each text. A title,
+  list item or table row counts as a separate text. Later mentions may omit the word.
+  Consecutive numbers of one type may share a word, as in `ticket #41, #42`. Different types
+  each need their own.
+- **What it is.** In terminal messages to habit, the first mention also says what the item is
+  in a few words, without copying a long title. Commands and start instructions meant for
+  pasting are exempt.
+- **Other repositories.** Every mention names the repository, later ones included.
+  - On GitHub and in repository documents, put the type word before the full
+    `owner/repository#n` form, or use a full link whose visible text names the repository.
+    On GitHub, a description with a bare number isn't enough: the number still links to the
+    repository it is posted in.
+  - In the terminal, give the repository name, type and number.
+- **Exact quotes.** A quote from another repository with a bare number keeps its exact
+  characters, goes in code formatting, which GitHub doesn't link, and has its source
+  repository named beside it.
+
+These formats stay exactly as they are:
+
+- issue-closing lines;
+- the `Risk:` and `Reverts:` lines;
+- miss record titles, field names and field order, and the values of their `Merged PR` and
+  `Bug issue` fields;
+- start instructions, whose labels already give the type;
+- skill arguments, where the skill determines the type.
+
+`Observed` text that a person or session writes follows this section. Text copied from Merge
+watch stays exact, because Merge watch compares whole observations to avoid duplicate
+records.
+
+**Look up a bare number.** First establish which repository the text means. Then run one
+query, `gh issue view <n> --repo <owner/repository> --json url`: the URL contains `/pull/`
+for a PR and `/issues/` for an issue. This finds only the type; reading a PR's reviews still
+needs a PR read.
 
 ## Sub-issues and blocking
 
@@ -153,7 +196,7 @@ An escape a Planner records at triage, titled `Miss: escape, bug in #37`:
 Merged PR: #37
 Kind: escape
 Category: bug
-Observed: #51 reports exports dropping entries logged after midnight; triage traced it to #37's date handling.
+Observed: issue #51 reports exports dropping entries logged after midnight; triage traced it to PR #37's date handling.
 Found by: Planner
 Bug issue: #51
 ```
