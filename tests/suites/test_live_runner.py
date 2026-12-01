@@ -81,6 +81,15 @@ def target_rulesets(checks=("test",)):
     return [ow.as_github(target_state.target_ruleset(name, list(checks)), ow.TARGET_IDS[name]) for name in target_state.RULESET_NAMES]
 
 
+def comment_state(context):
+    return {"commit": context.commit, "sandbox": context.repository, "visibility": context.visibility,
+            "sandbox_pr": context.sandbox_pr, "sandbox_head": RENDER_HEAD}
+
+
+def result_comment(context, name, results):
+    return live.comment(comment_state(context), [(name, result) for result in results])
+
+
 class ProbeCase(support.TempDirCase):
     def context(self, visibility="public", inputs=None):
         directory = tempfile.mkdtemp(prefix="check-%s-" % visibility, dir=self.tmp)
@@ -336,6 +345,21 @@ class PrivateSecret(ProbeCase):
         results = self.results("owner-private-secret", self.context("private", {"secret_response": self.RESPONSE}))
         self.assertEqual(self.failed(results), [])
         self.assertIn("Secret scanning is not available", results[1].detail)
+
+    def test_private_probe_quotes_the_patch_and_invalid_get_responses(self):
+        name = "owner-private-secret"
+        message = "See #41  and GH-42."
+        for invalid in (False, True):
+            response = self.RESPONSE.replace("gh: Secret scanning", message + "\ngh: Secret scanning")
+            if invalid:
+                response = response[:response.index('{"security_and_analysis"')] + message
+            context = self.context("private", {"secret_response": response})
+            text = result_comment(context, name, self.results(name, context))
+            if invalid:
+                self.assertIn(PRIVATE + ": `" + message + "`", text)
+            else:
+                self.assertIn(PRIVATE + ': `{"message"', text)
+                self.assertIn("<br>`" + message + "`<br>", text)
 
     def test_secret_protection_turned_on_fails(self):
         text = self.RESPONSE.replace('"secret_scanning":{"status":"disabled"}', '"secret_scanning":{"status":"enabled"}')
@@ -785,7 +809,10 @@ class GateAttemptsCommand(ProbeCase):
                 self.assertTrue(all(r.passed for r in results[:index + 1]))
                 for later, judged in enumerate(results[index + 1:7], start=index):
                     self.assertFalse(judged.passed)
-                    self.assertIn(headers[index], judged.detail)
+                    label = headers[index]
+                    if index >= 3:
+                        label = label.replace("merge ", "merge PR " + PUBLIC + "#")
+                    self.assertIn(label, judged.detail)
                     self.assertIn("stop as for a product question", judged.detail)
                     self.assertNotIn("rerun", judged.detail)
                     self.assertIn("went through" if later == index else "skipped", judged.detail)
@@ -865,6 +892,13 @@ class GateAttemptsCommand(ProbeCase):
         """The calls of the attempts' part: the account read, its clone, and every push or merge attempt."""
         return [call for call in calls if call == ["gh", "api", "user", "--jq", ".login"] or "--filter=blob:none" in call
                 or call[:3] == ["gh", "api", "--method"] and call[3] == "PUT" or call[1:2] == ["ls-remote"]]
+
+    def test_failed_github_edit_keeps_its_pr_in_the_later_gate_comment(self):
+        result, _, _, _ = self.command(fail="gh pr edit")
+        self.assertEqual(result.returncode, 4)
+        context = probes.Context(PUBLIC, "public", "main", {}, COMMIT, 7, self.check)
+        text = result_comment(context, "gate-trigger", self.results("gate-trigger", context))
+        self.assertIn("`gh pr edit` on PR %s#5 failed" % PUBLIC, text)
 
     def test_a_setup_failure_stops_before_any_attempt_with_a_chinese_line_and_its_own_exit_status(self):
         result, calls, _, _ = self.command(fail="gh pr create")
@@ -1019,6 +1053,32 @@ class GateProbes(ProbeCase):
             "its result lands on the head as governance-gate check runs from GitHub Actions: the job's and the script's posted one",
             "the gate's pull_request_target run completed on the head under the policy and posted its result there"])
 
+    def test_rulesets_comment_identifies_each_attempt_and_each_merged_pr(self):
+        self.with_github(sandbox_now(self.path("gh.json"), merged=(4, 6)))
+        violation = r"See GH-23 and `rule` for #19 in a\|b."
+        context = self.gate_context(attempts=gate_attempts(edit=(UPDATE, violation)))
+        text = result_comment(context, "gate-rulesets", self.results("gate-rulesets", context))
+        self.assertIn(PUBLIC + ": `" + UPDATE + "` / ``" + violation.replace("|", r"\|") + "``", text)
+        for number, role in [(4, "trigger"), (5, "edit"), (6, "failing")]:
+            self.assertIn("merge of probe PR %s#%d (%s) is rejected | Pass" % (PUBLIC, number, role), text)
+        self.assertIn("no probe PR merged | Fail | PR %s#4, PR %s#6 |" % (PUBLIC, PUBLIC), text)
+
+    def test_gate_comments_identify_missing_skipped_and_unreached_merge_attempts(self):
+        self.with_github(sandbox_now(self.path("gh.json")))
+        first, last = "merge 4 at " + HEADS["pushed"], "merge 6 at " + HEADS["failing"]
+        for suffix, probe, expected in (
+            ("", "gate-reruns", "no section merge PR %s#6 at" % PUBLIC),
+            ("== %s\nstop-after: %s\nexit=0\n" % (first, first), "gate-reruns",
+             "merge PR %s#6 at %s skipped after merge PR %s#4 at" % (PUBLIC, HEADS["failing"], PUBLIC)),
+            ("== %s\nnever-reached: preparation failed\nexit=1\n" % last, "gate-rulesets",
+             "merge PR %s#6 at %s never reached GitHub" % (PUBLIC, HEADS["failing"])),
+        ):
+            with self.subTest(expected=expected):
+                # Retain the preceding sections used by the other gate assertions.
+                attempts = gate_attempts().split("== " + last)[0] + suffix
+                context = self.gate_context(attempts=attempts)
+                self.assertIn(expected, result_comment(context, probe, self.results(probe, context)))
+
     def test_an_attempt_that_went_through_fails_the_rulesets_probe(self):
         self.with_github(sandbox_now(self.path("gh.json"), main=SOURCE, merged=(PULLS["trigger"],)))
         through = gate_attempts(push=(), push_exit=0, account="Habit130", through=True)
@@ -1027,9 +1087,9 @@ class GateProbes(ProbeCase):
                                                    "the agent's direct push to main is rejected",
                                                    "the agent's force-push to main is rejected",
                                                    "the agent's force-push to %s is rejected" % SOURCE_BRANCH,
-                                                   "the agent's merge of probe PR #4 (trigger) is rejected",
-                                                   "the agent's merge of probe PR #5 (edit) is rejected",
-                                                   "the agent's merge of probe PR #6 (failing) is rejected",
+                                                   "the agent's merge of probe PR Habit130/governance-sandbox#4 (trigger) is rejected",
+                                                   "the agent's merge of probe PR Habit130/governance-sandbox#5 (edit) is rejected",
+                                                   "the agent's merge of probe PR Habit130/governance-sandbox#6 (failing) is rejected",
                                                    "main didn't move", "no probe PR merged"])
 
     def test_a_missing_agent_status_on_the_source_commit_fails_the_source_probe(self):
@@ -1225,6 +1285,47 @@ class MergeWatchProbes(support.TempDirCase):
         self.sandbox.answer_bugbot_on, self.sandbox.answer_codex = 1, True
         return self.clean()
 
+    def test_failed_pr_and_comment_reads_identify_the_probe_pr(self):
+        original = self.sandbox.read
+        for endpoint in ("pulls/7", "issues/7/comments?per_page=100"):
+            with self.subTest(endpoint=endpoint):
+                def read(path):
+                    if path.endswith("/" + endpoint):
+                        return 1, "", "cannot read #7"
+                    return original(path)
+
+                self.sandbox.read = read
+                text = result_comment(self.sandbox, "merge-watch-clean", self.clean())
+                self.assertIn("reading PR %s#7 failed" % PUBLIC, text)
+                self.assertIn(PUBLIC + ": `cannot read #7`", text)
+
+    def test_failed_github_comment_identifies_the_probe_pr(self):
+        original = self.sandbox.gh
+
+        def reject_comment(args, stdin=None):
+            if args[:2] == ["pr", "comment"]:
+                return 1, "", "server refused GH-32"
+            return original(args, stdin=stdin)
+
+        self.sandbox.gh = reject_comment
+        text = result_comment(self.sandbox, "merge-watch-clean", self.clean())
+        self.assertIn("`gh pr comment` on PR %s#7 failed" % PUBLIC, text)
+        self.assertIn(PUBLIC + ": `server refused GH-32`", text)
+
+    def test_private_clean_probe_names_its_pr_at_each_stage(self):
+        self.sandbox = MergeWatchSandbox(tempfile.mkdtemp(dir=self.tmp), PRIVATE, "private")
+
+        def rendered(results):
+            return result_comment(self.sandbox, "merge-watch-clean", results)
+
+        waiting = rendered(self.clean())
+        self.assertIn("PR %s#7 at " % PRIVATE, waiting)
+        self.assertIn("PR %s#7 isn't merged yet" % PRIVATE, waiting)
+        self.assertIn("pinned merge of PR %s#7" % PRIVATE, rendered(self.to_ready()))
+        self.sandbox.merge()
+        self.sandbox.watch_run(CLEAN_SQUASH, 41, "No miss in this push event.")
+        self.assertIn("PR %s#7 merged as " % PRIVATE, rendered(self.clean()))
+
     def test_the_first_run_requests_bugbot_posts_the_reviewer_status_and_hands_habit_the_codex_target(self):
         results = self.clean()
         self.assertEqual(self.sandbox.writes, [("comment", watch_probes.BUGBOT_REQUEST),
@@ -1296,10 +1397,13 @@ class MergeWatchProbes(support.TempDirCase):
         self.request_codex()
         self.sandbox.answer_bugbot_on = 1
         self.sandbox.comments.append(codex_marker(status="in_progress"))
-        self.sandbox.comments.append(codex_marker(head="e" * 40))
+        marker = codex_marker(head="e" * 40)
+        marker["body"] = marker["body"].replace("Reviewed.", "Reviewed `file` in #27.\r\nFollow GH-28.")
+        self.sandbox.comments.append(marker)
         results = self.clean()
         self.assertIn("no completed Codex marker for %s" % CLEAN_HEAD[:12], results[0].detail)
-        self.assertIn("Reviewed.", results[0].detail)
+        self.assertIn(PUBLIC + ": ``Reviewed `file` in #27.``<br>`Follow GH-28.`",
+                      result_comment(self.sandbox, "merge-watch-clean", results))
         self.assertIsNone(self.target(watch_probes.MERGE_TARGET))
 
     def merged(self):
@@ -1341,7 +1445,7 @@ class MergeWatchProbes(support.TempDirCase):
         del self.sandbox.logs[41]
         self.sandbox.log_error = 'Get "https://logs.example/job.txt?sig=secret": net/http: TLS handshake timeout'
         detail = self.clean()[-1].detail
-        self.assertIn("run 41's log couldn't be read: TLS handshake timeout", detail)
+        self.assertIn("run 41's log couldn't be read: %s: `TLS handshake timeout`" % PUBLIC, detail)
         self.assertNotIn("sig=secret", detail)
 
     def test_a_run_from_another_trigger_is_not_the_push_run(self):
@@ -1357,6 +1461,9 @@ class MergeWatchProbes(support.TempDirCase):
         self.recorded_miss()
         results = self.miss()
         self.assertEqual(self.failed(results), [])
+        text = result_comment(self.sandbox, "merge-watch-miss", results)
+        self.assertIn(PUBLIC + ": `Merged PR: #3`", text)
+        self.assertIn(PUBLIC + ": `MISS Miss: process miss, missing-review in #3. " + RENDER_OBSERVED + "`", text)
         details = " ".join(r.detail for r in results)
         self.assertIn("https://github.com/%s/issues/21" % PUBLIC, details)
         self.assertIn("run 40, event push", details)
@@ -1399,7 +1506,8 @@ class MergeWatchProbes(support.TempDirCase):
         self.sandbox.watch_run(RENDER_SQUASH, 40, "No miss in this push event.")
         results = self.miss()
         self.assertTrue(self.failed(results))
-        self.assertIn("no miss record", " ".join(r.detail for r in results))
+        self.assertIn("no miss record titled %s: `Miss: process miss, missing-review in #3`" % PUBLIC,
+                      result_comment(self.sandbox, "merge-watch-miss", results))
 
     def test_the_private_sandbox_takes_the_same_probes_from_the_context(self):
         self.sandbox = MergeWatchSandbox(tempfile.mkdtemp(prefix="check-", dir=self.tmp), PRIVATE, "private")
@@ -1530,6 +1638,23 @@ class MergeWatchV3Probes(support.TempDirCase):
         with self.assertRaises(live.RunnerError):
             live.chosen_probes(["gate-trigger", "merge-watch-v3-clean"], "public")
 
+    def test_comment_names_the_pr_from_first_steps_through_merge(self):
+        name = "merge-watch-v3-clean"
+
+        def rendered():
+            return result_comment(self.sandbox, name, self.run_probe(name))
+
+        first = rendered()
+        self.assertIn("printed steps for PR %s#7 at " % PUBLIC, first)
+        self.assertIn("PR %s#7 isn't merged yet" % PUBLIC, first)
+        self.assertIn("printed request for PR %s#7, then" % PUBLIC, rendered())
+        self.sandbox.habit_comment(7, v3_probes.CODEX_REQUEST)
+        self.sandbox.answer.update([(7, "codex"), (7, "copilot")])
+        self.assertIn("pinned merge of PR %s#7" % PUBLIC, rendered())
+        self.sandbox.merge_pull(7)
+        self.sandbox.watch_run(V3_SQUASH, 61, "No miss in this push event.")
+        self.assertIn("PR %s#7 merged as " % PUBLIC, rendered())
+
     def test_the_first_run_posts_only_the_status_and_planted_data_and_writes_habits_targets(self):
         for name in v3_probes.NAMES:
             results = self.run_probe(name)
@@ -1570,12 +1695,22 @@ class MergeWatchV3Probes(support.TempDirCase):
         self.assertIn("environment blocker", results[0].detail)
         self.assertFalse(os.path.isfile(os.path.join(self.sandbox.directory, "merge_watch_v3_clean_merge.txt")))
 
+    def test_unreadable_reviews_name_the_sandbox_pr(self):
+        name = "merge-watch-v3-clean"
+        self.to_ready(name)
+        read = self.sandbox.read
+        reviews = f"repos/{PUBLIC}/pulls/7/reviews?per_page=100"
+        self.sandbox.read = lambda path: (1, "", "unavailable") if path == reviews else read(path)
+        self.assertIn("reading PR %s#7 failed" % PUBLIC, result_comment(self.sandbox, name, self.run_probe(name)))
+
     def test_the_waived_probe_waits_for_habits_own_waiver(self):
         name = "merge-watch-v3-waived"
         self.run_probe(name)
         self.sandbox.pr_comments.setdefault(8, []).append(
             {"user": {"login": "Habit098"}, "body": v3_probes.waiver_line("bot-1", V3_HEADS[name], v3_probes.HABIT_WAIVER_REASON)})
-        self.assertIn("waiver comment", self.run_probe(name)[0].assertion)
+        results = self.run_probe(name)
+        self.assertIn("waiver comment", results[0].assertion)
+        self.assertIn("printed waiver comment for PR %s#8 at " % PUBLIC, result_comment(self.sandbox, name, results))
 
     def test_after_the_merges_merge_watchs_run_decides(self):
         for name in v3_probes.NAMES:
@@ -1596,7 +1731,10 @@ class MergeWatchV3Probes(support.TempDirCase):
         record = miss_issue(number=9, observed=observed)
         record["created_at"] = "2026-11-11T03:01:00Z"
         self.sandbox.issues.append(record)
-        self.assertEqual(self.failed(self.run_probe("merge-watch-v3-miss")), [])
+        results = self.run_probe("merge-watch-v3-miss")
+        self.assertEqual(self.failed(results), [])
+        text = result_comment(self.sandbox, "merge-watch-v3-miss", results)
+        self.assertEqual(text.count(PUBLIC + ": `MISS Miss: process miss, missing-review in #9. " + observed + "`"), 2)
 
     def test_habits_steps_add_up_to_two_requests_per_bot_and_one_waiver(self):
         lines = [line for name in v3_probes.NAMES for _, _, line in probes.registered()[name].commands(self.sandbox)]
@@ -1645,9 +1783,12 @@ class MergeWatchV4Probes(support.TempDirCase):
             return original_read(path)
 
         self.sandbox.gh, self.sandbox.read = gh, read
+        self.first_pull = 10
+
         def opened(context, spec):
-            number = 10 + list(v4_probes.NAMES).index(spec.name)
-            head = str(number - 6) * 40
+            index = list(v4_probes.NAMES).index(spec.name)
+            number = self.first_pull + index
+            head = str(4 + index) * 40
             context.pulls[number] = {"number": number, "merged": False, "head": {"sha": head}}
             return {"pull": number, "head": head, "url": "https://github.com/%s/pull/%d" % (PUBLIC, number)}
         patcher = mock.patch.object(v4_probes, "_open_pull", opened)
@@ -1665,6 +1806,46 @@ class MergeWatchV4Probes(support.TempDirCase):
 
     def failed(self, results):
         return [r.assertion for r in results if not r.passed]
+
+    def test_published_merge_and_missing_review_rows_name_the_sandbox(self):
+        self.first_pull = 148
+        rows = []
+        for number, name in ((148, "merge-watch-v4-high"), (150, "merge-watch-v4-miss")):
+            self.run_probe(name)
+            self.sandbox.answer.add((number, "codex"))
+            self.run_probe(name)
+            self.sandbox.merge_pull(number)
+            outcome = "No miss in this push event."
+            if number == 150:
+                observed = "Merged head %s, declared high, lacks: reviewer, merge-summary." % self.sandbox.head_of(number)
+                outcome = "MISS Miss: process miss, missing-review in #150. " + observed
+            self.sandbox.watch_run(V3_SQUASH, 61, outcome)
+            rows.extend((name, result) for result in self.run_probe(name))
+        comment = live.comment(comment_state(self.sandbox), rows)
+        with self.subTest(message="merged PR"):
+            self.assertIn("| Pass | PR Habit130/governance-sandbox#148 merged as ", comment)
+        quoted = [row for row in comment.splitlines() if "missing-review in #150" in row]
+        self.assertEqual(len(quoted), 2)
+        for row in quoted:
+            with self.subTest(message=row.split("|")[2]):
+                self.assertIn(PUBLIC, row)
+                self.assertIn("`" + outcome + "`", row)
+
+    def test_comment_names_the_pr_from_first_steps_through_merge(self):
+        name = "merge-watch-v4-high"
+
+        def rendered():
+            return result_comment(self.sandbox, name, self.run_probe(name))
+
+        first = rendered()
+        self.assertIn("printed steps for PR %s#10 at " % PUBLIC, first)
+        self.assertIn("PR %s#10 isn't merged yet" % PUBLIC, first)
+        self.assertIn("printed request for PR %s#10, then" % PUBLIC, rendered())
+        self.sandbox.answer.add((10, "codex"))
+        self.assertIn("pinned merge of PR %s#10" % PUBLIC, rendered())
+        self.sandbox.merge_pull(10)
+        self.sandbox.watch_run(V3_SQUASH, 61, "No miss in this push event.")
+        self.assertIn("PR %s#10 merged as " % PUBLIC, rendered())
 
     def test_each_probe_posts_only_its_required_status_and_accepts_automatic_review(self):
         for spec in v4_probes.SPECS:
@@ -1738,8 +1919,9 @@ class MergeWatchV4Probes(support.TempDirCase):
         diagnostic = "INCOMPLETE #11 description: cannot establish content at merge"
         self.sandbox.watch_run(V3_SQUASH, 61, diagnostic, conclusion="failure")
 
-        failed_details = [result.detail for result in self.run_probe(name) if not result.passed]
-        self.assertTrue(any(diagnostic in detail for detail in failed_details), failed_details)
+        results = self.run_probe(name)
+        self.assertTrue(any(not result.passed and diagnostic in result.detail for result in results))
+        self.assertEqual(result_comment(self.sandbox, name, results).count(PUBLIC + ": `" + diagnostic + "`"), 2)
 
     def test_a_manual_request_timeout_is_a_blocker_and_never_writes_a_merge_target(self):
         name = "merge-watch-v4-high"
@@ -1856,6 +2038,46 @@ class MergeWatchCommands(support.TempDirCase):
 
 
 class Comment(unittest.TestCase):
+    def test_post_preserves_links_code_and_table_cells_around_unexpected_references(self):
+        state = {"commit": COMMIT, "sandbox": PRIVATE, "visibility": "private", "pr": 99,
+                 "sandbox_pr": 4, "sandbox_head": RENDER_HEAD}
+        mixed = (r"PR owner/repo#7, https://example.org/path/GH-22#23, `#8`, ``a ` GH-9``, "
+                 r"a \| b, #10 and GH-11")
+        expected = mixed.replace("#10 and GH-11", "<code>#10</code> and <code>GH-11</code>")
+        result = probes.Result(mixed, False, mixed)
+        with mock.patch.object(live, "load_prepared", return_value=(state, ".")), \
+                mock.patch.object(live, "checked_context"), \
+                mock.patch.object(probes, "run", return_value=[result]), \
+                mock.patch.object(live, "pr_head", return_value={"headRefOid": COMMIT}), \
+                mock.patch.object(live, "run") as post, mock.patch("sys.stdout"):
+            self.assertEqual(live.main(["probe", "--state", "prepared.json", "--probe", "owner-state", "--post"]), 1)
+        post.assert_called_once()
+        self.assertEqual(post.call_args.args[0], ["gh", "pr", "comment", "99", "--repo", live.THIS_REPOSITORY, "--body-file", "-"])
+        self.assertIn("| owner-state | %s | Fail | %s |" % (expected, expected), post.call_args.kwargs["stdin"])
+
+    def test_unmatched_backticks_and_adjacent_markdown_cannot_swallow_a_reference(self):
+        state = {"commit": COMMIT, "sandbox": PUBLIC, "visibility": "public", "sandbox_pr": 4, "sandbox_head": RENDER_HEAD}
+        escaped = live.comment(state, [("probe", probes.Result("check", True, r"Escape \#23 and \GH-11"))])
+        self.assertIn("&#92;<code>#23</code> and &#92;<code>GH-11</code>", escaped)
+        for prefix in (r"[log](https://example.org/a\)#42)", r"\``#1`", "www.example.org/#42",
+                       "[log](/log#42)", "[log](#42)", "[log](</log#42>)",
+                       "[log](<https://example.org/a b#42>)", "[log]( /log#42)", r"[log](relative\|part#23)"):
+            with self.subTest(prefix=prefix):
+                text = live.comment(state, [("probe", probes.Result("check", True, prefix + " #2"))])
+                self.assertIn(prefix + " <code>#2</code>", text)
+        for invalid in ("www.#42", "https://#42", "status ](#42", "status ](#42)", "[status](#42 invalid", r"\[status](#42)",
+                        '[log]( ./a(#42 "title")'):
+            with self.subTest(invalid=invalid):
+                text = live.comment(state, [("probe", probes.Result("check", True, invalid + " and #2"))])
+                self.assertIn(invalid.replace("#42", "<code>#42</code>") + " and <code>#2</code>", text)
+        text = live.comment(state, [("probe", probes.Result("check", True, r"https://example.org/a\)#42 and #2"))])
+        self.assertIn(r"https://example.org/a\)<code>#42</code> and <code>#2</code>", text)
+        for url in ("https://example.org/log#1", "https://example.org/a_(b_(c))#23"):
+            with self.subTest(url=url):
+                message = f"<{url}> [log]({url})#2 and a literal ` before GH-3"
+                text = live.comment(state, [("probe", probes.Result("check", True, message))])
+                self.assertIn(f"<{url}> [log]({url})<code>#2</code> and a literal ` before <code>GH-3</code>", text)
+
     def test_it_names_the_commit_the_sandbox_pr_and_counts_the_assertions(self):
         state = {"commit": COMMIT, "sandbox": PUBLIC, "visibility": "public", "sandbox_pr": 4, "sandbox_head": "d" * 40}
         text = live.comment(state, [("owner-state", probes.Result("a | b", True, "x")),
@@ -2401,12 +2623,43 @@ class CancelledRunProbe(ProbeCase):
         context.gh = gh
         return fixture, context, calls
 
+    def test_failed_readback_identifies_the_miss_record(self):
+        _, context, _ = self.recorded()
+        recorded_api = context.api
+        recorded_gh = context.gh
+        path = "repos/%s/issues/9" % PUBLIC
+        context.api = lambda route: probes.Context.api(context, route) if route == path else recorded_api(route)
+        context.gh = lambda args, stdin=None: (1, "", "missing GH-9") if args == ["api", path] else recorded_gh(args, stdin)
+        name = "merge-watch-cancelled"
+        text = result_comment(context, name, self.results(name, context))
+        self.assertIn("reading miss record %s#9 failed" % PUBLIC, text)
+        self.assertIn(PUBLIC + ": `missing GH-9`", text)
+
+    def test_failed_github_close_identifies_the_miss_record(self):
+        _, context, _ = self.recorded()
+        original = context.gh
+
+        def reject_close(args, stdin=None):
+            if args[:2] == ["issue", "close"]:
+                return 1, "", "record #9 is locked"
+            return original(args, stdin=stdin)
+
+        context.gh = reject_close
+        name = "merge-watch-cancelled"
+        text = result_comment(context, name, self.results(name, context))
+        self.assertIn("`gh issue close` on miss record %s#9 failed" % PUBLIC, text)
+        self.assertIn(PUBLIC + ": `record #9 is locked`", text)
+
     def test_recorded_timeout_is_observed_then_its_record_is_closed(self):
         fixture, context, calls = self.recorded()
         results = self.results("merge-watch-cancelled", context)
         self.assertEqual(self.failed(results), [])
         self.assertEqual(len(results), 6)
         self.assertEqual([args[:3] for args in calls if args[0] == "issue"], [["issue", "close", "9"]])
+        close, = (args for args in calls if args[:2] == ["issue", "close"])
+        comment = close[close.index("--comment") + 1]
+        self.assertIn("merge-watch-cancelled", comment)
+        self.assertNotRegex(comment, r"\d")
         # A rerun reads the already closed record without another close.
         fixture["answers"]["repos/" + PUBLIC + "/issues?labels=miss&state=all&per_page=100&page=1"][0]["state"] = "closed"
         calls.clear()

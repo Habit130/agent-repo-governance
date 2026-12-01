@@ -29,6 +29,7 @@ import datetime
 import glob
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -307,6 +308,84 @@ def cmd_prepare(args):
 # Step 5.
 
 
+# Keep existing Markdown spans and external references intact when quoting a bare
+# number in the same cell. A code span ends at a backtick run of the opening length.
+_CELL_TOKEN = re.compile(
+    r"\\[\\`\[\]]|(?P<fence>`+)(?!`).*?(?<!`)(?P=fence)(?!`)|`+"
+    r"|<[a-z][a-z0-9+.\-]+:[^<>\s]+>|(?P<bracket>\[|\]\(|\])"
+    r"|(?P<url>\b(?:https?://|www\.)(?=[\w\[]))"
+    r"|(?<![\w.-])[\w.-]+/[\w.-]+#[0-9]+|&#[0-9]+;"
+    r"|(?P<escape>\\)?(?P<bare>#[0-9]+|\bGH-[0-9]+)", re.IGNORECASE)
+
+
+_ANGLE_TARGET = re.compile(r"<(?:\\.|[^<>\\])*>")
+_LINK_CLOSE = re.compile(r"""(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?\s*\)""")
+
+
+def url_end(text, start, explicit=False):
+    """In an explicit destination, escaped punctuation belongs to the URL."""
+    depth = 0
+    index = start
+    while index < len(text):
+        char = text[index]
+        if explicit and char == "\\" and index + 1 < len(text) and not text[index + 1].isspace():
+            index += 2
+            continue
+        if char.isspace() or (not explicit and char in "<>`|") or (char == ")" and not depth):
+            break
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        index += 1
+    return None if explicit and depth else index
+
+
+def link_end(text, start):
+    """Skip only a complete inline link destination and its optional title."""
+    pos = start
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    if text.startswith("<", pos):
+        target = _ANGLE_TARGET.match(text, pos)
+        if not target:
+            return start
+        pos = target.end()
+    else:
+        pos = url_end(text, pos, explicit=True)
+        if pos is None:
+            return start
+    close = _LINK_CLOSE.match(text, pos)
+    return close.end() if close else start
+
+
+def table_cell(text):
+    text = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    parts = []
+    brackets = 0
+    start = 0
+    while match := _CELL_TOKEN.search(text, start):
+        parts.append(text[start:match.start()])
+        start = match.end()
+        if match.group("url"):
+            start = url_end(text, start)
+        elif match.group("bracket") == "[":
+            brackets += 1
+        elif match.group("bracket") and brackets:
+            brackets -= 1
+            if match.group() == "](":
+                start = link_end(text, start)
+        if match.group("bare"):
+            # HTML code cannot pair with a backtick or fuse adjacent code spans.
+            if match.group("escape"):
+                parts.append("&#92;")
+            parts.append("<code>%s</code>" % match.group("bare"))
+        else:
+            parts.append(text[match.start():start])
+    parts.append(text[start:])
+    return re.sub(r"(?<!\\)\|", r"\\|", "".join(parts))
+
+
 def comment(state, results):
     """The result comment for this repository's PR: probe results only, naming the commit."""
     failed = [result for _, result in results if not result.passed]
@@ -325,7 +404,7 @@ def comment(state, results):
     ]
     for name, result in results:
         cells = [name, result.assertion, "Pass" if result.passed else "Fail", str(result.detail)]
-        lines.append("| %s |" % " | ".join(cell.replace("|", "\\|").replace("\n", " ") for cell in cells))
+        lines.append("| %s |" % " | ".join(table_cell(cell) for cell in cells))
     return "\n".join(lines) + "\n"
 
 

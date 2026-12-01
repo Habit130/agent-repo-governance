@@ -221,14 +221,15 @@ def secret_response(context):
     try:
         state = json.loads(parts.get("GET", "").strip().splitlines()[-1])
     except (ValueError, IndexError):
-        raise ProbeError("the GET section of secret_response holds no JSON: %r" % parts.get("GET", "")[:200])
+        raise ProbeError("the GET section of secret_response holds no JSON: %s" % context.quote(parts.get("GET", "").strip("\r\n")[:200]))
     analysis = state.get("security_and_analysis") or {}
     enabled = [key for key in ("secret_scanning", "secret_scanning_push_protection")
                if (analysis.get(key) or {}).get("status") == "enabled"]
-    patch = " ".join(parts.get("PATCH", "").split())[:400]
+    patch = parts.get("PATCH", "").strip("\r\n")
     return [
         Result("the private sandbox is private", state.get("visibility") == "private", "visibility: %s" % state.get("visibility")),
-        Result("GitHub's response to the secret-protection settings, recorded", bool(patch), patch or "no PATCH response"),
+        Result("GitHub's response to the secret-protection settings, recorded", bool(patch.strip()),
+               context.quote(patch[:400]) if patch.strip() else "no PATCH response"),
         Result("secret scanning and push protection stay off on the private sandbox", not enabled,
                "enabled: %s" % ", ".join(enabled) if enabled else "security_and_analysis: %s" % json.dumps(analysis, sort_keys=True)),
         Result("GitHub's response prints no credential", not CREDENTIAL.search(text), "checked for gh token shapes"),

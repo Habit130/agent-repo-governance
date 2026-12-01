@@ -29,10 +29,21 @@ import importlib
 import json
 import os
 import pkgutil
+import re
 import subprocess
 
 Probe = collections.namedtuple("Probe", "name sandboxes commands run")
 Result = collections.namedtuple("Result", "assertion passed detail")
+
+
+def _code_span(text):
+    if not text:
+        return ""
+    # GFM removes one backslash before a table pipe, including in code spans.
+    text = text.replace("|", "\\|")
+    fence = "`" * (1 + max((len(run) for run in re.findall(r"`+", text)), default=0))
+    pad = " " if text.strip(" ") and (text.startswith(("`", " ")) or text.endswith(("`", " "))) else ""
+    return fence + pad + text + pad + fence
 
 
 class ProbeError(Exception):
@@ -61,6 +72,17 @@ class Context(object):
         self.confirmed, self.commit, self.sandbox_pr, self.directory = confirmed, commit, sandbox_pr, directory
         self.version = version
 
+    def reference(self, kind, number):
+        return "%s %s#%s" % (kind, self.repository, number)
+
+    def pr(self, number):
+        return self.reference("PR", number)
+
+    def quote(self, *items):
+        """Show sandbox evidence literally, keeping line breaks inside its table cell."""
+        quoted = ["<br>".join(_code_span(line) for line in re.split(r"\r\n|\r|\n", item)) for item in items]
+        return "%s: %s" % (self.repository, " / ".join(quoted))
+
     def input_path(self, name):
         return os.path.join(self.directory, "%s.txt" % name)
 
@@ -88,11 +110,19 @@ class Context(object):
                                 universal_newlines=True)
         return result.returncode, result.stdout, result.stderr
 
+    def item_api(self, kind, collection, number, suffix=""):
+        """An item read keeps its type even when GitHub serves PR comments under issues."""
+        path = "repos/%s/%s/%d%s" % (self.repository, collection, number, suffix)
+        try:
+            return self.api(path)
+        except ProbeError as error:
+            raise ProbeError("reading %s failed: %s" % (self.reference(kind, number), error)) from error
+
     def api(self, path):
         """The parsed JSON of `gh api <path>` as the agent account; ProbeError on a failure."""
         code, out, err = self.gh(["api", path])
         if code != 0:
-            raise ProbeError("`gh api %s` failed: %s" % (path, " ".join(err.split())))
+            raise ProbeError("`gh api %s` failed: %s" % (path, self.quote(err.rstrip("\r\n"))))
         return json.loads(out) if out.strip() else None
 
 
