@@ -36,9 +36,13 @@ Probe = collections.namedtuple("Probe", "name sandboxes commands run")
 Result = collections.namedtuple("Result", "assertion passed detail")
 
 
-def code_span(text):
+def _code_span(text):
+    if not text:
+        return ""
+    # GFM removes one backslash before a table pipe, including in code spans.
+    text = text.replace("|", "\\|")
     fence = "`" * (1 + max((len(run) for run in re.findall(r"`+", text)), default=0))
-    pad = " " if text.startswith(("`", " ")) or text.endswith(("`", " ")) else ""
+    pad = " " if text.strip(" ") and (text.startswith(("`", " ")) or text.endswith(("`", " "))) else ""
     return fence + pad + text + pad + fence
 
 
@@ -71,9 +75,10 @@ class Context(object):
     def pr(self, number):
         return "PR %s#%d" % (self.repository, number)
 
-    def quote(self, *lines):
-        """Show sandbox evidence literally, even when it contains backticks."""
-        return "%s: %s" % (self.repository, " / ".join(code_span(line) for line in lines))
+    def quote(self, *items):
+        """Show sandbox evidence literally, keeping line breaks inside its table cell."""
+        quoted = ["<br>".join(_code_span(line) for line in item.split("\n")) for item in items]
+        return "%s: %s" % (self.repository, " / ".join(quoted))
 
     def input_path(self, name):
         return os.path.join(self.directory, "%s.txt" % name)

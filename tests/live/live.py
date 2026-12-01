@@ -312,16 +312,43 @@ def cmd_prepare(args):
 # number in the same cell. A code span ends at a backtick run of the opening length.
 _CELL_TOKEN = re.compile(
     r"\\[\\`]|(?<!`)(?P<fence>`+)(?!`).*?(?<!`)(?P=fence)(?!`)"
-    r"|https?://(?:[^\s<>`|()]|\([^\s<>`|()]*\))+"
-    r"|[\w.-]+/[\w.-]+#[0-9]+"
-    r"|(?P<bare>#[0-9]+|\bGH-[0-9]+)", re.IGNORECASE)
+    r"|<https?://[^<>\s]+>|(?P<url>https?://)"
+    r"|(?<![\w.-])[\w.-]+/[\w.-]+#[0-9]+|&#[0-9]+;"
+    r"|(?P<escape>\\)?(?P<bare>#[0-9]+|\bGH-[0-9]+)", re.IGNORECASE)
+
+
+def url_end(text, start):
+    """Keep balanced parentheses in a URL, leaving a Markdown link's closing delimiter."""
+    depth = 0
+    for index in range(start, len(text)):
+        char = text[index]
+        if char.isspace() or char in "<>`|" or (char == ")" and not depth):
+            return index
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+    return len(text)
 
 
 def table_cell(text):
     text = text.replace("\n", " ")
-    # Inline HTML cannot pair with an existing backtick or fuse adjacent code spans.
-    text = _CELL_TOKEN.sub(lambda m: "<code>%s</code>" % m.group() if m.group("bare") else m.group(), text)
-    return re.sub(r"(?<!\\)\|", r"\\|", text)
+    parts = []
+    start = 0
+    while match := _CELL_TOKEN.search(text, start):
+        parts.append(text[start:match.start()])
+        start = match.end()
+        if match.group("url"):
+            start = url_end(text, start)
+        if match.group("bare"):
+            # HTML code cannot pair with a backtick or fuse adjacent code spans.
+            if match.group("escape"):
+                parts.append("&#92;")
+            parts.append("<code>%s</code>" % match.group("bare"))
+        else:
+            parts.append(text[match.start():start])
+    parts.append(text[start:])
+    return re.sub(r"(?<!\\)\|", r"\\|", "".join(parts))
 
 
 def comment(state, results):

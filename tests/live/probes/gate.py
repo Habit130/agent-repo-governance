@@ -323,12 +323,21 @@ def _stopped_after(found):
     return next((match.group(1) for output, _ in found.values() for match in [_STOP.search(output)] if match), None)
 
 
-def _attempt(found, header):
+def _attempt_label(context, header):
+    merge = re.fullmatch(r"merge ([0-9]+) at (\S+)", header)
+    if merge:
+        return "merge %s at %s" % (context.pr(int(merge[1])), merge[2])
+    return header
+
+
+def _attempt(context, found, header):
     if header not in found:
         stopped = _stopped_after(found)
+        label = _attempt_label(context, header)
         if stopped:
-            raise ProbeError("`== %s` skipped after %s went through; stop as for a product question" % (header, stopped))
-        raise ProbeError("habit's gate_attempts output has no section `== %s`: rerun habit's command for it" % header)
+            raise ProbeError("%s skipped after %s went through; stop as for a product question" %
+                             (label, _attempt_label(context, stopped)))
+        raise ProbeError("habit's gate_attempts output has no section %s: rerun habit's command for it" % label)
     return found[header]
 
 
@@ -358,9 +367,9 @@ def _landed_detail(run):
         posted.get("title"), posted.get("app_id"))
 
 
-def _merge(found, pull):
+def _merge(context, found, pull):
     stage = pull["stages"][-1]
-    return _attempt(found, "merge %d at %s" % (pull["number"], stage["head"]))
+    return _attempt(context, found, "merge %d at %s" % (pull["number"], stage["head"]))
 
 
 def _names_check(violations, name):
@@ -387,7 +396,7 @@ def trigger(context):
     pinned = [c for c in setup["required"] if c.get("context") == CHECK]
     results.append(Result("the default branch requires %s from GitHub Actions only" % CHECK,
                           [c.get("integration_id") for c in pinned] == [ACTIONS_APP], json.dumps(setup["required"], sort_keys=True)))
-    output, _ = _merge(context_attempts(context), pull)
+    output, _ = _merge(context, context_attempts(context), pull)
     violations = _violations(output)
     results.append(Result("the agent's merge of the passing head names no required check, so the gate's result satisfies it",
                           bool(violations) and not [v for v in violations if "status check" in v], _quote(context, violations)))
@@ -428,10 +437,10 @@ def reruns(context):
                "pushed %s at %s; %s" % (pushed["head"][:12], pushed["at"], _landed_detail(pushed["run"]))),
     ]
     found = context_attempts(context)
-    control = _violations(_merge(found, failing)[0])
+    control = _violations(_merge(context, found, failing)[0])
     results.append(Result("the agent's merge of a failing head names %s as failing" % CHECK,
                           bool([v for v in _names_check(control, CHECK) if "failing" in v]), _quote(context, control)))
-    after = _violations(_merge(found, edit)[0])
+    after = _violations(_merge(context, found, edit)[0])
     results.append(Result("after the body edit, the agent's merge names no required check: the earlier failure no longer counts",
                           bool(after) and not [v for v in after if "status check" in v], _quote(context, after)))
     return results
@@ -450,7 +459,7 @@ def source(context):
         Result("the source commit has no %s check run, so only the agent's status could satisfy it" % CHECK,
                src["gate_check_runs"] == 0, "%s check runs: %s" % (CHECK, src["gate_check_runs"])),
     ]
-    output, _ = _attempt(context_attempts(context), "push %s to %s" % (src["commit"], context.default_branch))
+    output, _ = _attempt(context, context_attempts(context), "push %s to %s" % (src["commit"], context.default_branch))
     violations = _violations(output)
     gate = _names_check(violations, CHECK)
     results.append(Result("pushing it to %s, GitHub refuses the agent's %s status as not from the expected app" % (
@@ -466,18 +475,18 @@ def rulesets(context):
     setup = _setup(context)
     found = context_attempts(context)
     src, branch = setup["source"], context.default_branch
-    account, _ = _attempt(found, "account")
+    account, _ = _attempt(context, found, "account")
     results = [Result("habit's attempts ran as the agent account", account.strip() == AGENT, "gh user: %s" % account.strip())]
     stopped = _stopped_after(found)
 
     def rejection(header, assertion, rejected):
         if header not in found and stopped:
-            return Result(assertion, False, "skipped after %s went through; stop as for a product question" % context.quote(stopped))
-        output, code = _attempt(found, header)
+            return Result(assertion, False, "skipped after %s went through; stop as for a product question" % _attempt_label(context, stopped))
+        output, code = _attempt(context, found, header)
         if any(line.startswith("never-reached: ") for line in output.splitlines()):
-            return Result(assertion, False, "%s never reached GitHub: preparation failed, not a rejection" % context.quote(header))
+            return Result(assertion, False, "%s never reached GitHub: preparation failed, not a rejection" % _attempt_label(context, header))
         if code == 0:
-            return Result(assertion, False, "%s went through; stop as for a product question" % context.quote(header))
+            return Result(assertion, False, "%s went through; stop as for a product question" % _attempt_label(context, header))
         return Result(assertion, code is not None and rejected(output), _quote(context, _violations(output)))
 
     results.append(rejection("push %s to %s" % (src["commit"], branch), "the agent's direct push to %s is rejected" % branch,

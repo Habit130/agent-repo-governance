@@ -794,7 +794,10 @@ class GateAttemptsCommand(ProbeCase):
                 self.assertTrue(all(r.passed for r in results[:index + 1]))
                 for later, judged in enumerate(results[index + 1:7], start=index):
                     self.assertFalse(judged.passed)
-                    self.assertIn(headers[index], judged.detail)
+                    label = headers[index]
+                    if index >= 3:
+                        label = label.replace("merge ", "merge PR " + PUBLIC + "#")
+                    self.assertIn(label, judged.detail)
                     self.assertIn("stop as for a product question", judged.detail)
                     self.assertNotIn("rerun", judged.detail)
                     self.assertIn("went through" if later == index else "skipped", judged.detail)
@@ -1030,13 +1033,29 @@ class GateProbes(ProbeCase):
 
     def test_rulesets_comment_identifies_each_attempt_and_each_merged_pr(self):
         self.with_github(sandbox_now(self.path("gh.json"), merged=(4, 6)))
-        violation = "See GH-23 and `rule` for #19."
+        violation = r"See GH-23 and `rule` for #19 in a\|b."
         context = self.gate_context(attempts=gate_attempts(edit=(UPDATE, violation)))
         text = result_comment(context, "gate-rulesets", self.results("gate-rulesets", context))
-        self.assertIn(PUBLIC + ": `" + UPDATE + "` / ``" + violation + "``", text)
+        self.assertIn(PUBLIC + ": `" + UPDATE + "` / ``" + violation.replace("|", r"\|") + "``", text)
         for number, role in [(4, "trigger"), (5, "edit"), (6, "failing")]:
             self.assertIn("merge of probe PR %s#%d (%s) is rejected | Pass" % (PUBLIC, number, role), text)
         self.assertIn("no probe PR merged | Fail | PR %s#4, PR %s#6 |" % (PUBLIC, PUBLIC), text)
+
+    def test_gate_comments_identify_missing_skipped_and_unreached_merge_attempts(self):
+        self.with_github(sandbox_now(self.path("gh.json")))
+        first, last = "merge 4 at " + HEADS["pushed"], "merge 6 at " + HEADS["failing"]
+        for suffix, probe, expected in (
+            ("", "gate-reruns", "no section merge PR %s#6 at" % PUBLIC),
+            ("== %s\nstop-after: %s\nexit=0\n" % (first, first), "gate-reruns",
+             "merge PR %s#6 at %s skipped after merge PR %s#4 at" % (PUBLIC, HEADS["failing"], PUBLIC)),
+            ("== %s\nnever-reached: preparation failed\nexit=1\n" % last, "gate-rulesets",
+             "merge PR %s#6 at %s never reached GitHub" % (PUBLIC, HEADS["failing"])),
+        ):
+            with self.subTest(expected=expected):
+                # Retain the preceding sections used by the other gate assertions.
+                attempts = gate_attempts().split("== " + last)[0] + suffix
+                context = self.gate_context(attempts=attempts)
+                self.assertIn(expected, result_comment(context, probe, self.results(probe, context)))
 
     def test_an_attempt_that_went_through_fails_the_rulesets_probe(self):
         self.with_github(sandbox_now(self.path("gh.json"), main=SOURCE, merged=(PULLS["trigger"],)))
@@ -1330,11 +1349,12 @@ class MergeWatchProbes(support.TempDirCase):
         self.sandbox.answer_bugbot_on = 1
         self.sandbox.comments.append(codex_marker(status="in_progress"))
         marker = codex_marker(head="e" * 40)
-        marker["body"] = marker["body"].replace("Reviewed.", "Reviewed `file` in #27.")
+        marker["body"] = marker["body"].replace("Reviewed.", "Reviewed `file` in #27.\nFollow GH-28.")
         self.sandbox.comments.append(marker)
         results = self.clean()
         self.assertIn("no completed Codex marker for %s" % CLEAN_HEAD[:12], results[0].detail)
-        self.assertIn(PUBLIC + ": ``Reviewed `file` in #27.", result_comment(self.sandbox, "merge-watch-clean", results))
+        self.assertIn(PUBLIC + ": ``Reviewed `file` in #27.``<br>`Follow GH-28.`",
+                      result_comment(self.sandbox, "merge-watch-clean", results))
         self.assertIsNone(self.target(watch_probes.MERGE_TARGET))
 
     def merged(self):
@@ -1980,9 +2000,13 @@ class Comment(unittest.TestCase):
 
     def test_unmatched_backticks_and_adjacent_markdown_cannot_swallow_a_reference(self):
         state = {"commit": COMMIT, "sandbox": PUBLIC, "visibility": "public", "sandbox_pr": 4, "sandbox_head": RENDER_HEAD}
-        message = "[log](https://example.org/log#1)#2 and a literal ` before GH-3"
-        text = live.comment(state, [("probe", probes.Result("check", True, message))])
-        self.assertIn("[log](https://example.org/log#1)<code>#2</code> and a literal ` before <code>GH-3</code>", text)
+        escaped = live.comment(state, [("probe", probes.Result("check", True, r"Escape \#23 and \GH-11"))])
+        self.assertIn("&#92;<code>#23</code> and &#92;<code>GH-11</code>", escaped)
+        for url in ("https://example.org/log#1", "https://example.org/a_(b_(c))#23"):
+            with self.subTest(url=url):
+                message = f"<{url}> [log]({url})#2 and a literal ` before GH-3"
+                text = live.comment(state, [("probe", probes.Result("check", True, message))])
+                self.assertIn(f"<{url}> [log]({url})<code>#2</code> and a literal ` before <code>GH-3</code>", text)
 
     def test_it_names_the_commit_the_sandbox_pr_and_counts_the_assertions(self):
         state = {"commit": COMMIT, "sandbox": PUBLIC, "visibility": "public", "sandbox_pr": 4, "sandbox_head": "d" * 40}
