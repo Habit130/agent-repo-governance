@@ -32,10 +32,17 @@ def required_checks(rulesets):
 
 
 def protection_cases(confirmed, version):
-    target = {name: target_ruleset(name) for name in RULESET_IDS}
     if version >= 7:
-        for detail in target.values():
-            detail["current_user_can_bypass"] = "never"
+        checks = list(dict.fromkeys(confirmed))
+        target = {name: target_ruleset(name, checks) for name in RULESET_IDS}
+        for fact, rulesets, missing in target_cases(target):
+            # This decision belongs to the API response, outside the owner script's target.
+            visible = {name: dict(detail, current_user_can_bypass="never") for name, detail in rulesets.items()}
+            yield fact, visible, missing
+        return
+
+    # Released v6 retains the cases from #348.
+    target = {name: target_ruleset(name) for name in RULESET_IDS}
     gate_check, = required_checks(target)
     products = [name for name in dict.fromkeys(confirmed) if name != gate_check["context"]]
     required_checks(target).extend({"context": name} for name in products)
@@ -79,10 +86,145 @@ def protection_cases(confirmed, version):
             yield f"{name} scope {field}", changed, f"{label} scope {json.dumps(scope, sort_keys=True)}"
 
 
+# Each approved exemption is scoped to this ruleset, rule, parameter and JSON value.
+# Checks first audits effective rule types; the owner script checks these parameter values.
+OWNER_CHECKED = {
+    ("Gate", "pull_request", "required_approving_review_count"): 0,
+    ("Gate", "pull_request", "dismiss_stale_reviews_on_push"): False,
+    ("Gate", "pull_request", "require_code_owner_review"): False,
+    ("Gate", "pull_request", "require_last_push_approval"): False,
+    ("Gate", "pull_request", "required_review_thread_resolution"): False,
+    ("Gate", "pull_request", "allowed_merge_methods"): ["squash"],
+    ("Gate", "required_status_checks", "strict_required_status_checks_policy"): False,
+    ("Gate", "required_status_checks", "do_not_enforce_on_create"): False,
+    ("Merge", "update", "update_allows_fetch_and_merge"): False,
+}
+
+
+REMOVE = object()
+
+
+def changed_field(target, path, value, diagnostic):
+    """One changed copy of the passing target, with a diagnostic from the audit CLI."""
+    changed = copy.deepcopy(target)
+    parent = changed
+    for key in path[:-1]:
+        parent = parent[key]
+    if value is REMOVE:
+        del parent[path[-1]]
+    else:
+        parent[path[-1]] = value
+    return ".".join(map(str, path)), changed, diagnostic
+
+
+def unhandled(path):
+    raise AssertionError("No protection pair or approved exemption for " + ".".join(map(str, path)))
+
+
+def check_cases(target, path, check, label):
+    context = check["context"]
+    for field, value in check.items():
+        if field == "context":
+            if context == "governance-gate":
+                yield changed_field(target, path + (field,), "other-context", "governance-gate absent")
+            else:
+                diagnostic = f"{label} missing confirmed required check: {context};"
+                yield changed_field(target, path + (field,), f"other-{context}", diagnostic)
+                yield changed_field(target, path, REMOVE, diagnostic)
+                yield changed_field(target, path + ("integration_id",), 42, None)
+        elif field == "integration_id" and context == "governance-gate":
+            for publisher in (REMOVE, value + 1):
+                yield changed_field(target, path + (field,), publisher, f"expected {context}@{value}")
+        else:
+            unhandled(path + (field,))
+
+
+def rule_cases(target, path, rule, label):
+    kind = rule["type"]
+    for field, value in rule.items():
+        if field == "type":
+            diagnostic = f"{label} missing {kind}"
+            yield changed_field(target, path + (field,), f"other-{kind}", diagnostic)
+            yield changed_field(target, path, REMOVE, diagnostic)
+        elif field == "parameters":
+            if not value:
+                unhandled((path[0], kind, field))
+            for param, wanted in value.items():
+                location = path + (field, param)
+                exemption = (path[0], kind, param)
+                if exemption in OWNER_CHECKED and json.dumps(wanted) == json.dumps(OWNER_CHECKED[exemption]):
+                    continue
+                if exemption == ("Gate", "required_status_checks", "required_status_checks"):
+                    for index, check in enumerate(wanted):
+                        yield from check_cases(target, location + (index,), check, label)
+                else:
+                    unhandled((path[0], kind, param))
+        else:
+            unhandled(path + (field,))
+
+
+def scope_cases(target, path, conditions, label):
+    for key, scope in conditions.items():
+        if key != "ref_name":
+            unhandled(path + (key,))
+        for field in scope:
+            if field == "include":
+                refs = ["refs/heads/elsewhere"]
+            elif field == "exclude":
+                refs = [f"refs/heads/{BRANCH}"]
+            else:
+                unhandled(path + (key, field))
+            diagnostic = f"{label} scope {json.dumps(dict(scope, **{field: refs}), sort_keys=True)}"
+            yield changed_field(target, path + (key, field), refs, diagnostic)
+
+
+def actor_cases(target, path, actors, label):
+    diagnostic = f"{label}: bypass_actors"
+    if not actors:
+        yield changed_field(target, path, [{"actor_type": "Team", "actor_id": 8, "bypass_mode": "always"}],
+                            diagnostic)
+    for index, actor in enumerate(actors):
+        yield changed_field(target, path + (index,), REMOVE, diagnostic)
+        for field, value in actor.items():
+            if field == "actor_id":
+                changed = value + 1
+            elif field == "actor_type":
+                changed = "Team"
+            elif field == "bypass_mode":
+                changed = "pull_request"
+            else:
+                unhandled(path + (index, field))
+            yield changed_field(target, path + (index, field), changed, diagnostic)
+
+
+def target_cases(target):
+    yield "target", target, None
+    for name, detail in target.items():
+        label = f"{name} #{RULESET_IDS[name]}"
+        for field, value in detail.items():
+            path = (name, field)
+            if field == "name":
+                yield changed_field(target, path, f"other-{name}", f"{value} ruleset missing")
+            elif field in ("target", "enforcement"):
+                changed = "tag" if field == "target" else "disabled"
+                yield changed_field(target, path, changed, f"{label}: {field} {changed} (expected {value})")
+            elif field == "conditions":
+                yield from scope_cases(target, path, value, label)
+            elif field == "rules":
+                for index, rule in enumerate(value):
+                    yield from rule_cases(target, path + (index,), rule, label)
+            elif field == "bypass_actors":
+                yield from actor_cases(target, path, value, label)
+            else:
+                unhandled(path)
+
+
 def bypass_cases():
     target = {name: dict(target_ruleset(name), current_user_can_bypass="never") for name in RULESET_IDS}
     yield "admin visibility at target", target, None, None, False
 
+    # Non-admin exemption: GitHub hides bypass_actors (omitted or null). The owner script
+    # verifies membership; the audit must still verify the visible current_user_can_bypass.
     null_actors = {name: dict(detail, bypass_actors=None) for name, detail in target.items()}
     yield "null bypass_actors", null_actors, None, None, True
     agent = {name: {key: value for key, value in detail.items() if key != "bypass_actors"}
@@ -92,13 +234,11 @@ def bypass_cases():
     for name in RULESET_IDS:
         label = f"{name} #{RULESET_IDS[name]}: current_user_can_bypass"
         yield f"{name} unreadable detail", agent, name, label, True
-        for value in ("always", "pull_request", None, True):
-            changed = copy.deepcopy(agent)
-            changed[name]["current_user_can_bypass"] = value
-            yield f"{name} can bypass: {value}", changed, None, label, True
-        changed = copy.deepcopy(agent)
-        del changed[name]["current_user_can_bypass"]
-        yield f"{name} missing bypass decision", changed, None, label, True
+        for state, view in (("omitted", agent), ("null", null_actors)):
+            for value in ("always", "pull_request", None, True, REMOVE):
+                case, changed, diagnostic = changed_field(view, (name, "current_user_can_bypass"), value, label)
+                decision = "missing" if value is REMOVE else repr(value)
+                yield f"{case} {decision} ({state} actors)", changed, None, diagnostic, True
 
     admin, = target["Merge"]["bypass_actors"]
     other = {"actor_id": 8, "actor_type": "RepositoryRole", "bypass_mode": "always"}
@@ -150,6 +290,35 @@ def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=No
 
 
 class GeneratedProtectionAudit(unittest.TestCase):
+    def test_target_fields_require_a_case_or_an_approved_exemption(self):
+        for field, value in (("new_parameter", False), ("required_approving_review_count", 1),
+                             ("required_approving_review_count", False), ("allowed_merge_methods", ["merge"])):
+            target = {name: target_ruleset(name) for name in RULESET_IDS}
+            rule = next(rule for rule in target["Gate"]["rules"] if rule["type"] == "pull_request")
+            rule["parameters"][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(AssertionError, field):
+                list(target_cases(target))
+
+    def test_new_empty_parameters_require_a_case(self):
+        target = {name: target_ruleset(name) for name in RULESET_IDS}
+        rule = next(rule for rule in target["Gate"]["rules"] if rule["type"] == "deletion")
+        rule["parameters"] = {}
+        with self.assertRaisesRegex(AssertionError, r"Gate\.deletion\.parameters"):
+            list(target_cases(target))
+
+    def test_rule_type_pair_preserves_the_rules_parameters(self):
+        target = {name: target_ruleset(name) for name in RULESET_IDS}
+        original = target["Gate"]["rules"]
+        index = next(i for i, rule in enumerate(original) if rule["type"] == "pull_request")
+        for _, changed, diagnostic in target_cases(target):
+            rules = changed["Gate"]["rules"]
+            if diagnostic == "Gate #41 missing pull_request" and len(rules) == len(original):
+                self.assertNotEqual(rules[index]["type"], "pull_request")
+                rules[index]["type"] = "pull_request"
+                self.assertEqual(changed, target)
+                return
+        self.fail("no isolated pull_request type pair")
+
     def test_record_and_target_facts_on_the_default_branch(self):
         templates = store.Store(support.REAL_STORE)
         confirmed = dict(record.parse(FIXTURE.read_bytes())["confirmed"], review_bots=[])
