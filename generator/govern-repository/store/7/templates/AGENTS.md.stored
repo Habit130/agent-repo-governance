@@ -36,8 +36,8 @@ Read this first; with `docs/agents/` it binds every harness and role.
 - On GitHub use the agent account, the machine's own `gh` login.
 
 For a manual invocation, habit types the chosen harness's prefix in its input field, then
-pastes the whole block once. The block itself carries no prefix, label or trailing punctuation
-on the skill line. The observations below apply only to the prefixed messages tested.
+pastes the whole block once. The skill line has no prefix, label or trailing punctuation.
+Observations cover only the tested prefixed messages.
 
 - **Claude Code**: terminal argument without a manual skill; with `/name`, only a fresh
   first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).
@@ -80,7 +80,7 @@ tickets); reviews run; habit reads Merge summary and uses its pinned merge comma
 - Preserve others' branches, worktrees and uncommitted changes.
 - **Planner**: tracker writes; only `GLOSSARY.md` and ADRs in its own docs PR; never product code.
 - **Builder**: one ticket or approved whole-spec delivery per fresh session, branch and PR,
-  except results-comment delivery (`issue-tracker.md`, Results-comment delivery). Ticket edits need habit's recorded agreement.
+  except `issue-tracker.md`'s Results-comment delivery. Ticket edits need habit's recorded agreement.
 - **Reviewer**: high, or medium as a bot substitute or when required alongside a bot
   (`review.md`, Review bots). Separate context. No pushes or PR, ticket or label edits.
 
@@ -187,9 +187,10 @@ Name each finding's bug class so Builder fixes every instance. At most three Nit
 
 | For | Read |
 | --- | --- |
-| Planner: specs, tickets, misses, `retro` | `docs/agents/planner.md` |
+| Planner: specs, tickets, misses, dispatch plans | `docs/agents/planner.md` |
 | Builder | `docs/agents/builder.md` |
-| Messages, handoffs, dispatch plans | `docs/agents/handoff.md` |
+| Retro | `docs/agents/class-retro.md` |
+| Messages, handoffs | `docs/agents/handoff.md` |
 | Reviewer | `docs/agents/reviewer.md` |
 | Review process, Merge summary | `docs/agents/review.md` |
 | Tracker, claims, miss records | `docs/agents/issue-tracker.md` |

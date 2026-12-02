@@ -147,3 +147,14 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertIn("With a manual skill invocation, type the `/` prefix and paste the whole block once", translation)
         self.assertIn("Only this fresh-session first message was verified. A terminal argument is unverified", translation)
         self.assertNotIn("for the copy block and the scope of the first-message observation", translation)
+
+    def test_topic_index_points_directly_to_each_procedure(self):
+        index = Section("AGENTS.md", "## Where to find more").read(self.text("AGENTS.md"))
+        for subject, file in (("dispatch plans", "planner"), ("retro", "class-retro"),
+                              ("handoffs", "handoff"), ("miss records", "issue-tracker")):
+            with self.subTest(subject=subject):
+                rows = [
+                    line for line in index.splitlines() if line.startswith("|") and subject in line.split("|")[1].lower()
+                ]
+                self.assertEqual(len(rows), 1, rows)
+                self.assertIn(f"`docs/agents/{file}.md`", rows[0])

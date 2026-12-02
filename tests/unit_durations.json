@@ -106,7 +106,7 @@
   "test_materialized_version.VersionFourSkillInvocations": 0.6,
   "test_materialized_version.VersionSevenProductSmoke": 0.86,
   "test_materialized_version.VersionSevenReferences": 1.1,
-  "test_materialized_version.VersionSevenRuleHomes": 1.372,
+  "test_materialized_version.VersionSevenRuleHomes": 1.401,
   "test_materialized_version.VersionSevenWaiverPolicy": 1.0,
   "test_materialized_version.VersionSixAntigravityApp": 2.0,
   "test_materialized_version.VersionSixHandoffRecheck": 9.7,
