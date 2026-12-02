@@ -8,6 +8,7 @@ from policy_rows_316 import ROWS as ROWS_316
 from policy_rows_317 import ROWS as ROWS_317
 from policy_rows_318 import ROWS as ROWS_318
 from policy_rows_319 import ROWS as ROWS_319
+from policy_rows_summary import moved_summary_rows, summary_relocations
 
 
 ROWS = (*ROWS_312, *ROWS_316, *ROWS_317, *ROWS_318, *ROWS_319)
@@ -15,8 +16,11 @@ ROWS = (*ROWS_312, *ROWS_316, *ROWS_317, *ROWS_318, *ROWS_319)
 
 def condition_failures(version, read):
     failures = []
-    for entry in ROWS:
-        row = entry(version) if callable(entry) else entry
+    rows = [entry(version) if callable(entry) else entry for entry in ROWS]
+    if version >= 7:
+        rows = [summary_relocations(row) for row in rows]
+        rows.extend(moved_summary_rows())
+    for row in rows:
         for role, clauses in (("home", row.home), ("pointer", row.pointers), ("red", row.red), *row.branches):
             for clause in clauses:
                 section = clause.section

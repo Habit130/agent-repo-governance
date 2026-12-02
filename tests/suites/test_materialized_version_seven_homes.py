@@ -1,6 +1,10 @@
 """Version 7 reading order and shared rules at the rendered-text seam."""
 
+import json
+from pathlib import Path
 import re
+
+import support
 
 from materialized_version_support import VersionThreeRendered, flat
 from policy_text import Section
@@ -125,3 +129,61 @@ class VersionSevenRuleHomes(VersionThreeRendered):
                 ]
                 self.assertEqual(len(rows), 1, rows)
                 self.assertIn(f"`docs/agents/{file}.md`", rows[0])
+
+    def test_merge_summary_is_a_fixed_topic_with_the_four_procedures(self):
+        path = "docs/agents/merge-summary.md"
+        manifest = json.loads((Path(support.REAL_STORE) / "7/manifest.json").read_text())
+        self.assertIn({"path": path, "class": "fixed", "mode": "100644"}, manifest["templates"])
+        summary = self.text(path)
+        review = self.text("docs/agents/review.md")
+        self.assertEqual(summary.splitlines()[0], review.splitlines()[0])
+        for title in ("Checks first", "On the PR", "In the terminal", "The merge handoff"):
+            with self.subTest(title=title):
+                self.assertIn("\n## " + title + "\n", summary)
+                self.assertNotRegex(review, r"(?m)^#+ " + title + "$")
+        self.assertIn("## Merge summary\n", review)
+        self.assertIn("merge-summary.md", self.section("review", "## Merge summary"))
+
+    def test_each_summary_writer_reads_the_topic_at_the_writing_step(self):
+        for role, section, step in (
+            ("builder", "## Steps", "9. **Hand over**"),
+            ("planner", "## The docs PR", "the Planner in the Builder's place"),
+            ("reviewer", "## Outputs", "**Final handoff.**"),
+            ("review", "## Waivers", "**A waived Reviewer session.**"),
+            ("review", "## Review bots", "**No bot left at medium.**"),
+        ):
+            with self.subTest(role=role, step=step):
+                text = self.section(role, section).split(step, 1)[1].split(" - **", 1)[0]
+                self.assertIn("read [Merge summary](merge-summary.md)", text)
+        self.assertIn("at high unless habit waived the Reviewer, or at medium when a Reviewer is required",
+                      self.section("builder", "## Steps"))
+        writers = self.section("review", "## Merge summary")
+        self.assertIn("Written by the Builder at low and medium, after the last clear review; when a Reviewer ran "
+                      "at medium, that Reviewer writes it. At high the Reviewer writes the high-risk report, or "
+                      "the Builder does when habit waived the Reviewer session", writers)
+
+    def test_summary_index_and_format_pointers(self):
+        index = self.section("review", "## Minimum reviews")
+        self.assertIn("[Checks first](merge-summary.md#checks-first), item 2", index)
+        for source, pointer in (
+            ("AGENTS.md", "| Merge summary | `docs/agents/merge-summary.md` |"),
+            ("docs/agents/builder.md", "merge-summary.md#on-the-pr"),
+            ("docs/agents/issue-tracker.md", "merge-summary.md"),
+            ("docs/agents/handoff.md", "`merge-summary.md`, The merge handoff, item 1"),
+            (".github/PULL_REQUEST_TEMPLATE.md", "../docs/agents/merge-summary.md#on-the-pr"),
+        ):
+            with self.subTest(source=source):
+                self.assertIn(pointer, self.text(source))
+
+    def test_fixed_summary_lines_examples_and_handoff_commands_keep_their_format(self):
+        previous = Path(support.REAL_STORE) / "6/templates/docs/agents/review.md"
+        old = previous.read_text().replace("@@repository@@", "Habit130/tally")
+        new = self.text("docs/agents/merge-summary.md")
+        for title, expected_blocks in (("On the PR", 4), ("The merge handoff", 2)):
+            # Fences and all line breaks within them are part of these published formats.
+            fences = r"(?ms)^([ ]*)```(text|sh)\n(.*?)^\1```$"
+            before = re.findall(fences, Section("review.md", "### " + title).read(old))
+            after = re.findall(fences, Section("merge-summary.md", "## " + title).read(new))
+            with self.subTest(title=title):
+                self.assertEqual(len(before), expected_blocks)
+                self.assertEqual(after, before)

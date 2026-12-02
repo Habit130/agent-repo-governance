@@ -11,7 +11,8 @@ import unittest
 
 import support
 from govlib import record, render, store
-from materialized_version_support import flat, level_three_section
+from materialized_version_support import flat
+from policy_text import Section
 from owner_support import http_error, ok
 from standins import environment
 from target_state import target_ruleset
@@ -364,8 +365,8 @@ class GeneratedProtectionAudit(unittest.TestCase):
                 continue
             with self.subTest(version=version), tempfile.TemporaryDirectory() as tree:
                 render.render(templates, tree, REPO, BRANCH, EMPTY_CONFIRMED, version, allow_unreleased=True)
-                review = Path(tree, "docs/agents/review.md").read_text(encoding="utf-8")
-                checks = level_three_section(review, "### Checks first")
+                path = "docs/agents/merge-summary.md"
+                checks = Section(path, "## Checks first").read(Path(tree, path).read_text(encoding="utf-8"))
                 step_three, step_four = checks.split("\n3. ", 1)[1].split("\n4. ", 1)
                 self.assertIn('verifies `current_user_can_bypass` is `"never"` for both rulesets', flat(step_three))
                 self.assertIn("GitHub hides full `bypass_actors` membership from non-admins.", flat(step_four))

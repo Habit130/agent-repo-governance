@@ -14,7 +14,7 @@ Risk: <low|medium|high> — <reason>
 - A pure revert only: on its own line after the risk line, add the word Reverts, a colon, a
   space and the full SHA of the squash commit it undoes (builder.md, Pure reverts).
 - Post the [evidence comment](../docs/agents/builder.md#evidence-comment) and the
-  [Merge summary](../docs/agents/review.md#merge-summary) as separate PR comments. -->
+  [Merge summary](../docs/agents/merge-summary.md#on-the-pr) as separate PR comments. -->
 
 ## Summary
 

@@ -125,7 +125,7 @@ Only the Planner updates the dispatch grade; the ticket body carries none.
 `GLOSSARY.md` and ADRs change through the Planner's own docs PR. Tier the Planner's docs PR
 under `AGENTS.md`, Risk tiers, using this repository's actual sensitive paths. Follow
 `builder.md`'s steps 3 to 9 with the Planner in the Builder's place. The PR references its
-spec or map and closes no issue.
+spec or map and closes no issue. When writing its summary, first read [Merge summary](merge-summary.md).
 
 ## Misses
 

@@ -139,10 +139,10 @@ class VersionSevenWaiverPolicy(VersionThreeRendered):
         )
 
     def test_the_summary_reserves_waived_for_eligible_required_reviews(self):
-        review = self.text("docs/agents/review.md")
-        summary = review.split("\n### On the PR\n", 1)[1].split("\n### In the terminal\n", 1)[0]
+        path = "docs/agents/merge-summary.md"
+        summary = Section(path, "## On the PR").read(self.text(path))
         self.assertIn(
-            "Use `waived` only for a required review that habit may waive under [Waivers](#waivers).",
+            "Use `waived` only for a required review that habit may waive under [Waivers](review.md#waivers).",
             flat(summary),
         )
 
