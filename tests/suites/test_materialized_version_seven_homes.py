@@ -6,6 +6,7 @@ import re
 
 import support
 
+from condition_table import condition_failures
 from materialized_version_support import VersionThreeRendered, flat
 from policy_text import Section
 
@@ -187,3 +188,17 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             with self.subTest(title=title):
                 self.assertEqual(len(before), expected_blocks)
                 self.assertEqual(after, before)
+
+    def test_qualified_condition_cannot_be_copied_to_its_old_home_or_a_pointer(self):
+        moved = ("On the head the summary names, perform the history and issue checks in "
+                 "[Rerun-only passes](review.md#rerun-only-passes) and link each cause's open issue in the summary.")
+        for path, heading in (("docs/agents/review.md", "## Merge summary"),
+                              ("docs/agents/reviewer.md", "## Outputs")):
+            def planted(name):
+                text = self.text(name)
+                if name == path:
+                    return text.replace(heading + "\n", heading + "\n\n" + moved + "\n", 1)
+                return text
+            with self.subTest(path=path):
+                failures = condition_failures(self.VERSION, planted)
+                self.assertTrue(any("389/Checks first, red, " + path in failure for failure in failures), failures)

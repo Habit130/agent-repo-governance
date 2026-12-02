@@ -2,6 +2,7 @@
 
 import re
 
+from policy_rows_summary import summary_relocations
 from policy_text import Clause, PolicyRow, Section
 
 
@@ -265,6 +266,8 @@ def from_version_seven(original):
             (name, tuple(relocated_clause(clause) for clause in clauses))
             for name, clauses in original.branches
         ))
+        if row.number in {"08", "09", "17", "24", "32", "34", "40", "48", "66"}:
+            row = summary_relocations(row)
         if row.number == "09":
             return moved_procedure(row, EVIDENCE, topic("review"), (
                 Clause(STEPS, "[Evidence comment](#evidence-comment)"),

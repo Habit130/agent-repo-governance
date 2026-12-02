@@ -1,5 +1,6 @@
 """Byte limits for the fixed text each role reads at startup, on the current draft."""
 
+import re
 import unittest
 
 from draft_counterparts import draft_version
@@ -29,6 +30,31 @@ REVIEWER_ORDER = (
 LIMITS = {"Planner": 24576, "Builder": 51200, "Reviewer": 36864}
 
 
+LATER_READING = ("Before exploring the project, read `domain.md`. "
+                 "Before a mid-session request or final handoff, read `handoff.md`.")
+REVIEWER_SCOPE = ("For the set of tickets this PR covers, follow "
+                  "[Closing a spec](issue-tracker.md#closing-a-spec).")
+START_END = {"Planner": "## Entry points", "Builder": "2. **Claim**", "Reviewer": "## Steps"}
+
+
+def check_start_scope(role, body, listed):
+    region = flat(body.split("\n" + START_END[role], 1)[0])
+    if LATER_READING not in region:
+        raise AssertionError(f"{role} start list changed: later reading must be conditional")
+    remaining = region.replace(listed, "", 1).replace(LATER_READING, "", 1)
+    if role == "Reviewer":
+        remaining = remaining.replace(REVIEWER_SCOPE, "", 1)
+    # Navigation to a whole file already read costs no additional bytes. A reference
+    # to the partially read tracker outside its declared scope still needs accounting.
+    whole_files = {"AGENTS.md", role.lower() + ".md"}
+    if REVIEW in LISTS[role][0]:
+        whole_files.add("review.md")
+    references = set(re.findall(r"[\w./-]+\.md", remaining))
+    unmeasured = references - whole_files
+    if unmeasured:
+        raise AssertionError(f"{role} start list changed: unmeasured startup references {sorted(unmeasured)}")
+
+
 def start_list(role, body):
     if role == "Builder":
         return flat(Section("builder.md", "## Steps").read(body).split("1. **Read** ", 1)[1].split("\n2. ", 1)[0])
@@ -48,6 +74,7 @@ def start_size(role, read):
     expected = ", ".join(parts[:-1]) + conjunction + parts[-1] + "."
     if actual != expected:
         raise AssertionError(f"{role} start list changed: {actual!r}; measured list: {expected!r}")
+    check_start_scope(role, body, expected)
     size = 0
     for part in parts:
         if part == "`AGENTS.md`":
@@ -117,6 +144,14 @@ class StartReadingLimits(VersionThreeRendered):
                                            "After that check, read `merge-summary.md`, the diff,")
         with self.assertRaisesRegex(AssertionError, "Reviewer start list changed"):
             start_size("Reviewer", planted)
+
+    def test_additions_elsewhere_in_each_startup_region_cannot_escape_the_measurement(self):
+        for role, position in (("Builder", "## Steps"), ("Planner", "Before exploring"),
+                               ("Reviewer", "For separate context")):
+            def planted(path):
+                return self.text(path).replace(position, "At startup read `merge-summary.md`.\n\n" + position, 1)
+            with self.subTest(role=role), self.assertRaisesRegex(AssertionError, role + " start list changed"):
+                start_size(role, planted)
 
     def test_only_required_fixed_bytes_count(self):
         def plant(path):

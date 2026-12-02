@@ -1,5 +1,6 @@
 """Review rows from #229, rechecked on the v6 draft at 00d80a0 for #317."""
 
+from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
 
@@ -133,7 +134,7 @@ ROWS = (
             )),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "08",
         home=(Clause(
             WATCH_PARSER, "V5 also reads individual declarations when a required kind is omitted.",
@@ -154,8 +155,8 @@ ROWS = (
                 "see `parse_reviews` for incomplete lines and `_declared_missing` for the declarations they still carry",
             ),)),
         ),
-    ),
-    PolicyRow(
+    )),
+    from_version_seven(PolicyRow(
         "17",
         home=(Clause(
             DISPATCH, "Only a Planner updates it, such as when a Builder or a Reviewer reports something "
@@ -181,7 +182,7 @@ ROWS = (
                 "How to start, as a comment on the effort's parent issue.",
             ),)),
         ),
-    ),
+    )),
     PolicyRow(
         "37",
         home=(Clause(
@@ -248,7 +249,7 @@ ROWS = (
             ),)),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "40",
         home=(Clause(
             CHECKS_FIRST, "2. At high, match each finding on the reviewed head, including Nits, to the Builder's "
@@ -274,8 +275,8 @@ ROWS = (
                 "and link each disposition to the Builder's answer.",
             ),)),
         ),
-    ),
-    PolicyRow(
+    )),
+    from_version_seven(PolicyRow(
         "48",
         home=(Clause(
             HARD_LIMITS, "No agent merges, enables auto-merge, force-pushes, rewrites pushed history, or changes "
@@ -298,5 +299,5 @@ ROWS = (
                 ),
             )),
         ),
-    ),
+    )),
 )

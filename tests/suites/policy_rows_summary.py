@@ -54,14 +54,54 @@ def summary_relocations(row):
                         branches=tuple((label, move(clauses)) for label, clauses in row.branches))
 
 
+def topic(file, heading):
+    return Section("docs/agents/" + file + ".md", heading)
+
+
+READ_FIRST = (
+    Clause(WRITER, "Before writing, read [Merge summary](merge-summary.md)."),
+    Clause(topic("builder", "## Steps"), "If selected, first read [Merge summary](merge-summary.md)."),
+    Clause(topic("reviewer", "## Outputs"), "First read [Merge summary](merge-summary.md)."),
+    Clause(topic("planner", "## The docs PR"), "first read [Merge summary](merge-summary.md)."),
+)
+WATCH = Section(".github/governance/merge_watch.py")
+PROCEDURE_POINTERS = {
+    "Checks first": (
+        Clause(topic("review", "## Minimum reviews"), "[Checks first](merge-summary.md#checks-first), item 2"),
+        Clause(topic("reviewer", "## Outputs"), "[Checks first](merge-summary.md#checks-first)"),
+    ),
+    "On the PR": (
+        Clause(topic("review", "## Review bots"), "[On the PR](merge-summary.md#on-the-pr)"),
+        Clause(topic("reviewer", "## Steps"), "decision under `merge-summary.md`, On the PR."),
+        Clause(topic("builder", "## Evidence comment"), "[Merge summary’s words](merge-summary.md#on-the-pr)"),
+        Clause(topic("issue-tracker", "### Format"), "[Merge summary kind](merge-summary.md#on-the-pr)"),
+        Clause(Section(".github/PULL_REQUEST_TEMPLATE.md"), "[Merge summary](../docs/agents/merge-summary.md#on-the-pr)"),
+        Clause(WATCH, "For an unused low slot, see `docs/agents/merge-summary.md`, On the PR."),
+        Clause(WATCH, "encode the result under `docs/agents/merge-summary.md`, On the PR."),
+        Clause(WATCH, "The Merge summary header (docs/agents/merge-summary.md, On the PR)."),
+    ),
+    "In the terminal": (),
+    "The merge handoff": (
+        Clause(topic("review", "## Waivers"), "[The merge handoff](merge-summary.md#the-merge-handoff)"),
+        Clause(topic("reviewer", "## Outputs"), "[The merge handoff](merge-summary.md#the-merge-handoff)"),
+        Clause(topic("handoff", "## A final handoff"), "`merge-summary.md`, The merge handoff"),
+        Clause(topic("handoff", "## Only the Planner arranges what comes next"), "`merge-summary.md`, The merge handoff, item 3"),
+        Clause(topic("handoff", "## Examples"), "`merge-summary.md`, The merge handoff, item 1"),
+    ),
+}
+
+
 def moved_summary_rows():
     for title, conditions in CONDITIONS.items():
         home = Section(SUMMARY, "## " + title)
+        pointers = READ_FIRST + PROCEDURE_POINTERS[title]
+        locations = dict.fromkeys([SOURCE] + [pointer.section for pointer in pointers])
+        old_and_new = dict.fromkeys(form for _, text in conditions for form in (text, moved_text(text)))
         yield PolicyRow(
             "389/" + title,
             home=(Clause(home, home.heading),),
-            pointers=(Clause(WRITER, "Before writing, read [Merge summary](merge-summary.md)."),),
-            red=tuple(Clause(SOURCE, re.escape(text)) for _, text in conditions),
+            pointers=pointers,
+            red=tuple(Clause(place, re.escape(text)) for place in locations for text in old_and_new),
             search=title,
             branches=tuple((name, (Clause(home, moved_text(text)),)) for name, text in conditions),
         )
