@@ -70,8 +70,8 @@ in English and no code, diffs or paths. It names its sender and target.
    when preparing the confirmation. Only version 7 or later permits “not applicable”.
    An earlier policy, including an Upgrade from version 6 to version 7, still requires product
    CI or a local smoke chosen in advance at high.
-   - At every tier, identify the product build or test job triggered by a push to the default
-     branch. After merge, check its run for the exact squash commit, even when the same
+   - At every tier, identify default-branch product CI that builds or tests the merged
+     commit. After merge, check its result for the exact squash commit, even when the same
      workflow also runs on PRs. A failing qualifying run is failed smoke. Governance audits,
      PR CI and a Release dispatch do not qualify.
      If there is no such CI, state its absence. Below high, a missing local smoke does not

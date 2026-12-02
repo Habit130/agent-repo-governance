@@ -555,8 +555,8 @@ class SkillFiles(unittest.TestCase):
     def test_local_smoke_selection_and_trial_respect_the_mode_and_tier(self):
         facts = self.smoke_section("1. Facts")
         for clause in (
-            "At every tier, identify the product build or test job triggered by a push to the default branch. "
-            "After merge, check its run for the exact squash commit, even when the same workflow also runs on PRs.",
+            "At every tier, identify default-branch product CI that builds or tests the merged commit. "
+            "After merge, check its result for the exact squash commit, even when the same workflow also runs on PRs.",
             "A failing qualifying run is failed smoke.",
             "If there is no such CI, state its absence. Below high, a missing local smoke does not block the run.",
             "For high, or an Upgrade that could become high depending on habit’s answer, prepare the high smoke item.",
