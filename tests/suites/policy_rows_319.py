@@ -23,6 +23,47 @@ MISSES = Section("docs/agents/planner.md", "## Misses")
 RUNNING_RETRO = Section("docs/agents/planner.md", "## Running retro")
 MISS_RECORDS = Section("docs/agents/issue-tracker.md", "## Miss records")
 
+
+def one_way_doors(version):
+    approval = (
+        "At high, after product smoke passes, ask habit's go-ahead for each one-way-door step, one at a time, "
+        "saying what it does and whether it can be undone."
+    )
+    if version >= 7:  # Ticket #383 permits confirmed inapplicability on the squash commit.
+        approval = (
+            "At high, hand over the owner script when called for or request a one-way-door step only "
+            "after required smoke passes or the squash check confirms “not applicable”. Ask habit "
+            "for the go-ahead one step at a time, saying what it does and whether it can be undone. When "
+            "no product smoke ran, say so in the request."
+        )
+    return PolicyRow(
+        "45",
+        home=(
+            Clause(RISK_TIERS, "One-way doors (data migrations, destructive operations, releases, publishing)"),
+            Clause(MINIMUM_REVIEWS, "**High adds:** give before-and-after evidence in plain words."),
+            Clause(MINIMUM_REVIEWS, "Keep only the high part in the PR."),
+        ),
+        pointers=(Clause(
+            DELIVERY,
+            "See `AGENTS.md`, Risk tiers, for what counts as a one-way door, `review.md`, Minimum reviews, "
+            "for high PR scope and rehearsal, and `builder.md`, After merge, for approval before execution.",
+        ),),
+        red=(Clause(DELIVERY, r"one-way door:|data migration|a high PR holds only its high part"),),
+        search=r"one-way door|only the high part|only its high|data migration",
+        branches=(
+            ("eligible foreseen-high whole spec", (Clause(
+                DELIVERY,
+                "Foreseen-high tickets join it only when every ticket is high for the same reason and none holds a one-way door.",
+            ),)),
+            ("a one-way door needs its own PR", (
+                Clause(DELIVERY, "A ticket with a one-way door always gets its own PR."),
+                Clause(MINIMUM_REVIEWS, "Rehearse each one-way door on a copy, attach the result and perform its recovery once."),
+                Clause(AFTER_MERGE, approval),
+            )),
+        ),
+    )
+
+
 ROWS = (
     PolicyRow(
         "11",
@@ -96,36 +137,7 @@ ROWS = (
             ),)),
         ),
     ),
-    PolicyRow(
-        "45",
-        home=(
-            Clause(RISK_TIERS, "One-way doors (data migrations, destructive operations, releases, publishing)"),
-            Clause(MINIMUM_REVIEWS, "**High adds:** give before-and-after evidence in plain words."),
-            Clause(MINIMUM_REVIEWS, "Keep only the high part in the PR."),
-        ),
-        pointers=(Clause(
-            DELIVERY,
-            "See `AGENTS.md`, Risk tiers, for what counts as a one-way door, `review.md`, Minimum reviews, "
-            "for high PR scope and rehearsal, and `builder.md`, After merge, for approval before execution.",
-        ),),
-        red=(Clause(DELIVERY, r"one-way door:|data migration|a high PR holds only its high part"),),
-        search=r"one-way door|only the high part|only its high|data migration",
-        branches=(
-            ("eligible foreseen-high whole spec", (Clause(
-                DELIVERY,
-                "Foreseen-high tickets join it only when every ticket is high for the same reason and none holds a one-way door.",
-            ),)),
-            ("a one-way door needs its own PR", (
-                Clause(DELIVERY, "A ticket with a one-way door always gets its own PR."),
-                Clause(MINIMUM_REVIEWS, "Rehearse each one-way door on a copy, attach the result and perform its recovery once."),
-                Clause(
-                    AFTER_MERGE,
-                    "At high, after product smoke passes, ask habit's go-ahead for each one-way-door step, one at a time, "
-                    "saying what it does and whether it can be undone.",
-                ),
-            )),
-        ),
-    ),
+    one_way_doors,
     PolicyRow(
         "63",
         home=(

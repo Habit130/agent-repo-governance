@@ -10,16 +10,9 @@ import draft_counterparts
 import support
 from govlib import render
 from materialized_version_support import VersionThreeRendered, flat
-from policy_rows_312 import ROWS as ROWS_312
+from condition_table import condition_failures
 from policy_rows_316 import AFTER_MERGE, BUILD_WAIT, EXAMPLES, HANDOFF, MINIMUM, REVIEW_START, WAITS
-from policy_rows_316 import ROWS as ROWS_316
-from policy_rows_317 import ROWS as ROWS_317
 from policy_rows_318 import MERGE, SANDBOXES, sandbox_names
-from policy_rows_318 import ROWS as ROWS_318
-from policy_rows_319 import ROWS as ROWS_319
-
-
-ROWS = (*ROWS_312, *ROWS_316, *ROWS_317, *ROWS_318, *ROWS_319)
 
 
 class VersionSixPolicy(VersionThreeRendered):
@@ -61,21 +54,8 @@ class VersionSixPolicy(VersionThreeRendered):
                       flat(summary))
 
     def test_consolidated_conditions(self):
-        for row in ROWS:
-            for role, clauses in (
-                ("home", row.home),
-                ("pointer", row.pointers),
-                ("red", row.red),
-                *row.branches,
-            ):
-                for clause in clauses:
-                    section = clause.section
-                    with self.subTest(row=row.number, role=role, path=section.path, heading=section.heading):
-                        body = flat(section.read(self.text(section.path)))
-                        if role == "red":
-                            self.assertNotRegex(body, clause.text)
-                        else:
-                            self.assertIn(clause.text, body)
+        failures = condition_failures(self.VERSION, self.text)
+        self.assertEqual(failures, [], "\n".join(failures))
 
     def test_start_examples_preserve_complete_lines_in_one_copy_block(self):
         examples = (
@@ -226,4 +206,9 @@ DraftPolicyGate = draft_counterparts.draft_class(
     VersionSixPolicy,
     name="DraftPolicyGate",
     methods=("test_planner_docs_pr_uses_the_confirmed_floor",),
+)
+
+
+DraftConditionTable = draft_counterparts.draft_class(
+    VersionSixPolicy, name="DraftConditionTable", methods=("test_consolidated_conditions",),
 )

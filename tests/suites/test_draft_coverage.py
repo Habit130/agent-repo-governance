@@ -41,6 +41,24 @@ def _copy_store_with_cut(dest):
     return root, previous, next_version
 
 
+def _run_draft_rule_checks(store_root):
+    # Selection happens when the suite is imported. Boot it with the test store
+    # in a fresh interpreter, as the real suite runner does.
+    script = """\
+import sys, unittest
+import support
+support.REAL_STORE = sys.argv.pop(1)
+unittest.main(module=None, verbosity=2)
+"""
+    return subprocess.run(
+        [sys.executable, "-c", script, str(store_root),
+         "test_materialized_version.DraftConditionTable.test_consolidated_conditions",
+         "test_materialized_version.DraftSectionPointers.test_rendered_draft"],
+        cwd=str(Path(__file__).resolve().parent), env=support.isolated_env(),
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
+
+
 class DraftBehaviorCoverage(support.TempDirCase):
     def test_every_newest_released_behavior_case_has_a_draft_counterpart(self):
         missing = draft_counterparts.missing_draft_counterparts()
@@ -159,6 +177,8 @@ class DraftBehaviorCoverage(support.TempDirCase):
             "assert versions == (%d, %d), versions\n"
             "counterparts = [\n"
             "    test_gate.DraftRenderedRecord,\n"
+            "    test_materialized_version.DraftConditionTable,\n"
+            "    test_materialized_version.DraftSectionPointers,\n"
             "    test_materialized_version.DraftPolicyGate,\n"
             "    test_materialized_version.DraftProtectionAudit,\n"
             "    test_materialized_version.DraftHandoffRecheck,\n"
@@ -173,6 +193,8 @@ class DraftBehaviorCoverage(support.TempDirCase):
             "suite = unittest.TestSuite()\n"
             "for item in [\n"
             "    (test_gate.DraftRenderedRecord, 'test_each_path_fails_low_and_passes_medium'),\n"
+            "    (test_materialized_version.DraftConditionTable, 'test_consolidated_conditions'),\n"
+            "    (test_materialized_version.DraftSectionPointers, 'test_rendered_draft'),\n"
             "    (test_materialized_version.DraftPolicyGate, 'test_planner_docs_pr_uses_the_confirmed_floor'),\n"
             "    (test_materialized_version.DraftProtectionAudit, 'test_gate_has_every_confirmed_check_from_the_default_branch'),\n"
             "    (test_materialized_version.DraftHandoffRecheck, 'test_gate_success_counts_only_from_the_default_branch_gate_workflow'),\n"
@@ -203,6 +225,30 @@ class DraftBehaviorCoverage(support.TempDirCase):
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_both_checks_detect_problems_only_in_the_copied_next_draft(self):
+        root, _, draft = _copy_store_with_cut(self.path("store"))
+        templates = root / str(draft) / "templates"
+        planner = templates / "docs/agents/planner.md"
+        text = planner.read_text()
+        self.assertIn("## The docs PR\n", text)
+        planner.write_text(text.replace("## The docs PR\n", "## The docs PR\nThe low path applies.\n"))
+        with (templates / "dot-github/PULL_REQUEST_TEMPLATE.md").open("a") as f:
+            f.write("\nSee [missing](../docs/agents/review.md#planted).\n")
+
+        result = _run_draft_rule_checks(root)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("FAILED (failures=2)", result.stdout)
+        self.assertIn("row 05, red, docs/agents/planner.md, ## The docs PR", result.stdout)
+        self.assertIn("missing #planted", result.stdout)
+
+    def test_all_released_store_skips_both_draft_rule_checks(self):
+        root, _, draft = _copy_store_with_cut(self.path("store"))
+        (root / str(draft) / "change-note.md").write_text(
+            "urgency: when convenient\nmust-act: no\n\n测试发布的版本。\n", encoding="utf-8")
+        result = _run_draft_rule_checks(root)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("OK (skipped=2)", result.stdout)
 
     def test_intended_draft_change_override_updates_only_the_counterpart(self):
         draft = draft_counterparts.draft_version()
