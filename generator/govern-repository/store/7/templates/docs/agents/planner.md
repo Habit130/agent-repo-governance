@@ -139,7 +139,7 @@ Role: Planner. Issue: #<miss>.
 ```
 
 habit invokes `retro` in a Planner session, once per miss record or on anything else habit
-names. For every retro, read [Running retro](class-retro.md#running-retro) first.
+names. For every retro, read [Class retro](class-retro.md) first.
 
 ## Escalations
 

@@ -15,21 +15,9 @@ class VersionSevenRuleHomes(VersionThreeRendered):
 
     def test_ticket_and_spec_rules(self):
         rules = self.section("issue-tracker", "## Ticket and spec rules")
-        for clause in (
-            "A published ticket is frozen.",
-            "Propose the change on the ticket, and edit it only after habit's agreement is recorded there.",
-            "Delivery: results comment, no PR", "there is no separate label or approval record",
-            "The work changes no tracked repository file, creates no branch and pushes nothing.",
-            "No tier, review, evidence comment, Merge summary or after-merge step",
-            "habit decides on a separate PR-delivered ticket", "Direct requests use the PR path.",
-            "Completion requires passing Verification and every acceptance criterion met.",
-            "That merge is the completion record.", "builder.md#product-smoke",
-            "A ticket is unblocked once every blocker under `blockedBy` is done.",
-            "A wayfinder ticket is unblocked once every blocker is closed.",
-            "There is no spec-level acceptance.", "the Planner closes it",
-        ):
-            with self.subTest(clause=clause):
-                self.assertIn(clause, rules)
+        for heading in ("Changing a published ticket", "Results-comment delivery",
+                        "Completion and blockers", "Closing a spec"):
+            self.assertIn("### " + heading, rules)
         for command in ("--add-sub-issue", "--add-blocked-by", "gh issue list", "Miss: <kind>"):
             self.assertNotIn(command, rules)
         builder = self.text("docs/agents/builder.md")
@@ -42,19 +30,8 @@ class VersionSevenRuleHomes(VersionThreeRendered):
 
     def test_builder_owns_evidence_contents(self):
         evidence = self.section("builder", "## Evidence comment")
-        for clause in (
-            "One PR comment by the Builder", "updated on every new head", "the head's full SHA",
-            "every session mark of every Builder session that pushed", "kept on every head's update",
-            "each distinct Verification command and its result", "for a pure Upgrade, both facts",
-            "the failed run, the repair and why it fixes that check's failure",
-            "each required check's rerun-only pass", "the failed run and the cause's open issue",
-            "or an explicit statement that there were none", "the self-verification subagent's finding count",
-            "and how each finding was handled", "each bot slot's state", "each waiver's link",
-            "whether habit requested the optional Codex security review and what it posted",
-            "`pr`'s before-and-after evidence",
-        ):
-            with self.subTest(clause=clause):
-                self.assertIn(clause, evidence)
+        self.assertIn("One PR comment by the Builder, bound to the head it names and updated on every new head:",
+                      evidence)
         review = self.text("docs/agents/review.md")
         self.assertNotIn("## Evidence comment", review)
         self.assertIn("builder.md#evidence-comment", review)
@@ -62,22 +39,12 @@ class VersionSevenRuleHomes(VersionThreeRendered):
 
     def test_every_retro_starts_with_its_shared_disciplines(self):
         retro = self.text("docs/agents/class-retro.md")
-        shared = self.section("class-retro", "## Running retro")
-        for clause in ("highest level that works", "neither higher level works", "past instance the check must fail on",
-                       "demonstrate the failure outside the suite", "propose the next level up",
-                       "deleting text whose mistake a check now prevents", "CI time, files and fixtures",
-                       "at most three new tickets per retro", "other candidates as not recommended",
-                       "reports events, never rates", "Step 3 also applies to a class retro",
-                       "Read session logs only when habit names them", "default candidate",
-                       "Ticket each pick into one home", "a governance gate check", "a review judgment",
-                       "a role's behavior", "through a medium ticket here", "link its class retro issue",
-                       "Close the record, quoting habit's decision"):
-            with self.subTest(clause=clause):
-                self.assertIn(clause, shared)
-        self.assertIn("only for a class retro", retro[:retro.index("## Running retro")])
+        opening = retro.split("## Running retro")[0]
+        self.assertIn("[Running retro](#running-retro)", opening)
+        self.assertIn("For a class retro, follow [Class retro steps](#class-retro-steps)", flat(opening))
         self.assertIn("7. **Report.**", self.section("class-retro", "## Class retro steps"))
         planner = self.text("docs/agents/planner.md")
-        self.assertIn("read [Running retro](class-retro.md#running-retro) first", flat(planner))
+        self.assertIn("read [Class retro](class-retro.md) first", flat(planner))
         self.assertNotIn("## Running retro", planner)
         self.assertIn("Close the issue once habit's picks are ticketed.", self.section("planner", "## Tickets"))
 

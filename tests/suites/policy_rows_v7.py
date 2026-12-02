@@ -272,7 +272,7 @@ def from_version_seven(original):
             ), EVIDENCE_ITEMS)
         if row.number == "63":
             return moved_procedure(row, RETRO, topic("planner"), (
-                Clause(topic("planner", "## Misses"), "read [Running retro](class-retro.md#running-retro) first"),
+                Clause(topic("planner", "## Misses"), "read [Class retro](class-retro.md) first"),
                 Clause(topic("class-retro", "## Class retro steps"), "[Running retro](#running-retro), step 3"),
             ), RETRO_ITEMS)
         return row

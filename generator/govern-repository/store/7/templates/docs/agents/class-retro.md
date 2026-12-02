@@ -2,9 +2,10 @@
 
 # Class retro
 
-Read this file first for every retro. The disciplines and report limit apply to every retro.
-Running retro gives the miss-record steps and identifies the step shared with class retros.
-The Class retro steps are only for a class retro.
+Read this file first for every retro. Apply the disciplines and report limit in
+[Running retro](#running-retro). For a miss record, follow its four steps.
+For a class retro, follow [Class retro steps](#class-retro-steps), which uses the shared
+pick step in Running retro. The seven class steps apply only to class retros.
 
 ## Running retro
 
