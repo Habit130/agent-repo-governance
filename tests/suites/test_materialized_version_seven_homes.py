@@ -156,8 +156,8 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             with self.subTest(role=role, step=step):
                 text = self.section(role, section).split(step, 1)[1].split(" - **", 1)[0]
                 self.assertIn("read [Merge summary](merge-summary.md)", text)
-        self.assertIn("at high unless habit waived the Reviewer, or at medium when a Reviewer is required",
-                      self.section("builder", "## Steps"))
+        self.assertIn("Then, at high or at medium when a Reviewer is required (`review.md`, Review bots), "
+                      "hand habit the Reviewer handoff below and wait on the PR.", self.section("builder", "## Steps"))
         writers = self.section("review", "## Merge summary")
         self.assertIn("Written by the Builder at low and medium, after the last clear review; when a Reviewer ran "
                       "at medium, that Reviewer writes it. At high the Reviewer writes the high-risk report, or "
