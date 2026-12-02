@@ -99,7 +99,9 @@ use the file-pointer conventions. Headings, bold labels and numbered items come 
 target text. A nested reference must resolve inside its named section. Code examples do
 not supply pointers or targets. A failure identifies the source line, pointer and missing
 target. Links outside the checked set and implicit descriptions without a named destination
-are outside this check. The version-1 file-pointer checks still run independently.
+are outside this check. A standalone parenthetical shaped like a section title is read
+as a local citation, even when its author intended an aside. An acronym such as “(CI)”
+is ignored. The version-1 file-pointer checks still run independently.
 
 Both draft checks follow the store's release state. A store with no draft skips them.
 The `draft-coverage` suite copies a store through a release, checks the next draft,

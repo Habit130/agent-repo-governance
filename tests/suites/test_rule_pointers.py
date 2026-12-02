@@ -6,13 +6,13 @@ import unittest
 import support
 from materialized_version_support import VersionThreeRendered
 from draft_counterparts import draft_version
-from rule_pointers import repository_paths, rendered_paths, section_failures
+from rule_pointers import ADOPTED_CONTRACTS, repository_paths, rendered_paths, section_failures
 
 
 class RepositorySectionPointers(support.TempDirCase):
     def test_current_documents(self):
         root = Path(support.REPO)
-        failures = section_failures(root, repository_paths(root))
+        failures = section_failures(root, repository_paths(root), ADOPTED_CONTRACTS)
         self.assertEqual(failures, [], "\n".join(failures))
 
     def test_broken_pointer_in_repository_copy(self):
@@ -26,7 +26,7 @@ class RepositorySectionPointers(support.TempDirCase):
             f.write("\nSee [missing](../AGENTS.md#gone).\n")
         number = len(source.read_text().splitlines())
         self.assertIn(f".claude/CLAUDE.md:{number}: [missing](../AGENTS.md#gone) → AGENTS.md: missing #gone",
-                      section_failures(root, repository_paths(root)))
+                      section_failures(root, repository_paths(root), ADOPTED_CONTRACTS))
 
 
 @unittest.skipIf(draft_version() is None, "store has no draft")
@@ -168,3 +168,21 @@ class DraftSectionPointers(VersionThreeRendered):
         failures = section_failures(root, rendered_paths(root))
         for fragment in ("#missing-angle", "#missing-reference", "#missing-checklist"):
             self.assertTrue(any("missing " + fragment in f for f in failures), failures)
+
+    def test_local_procedure_without_any_remaining_numbered_steps(self):
+        root = Path(self.dest)
+        with (root / "docs/agents/builder.md").open("a") as f:
+            f.write("\n## First procedure\n\nRepeat step 2.\n"
+                    "\n## Second procedure\n\n1. Start.\n2. Finish.\n")
+        failures = section_failures(root, rendered_paths(root))
+        self.assertTrue(any("builder.md: missing step 2" in f for f in failures), failures)
+
+    def test_removed_rendered_contract_and_prose_aside(self):
+        root = Path(self.dest)
+        path = root / "docs/agents/review.md"
+        path.write_text(path.read_text().replace("governance/gate.py), steps 3", "governance/gone.py), steps 3") +
+                        "\nContinuous integration (CI). Follow the rule (Missing local heading)\n")
+        failures = section_failures(root, rendered_paths(root))
+        self.assertTrue(any("gone.py" in f and "missing file" in f for f in failures), failures)
+        self.assertTrue(any("missing Missing local heading" in f for f in failures), failures)
+        self.assertFalse(any("missing CI" in f for f in failures), failures)

@@ -130,15 +130,14 @@ class Sections:
                 anchor = f"{slug}-{suffix}"
             self.anchors[anchor] = target
         self.longest_first = sorted(self.targets, key=len, reverse=True)
-        self.procedures = sorted(
-            (target for target in self.anchors.values()
-             if any(target.start <= number.start < target.end for key in self.targets if key.isdecimal()
-                    for number in self.targets[key])),
-            key=lambda target: target.end - target.start,
-        )
+        self.scopes = sorted(self.anchors.values(), key=lambda target: target.end - target.start)
 
     def procedure_at(self, line):
-        return next((part for part in self.procedures if part.start <= line < part.end), self.whole)
+        return next((part for part in self.scopes if part.start <= line < part.end), self.whole)
+
+    def numbered_table(self, lines):
+        first = next((n for n, text in enumerate(lines) if re.match(r"^\|\s*1\. ", text)), None)
+        return self.procedure_at(first) if first is not None else self.whole
 
     def title_prefix(self, text):
         # A heading can itself contain "and" or "with". Prefer its full spelling,
@@ -195,7 +194,8 @@ def references(text, lines, source, indexes):
             continue
         path = posixpath.normpath(posixpath.join(posixpath.dirname(source), url.path)) if url.path else source
         tail = text[link.end():]
-        numbered_contract = path.endswith((".py", ".sh")) and NUMBER.match(tail.lstrip(", "))
+        numbered_contract = path.endswith((".py", ".sh")) and (
+            NUMBER.match(tail.lstrip(", ")) or STEP_BEFORE.search(text[:link.start()]))
         local_fragment = (url.fragment and path.endswith(".md")
                           and not any(covers(outside, path) for outside in UNROUTED))
         if path in paths or numbered_contract or local_fragment:
@@ -226,7 +226,9 @@ def references(text, lines, source, indexes):
             if "\n" not in context:
                 path = next((p for p in pointer_targets(source, last[1]) if p in paths), source)
         yield cue.start(), cue[0], path, "", ", " + tail
-    for paren in re.finditer(r"(?<![\]\w])\(([A-Z][\w -]+)\)(?=[.,;:]|\s*\||\s+and\b)", text):
+    for paren in re.finditer(r"(?<![\]\w])\(([A-Z][\w -]+)\)(?=[.,;:]|\s*(?:\||\n|$)|\s+and\b)", text):
+        if paren[1].isupper() or re.match(r"[A-Z]+\d* for ", paren[1]):
+            continue
         if not text[:paren.start()].endswith(("'s form ", "’s form ")):
             yield paren.start(), "(", source, "", ", " + paren[1] + ")"
     # Standalone steps belong to the current procedure. Qualified references
@@ -242,6 +244,23 @@ def references(text, lines, source, indexes):
                 # This discussion of shell syntax checking cites the build commands.
                 path = "docs/agents/build.md"
         yield number.start(), "", path, "", ", " + number[0]
+
+
+def standalone_scope(index, lines, source, path, line, text, start):
+    if path != source:
+        return index.numbered_table(lines)
+    scope = index.procedure_at(line)
+    if source == "docs/agents/build.md" and scope.title == "CI":
+        return index.numbered_table(lines)
+    # These role passages refer back to the role's main steps across sections.
+    # The wording identifies the reference, while the role file supplies the target.
+    before = text[max(0, start - 45):start].lower()
+    after = NUMBER.match(text, start).end()
+    if (before.endswith(("reading and claiming (", "branch from ", "pr opens at ", "restart at "))
+            or text[after:].startswith("'s evidence and review")
+            or (before.endswith(" as ") and text[after:].startswith(" says"))):
+        return index.find("Steps", index.whole) or scope
+    return scope
 
 
 def qualifiers(tail, index):
@@ -279,7 +298,11 @@ def qualifiers(tail, index):
         tail = tail[len(title):]
 
 
-def section_failures(root, paths):
+# These adopted-document citations explicitly point beyond the ticket's Markdown set.
+ADOPTED_CONTRACTS = {".github/governance/gate.py", ".github/governance/merge_watch.py"}
+
+
+def section_failures(root, paths, outside_contracts=()):
     texts = {path: prose(path, (root / path).read_text(encoding="utf-8")) for path in sorted(paths)}
     indexes = {path: Sections(lines) for path, lines in texts.items()}
     failures = []
@@ -302,16 +325,18 @@ def section_failures(root, paths):
             if standalone_number and start in consumed_numbers:
                 continue
             if path not in indexes:
-                if path.endswith((".py", ".sh")):
-                    # A link to an external contract can explicitly own a trailing step.
-                    number = re.match(r",\s*(" + NUMBER.pattern + ")", tail, re.I)
-                    if number:
-                        consumed_numbers.add(start + len(pointer) + number.start(1))
-                    continue
-                failures.append(f"{where}: {pointer} → {path}: missing file")
+                # A trailing step still belongs to the named file when that file
+                # is missing or intentionally outside the adopted Markdown set.
+                number = re.match(r",\s*(" + NUMBER.pattern + ")", tail, re.I)
+                if number:
+                    consumed_numbers.add(start + len(pointer) + number.start(1))
+                    pointer += number[0]
+                if path not in outside_contracts:
+                    failures.append(f"{where}: {pointer} → {path}: missing file")
                 continue
             index = indexes[path]
-            parent = index.procedure_at(line) if standalone_number and path == source else index.whole
+            parent = (standalone_scope(index, texts[path], source, path, line, text, start)
+                      if standalone_number else index.whole)
             cursor = start + len(pointer)
             if anchor:
                 parent = index.anchors.get(anchor)
