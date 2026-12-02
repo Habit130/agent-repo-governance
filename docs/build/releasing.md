@@ -98,8 +98,10 @@ names the version, its urgency, the install and the remaining verification gaps 
 
 ## Scenarios
 
-No PR runs a model scenario or a replacement for one, releases included. In
-[#138](https://github.com/Habit130/agent-repo-governance/issues/138), habit approved this
+Follow [Verification by change](../../AGENTS.md#verification-by-change) for the
+model-scenario prohibition and the required evidence and Merge summary line.
+
+In [#138](https://github.com/Habit130/agent-repo-governance/issues/138), habit approved this
 standing arrangement, verbatim:
 
 > 同意， 同意推荐。
@@ -110,11 +112,9 @@ behavioral check; a failure there is a miss, repaired in a later version. Repair
 OpenCode have no behavioral check before release. This gap is accepted; a failure in use
 is a miss.
 
-`AGENTS.md`, Verification by change, keeps the evidence and Merge summary line: model
-scenarios were not run because of their quota cost; final-head model behavior is
-unverified. Offline runner tests remain required and use no model.
+Offline runner tests remain required and use no model.
 
-The runner description below is retained as reference, not an instruction to run it.
+The retired runner description below is for reference. Model scenarios are no longer run.
 
 `python3 tests/scenarios/runner.py <scenario> --harness claude|opencode [--runs N] [--out DIR]`
 runs a scenario in a logged-in harness on habit's Mac, one run at a time. Its docstring gives
