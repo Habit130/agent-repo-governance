@@ -58,7 +58,7 @@ A ticket holds `to-tickets`' body, or triage's agent brief, plus:
   covers which part, or `none`.
 - **Verification**: list the ticket's commands from `docs/agents/build.md`. The Reviewer
   verifies them under `reviewer.md`, step 7. At high, record the product smoke choice or the
-  basis for “not applicable” under `builder.md`, After merge.
+  basis for “not applicable” under [After merge, Product smoke](builder.md#product-smoke).
 - **Acceptance criteria.** When a ticket asks for a check or audit of a target state, name
   the target's source, such as a spec section or the record, and ask for every fact that
   source requires. A criterion to preserve a behavior states that behavior.

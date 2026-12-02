@@ -30,9 +30,9 @@ class VersionSevenProductSmoke(VersionThreeRendered):
             "At high without product CI, choose an executable local smoke in advance for a runnable product.",
             "Record “not applicable” only if there was no runnable product before the change and it adds none.",
             "List the contents by category and explain why none can run.",
-            "If the change adds the first runnable product, choose its smoke in advance.",
-            "That PR records working run and check commands in the build document, replacing the "
-            "no-product line if present. Adding CI is optional.",
+            "At every tier, the first PR to add a runnable product records working run and check "
+            "commands in the build document, replacing the no-product line if present. Adding CI is optional.",
+            "At high without product CI, its ticket chooses a local smoke in advance.",
             "If a product is discovered before merge, follow Escalations, The ticket must change, "
             "before continuing.",
             "Every smoke, including one habit names, must build, run or test the product and obey "
@@ -46,6 +46,14 @@ class VersionSevenProductSmoke(VersionThreeRendered):
                          flat(self.text("docs/agents/builder.md")))
 
     def test_squash_commit_controls_smoke_handover_and_one_way_doors(self):
+        path = "docs/agents/builder.md"
+        after_merge = Section(path, "## After merge").read(self.text(path))
+        general, heading, smoke = after_merge.partition("\n### Product smoke\n")
+        cleanup = "After the confirmed merge, finish the product checks below before removing your worktree."
+        with self.subTest("cleanup applies to every PR delivery"):
+            self.assertTrue(heading, "Missing Product smoke subsection under After merge")
+            self.assertIn(cleanup, general)
+            self.assertNotIn(cleanup, smoke)
         self.assert_clauses("builder", "## After merge", (
             "Check the actual squash commit. Run any additional smoke the ticket requires.",
             "If the ticket recorded “not applicable”, inspect that commit again.",
@@ -66,18 +74,19 @@ class VersionSevenProductSmoke(VersionThreeRendered):
 
     def test_ticket_writer_reviewer_and_build_document_point_to_the_builder_rule(self):
         self.assert_clauses("builder", "## A direct request", (
-            "For a high ticket’s product smoke, follow After merge.",
+            "For a high ticket’s product smoke, follow [After merge, Product smoke](#product-smoke).",
         ))
         self.assert_clauses("planner", "## Tickets", (
             "At high, record the product smoke choice or the basis for “not applicable” "
-            "under `builder.md`, After merge.",
+            "under [After merge, Product smoke](builder.md#product-smoke).",
         ))
         self.assert_clauses("reviewer", "## Steps", (
             "If the ticket records product smoke as “not applicable”, independently check its basis "
-            "against the pinned PR head using `builder.md`, After merge.",
+            "against the pinned PR head using [After merge, Product smoke](builder.md#product-smoke).",
         ))
         self.assert_clauses("build", "## Commands", (
-            "For product smoke and the first runnable product, follow `builder.md`, After merge.",
+            "For product smoke and the first runnable product, follow "
+            "[After merge, Product smoke](builder.md#product-smoke).",
             "There is no runnable product yet.",
         ))
         commands = Section("docs/agents/build.md", "## Commands").read(self.text("docs/agents/build.md"))

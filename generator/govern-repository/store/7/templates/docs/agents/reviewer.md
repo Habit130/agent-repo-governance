@@ -48,7 +48,7 @@ review on what GitHub holds.
    with, saying why.
 7. **Verify the ticket on the pinned head.** If the ticket records product smoke as
    “not applicable”, independently check its basis against the pinned PR head using
-   `builder.md`, After merge. For the set of tickets this PR covers, follow
+   [After merge, Product smoke](builder.md#product-smoke). For the set of tickets this PR covers, follow
    `builder.md`, Whole-spec delivery. If the build document names which Verification commands
    its required checks run, confirm that each covering check finished and passed on exactly
    the pinned head (a rerun-only pass is ineligible under `review.md`, Rerun-only passes).

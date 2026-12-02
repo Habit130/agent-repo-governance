@@ -14,7 +14,8 @@ no difficulty: its session is already running.
 - Clarify a vague request with `grilling`.
 - Open an issue quoting habit's request and every clarifying question and answer verbatim,
   with acceptance criteria that go no further than habit's words, and the Verification the
-  change needs. For a high ticket’s product smoke, follow After merge. Build it as your ticket.
+  change needs. For a high ticket’s product smoke, follow [After merge, Product smoke](#product-smoke).
+  Build it as your ticket.
 - Work that needs more than one session, a spec or further decisions: hand habit a start
   request for a Planner instead, and stop. A fresh Builder builds what the Planner produces.
 
@@ -204,6 +205,7 @@ This section applies to PR delivery.
   required review's result, the Comment review and `Reviewer` status when a Reviewer ran,
   and the Merge summary. Report only what that reading shows. If required evidence is
   missing, report the gap and escalate.
+- After the confirmed merge, finish the product checks below before removing your worktree.
 
 ### Product smoke
 
@@ -224,9 +226,9 @@ the ticket writer (the Builder for a direct request) records the choice before w
   only if there was no runnable product before the change and it adds none. List the contents
   by category and explain why none can run. If a product is discovered
   before merge, follow Escalations, The ticket must change, before continuing.
-- If the change adds the first runnable product, choose its smoke in advance. That PR records
-  working run and check commands in the build document, replacing the no-product line if
-  present. Adding CI is optional.
+- At every tier, the first PR to add a runnable product records working run and check
+  commands in the build document, replacing the no-product line if present. Adding CI is
+  optional. At high without product CI, its ticket chooses a local smoke in advance.
 
 **Choosing a local smoke.** Every smoke, including one habit names, must build, run or test
 the product and obey the repository’s command prohibitions. With no existing check command,
@@ -253,7 +255,6 @@ Run any additional smoke the ticket requires.
   after required smoke passes or the squash check confirms “not applicable”. Ask habit
   for the go-ahead one step at a time, saying what it does and whether it can be undone. When
   no product smoke ran, say so in the request.
-- After the confirmed merge, remove your worktree once any local smoke that needs it is done.
 
 ## Closing a spec
 

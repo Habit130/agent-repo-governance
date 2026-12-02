@@ -544,6 +544,7 @@ class SkillFiles(unittest.TestCase):
             "Upgrade and Repair use the version already adopted on the default branch.",
             "Before rendering, read After merge in `store/<version>/templates/docs/agents/builder.md` "
             "beside this skill, using that policy version in every PR-producing mode.",
+            "From version 7, read its Product smoke subsection.",
             "Only version 7 or later permits “not applicable”.",
             "An earlier policy, including an Upgrade from version 6 to version 7, still requires "
             "product CI or a local smoke chosen in advance at high.",
