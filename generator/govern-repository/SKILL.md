@@ -63,18 +63,30 @@ in English and no code, diffs or paths. It names its sender and target.
    can never read, which the owner script checks. They are never unverified, unread or drift,
    and never decide whether habit gets the owner-script command.
 4. Run `<entry> inspect`.
-5. **Product smoke, every PR-producing mode.** Before creating the ticket, identify actual
-   default-branch product verification for the exact merged commit. A product build/test
-   job triggered by a push to the default branch qualifies, including one in the same
-   workflow as PR CI; identify its merged-commit run separately from the PR run. A failing
-   qualifying run is failed smoke, not absent product verification. When verification is
-   absent, select an executable local smoke from the repository's authoritative runbook and
-   command inventory, with its prerequisites and success criterion. Preserve existing
-   command prohibitions. At Upgrade and Repair, select it with the reader in Judgment; do not run exploratory
-   build/test commands or change confirmed values or repository-owned content. Record the
-   selected verification in the ticket before it is frozen. Governance audits, pre-merge
-   PR runs and Release dispatch do not substitute. If no executable smoke can be determined,
-   stop before creating the ticket and ask habit to resolve that blocker.
+5. **Product smoke.** Initialize uses the version it will render, including when the record
+   does not parse. Upgrade and Repair use the version already adopted on the default branch.
+   Before rendering, read After merge in `store/<version>/templates/docs/agents/builder.md`
+   beside this skill, using that policy version in every PR-producing mode. Apply that rule
+   when preparing the confirmation. Only version 7 or later permits “not applicable”.
+   An earlier policy, including an Upgrade from version 6 to version 7, still requires product
+   CI or a local smoke chosen in advance at high.
+   - At every tier, identify the default-branch product build or test run for the exact
+     merged commit, even when the same workflow also runs on PRs. A failing qualifying run
+     is failed smoke. Governance audits, PR CI and a Release dispatch do not qualify.
+     If there is no such CI, state its absence. Below high, a missing local smoke does not
+     block the run.
+   - For high, or an Upgrade that could become high depending on habit’s answer, prepare the
+     high smoke item. Use the reader in Judgment for all repository text, including runbooks
+     and command inventories. When a local smoke is needed, use an existing check command if
+     available. If no check command exists, propose a specific one with its prerequisites and
+     success criterion. Explain in Chinese what it proves and what it leaves untested for
+     habit to confirm. Any command, including one habit names, must build, run or test the
+     product and obey repository command prohibitions. If neither a smoke nor “not applicable”
+     is available, say what is missing in the confirmation.
+   - Only Initialize may try a proposed smoke before habit answers, in a temporary worktree.
+     Try it only if local, permitted, credential-free, and free of publishing, deployment and
+     production-resource access. If untried, say so. At Upgrade and Repair, propose it using
+     only the reader and run it after merge.
 
 ## 2. Judgment
 
@@ -150,7 +162,8 @@ leave Antigravity's files as they are.
   medium takes a substituting Reviewer or habit's slot waiver, and high takes habit's wait
   or slot waiver. Older adopted policies still set the run's review requirements.
 - **Commands.** Run the manifests' and documents' build and test commands in a temporary
-  worktree allocated as **Temporary paths** above, so the checkout stays untouched. A manifest
+  worktree allocated as **Temporary paths** above, so the checkout stays untouched. Apply
+  the trial limits in Facts to any proposed smoke. A manifest
   whose `extraction` is `unsupported` gets its commands from the reader. Record each command you ran and
   whether it worked, with the cause of a failure. A failing command is a fact for `build.md`
   and the issue, never a question or an option for habit: the run never changes the
@@ -166,7 +179,7 @@ Send one plain message, never a question tool, then end the turn and wait for ha
 
 - **Initialize, or a rebuilt record**, holds only: (1) sensitive paths as plain categories
   with paths as labels, plus any high floors; (2) the checks to make required, any that can't
-   be and why, plus the product smoke or its local fallback; (3) the carrying lists: rules
+  be and why, plus the smoke item from Facts; (3) the carrying lists: rules
   dropped as covered, rules dropped as conflicting, files removed by earlier decisions,
   repository skills sharing a machine skill's name, and nested `AGENTS.md` files; (4) the
   rulesets and branch protection the owner script will replace; (5) open PRs, for
@@ -183,19 +196,28 @@ Send one plain message, never a question tool, then end the turn and wait for ha
   to habit, such as disconnecting the Cursor GitHub App once its rule file is gone;
   repository-owned content that conflicts with the new fixed rules, Antigravity's files
   included; any ruleset or
-  required-check change, applied after merge; the selected product smoke; and anything
+  required-check change, applied after merge; the Upgrade’s smoke item from Facts; and anything
   unverified. The Upgrade's own PR is reviewed under the policy on the default branch, the
   old version's; the new version's rules bind from the first PR after it merges. The new
   version's Merge watch may leave that PR's old review bots unjudged, so its Reviewer checks
   them before the merge. For the version 4 transition on a version 3 base only, an existing
   owner/exact-head `reviewer` waiver leaves that check to the Builder. Versions 1 and 2 still
   require the Reviewer status.
-- **Repair with drift** holds only the drift found, how it is restored, the selected product
-  smoke, any Antigravity file found (listed, left as it is), and anything unverified.
+- **Repair with drift** holds only the drift found, how it is restored, the smoke item from Facts,
+  any Antigravity file found (listed, left as it is), and anything unverified.
 
-Each list is closed. Not asked: the wording of fixed content, the build and test commands
-and their results, and the substitutions. Nothing outside a list's items becomes a question
+When the policy permits “not applicable” and the contents support it, give that finding and
+its basis in place of a smoke in Initialize item 2 (including a rebuilt record), at Repair,
+and at any Upgrade that is or could become high. Offer no choice between adding a product
+and naming a command. Resolve disagreement with habit before continuing.
+
+Each list is closed. The smoke item includes confirmation of a proposed local smoke. The
+wording of fixed content, the build and test command inventory, its observed results and
+the substitutions are not questions. Nothing outside a list's items becomes a question
 or an option for habit; a fact the run found that fits no item goes into the issue.
+
+Once habit’s answer settles the tier, a high run with unresolved smoke stops before creating
+its ticket. A run below high continues.
 
 An item habit's answer leaves open gets one follow-up about that item only, and stays open until habit answers it.
 
@@ -221,9 +243,10 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
 
 - acceptance criteria and verification commands: exact comparison and the repository's
   commands that worked. A command that failed is listed as failing, outside Verification.
-- after-merge product smoke: the qualifying default-branch job, or the predetermined local
-  command, prerequisites and success criterion from Facts, tied to the exact merged commit.
-  Record any known failure or unavailable prerequisite; selecting a smoke is not passing it.
+- the product smoke decision for the squash commit. Name the qualifying default-branch job
+  or state its absence. For a selected local smoke, give its command, prerequisites and success
+  criterion. For “not applicable”, record the basis and habit’s answer. Record any known
+  failure or unavailable prerequisite; selecting a smoke is not passing it.
 
 ## 5. Writing
 
@@ -259,7 +282,10 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    authoritative runbook references and any inline carried rules and repository-specific
    review expectation; the Claude Code notes in
    `.claude/CLAUDE.md`; `docs/agents/build.md`, with the commands it ran, each marked as working
-   or failing with the cause, the CI and the Actions secrets. On Upgrade, change this content only where habit confirmed a conflict.
+   or failing with the cause, the CI and the Actions secrets. At Initialize with confirmed
+   “not applicable”, write the skeleton’s no-product line in the build document. Upgrade
+   leaves an existing build document alone on this account. On Upgrade, change this content
+   only where habit confirmed a conflict.
 5. Make the removals habit's answer leaves standing. For Antigravity files, Repair stops at
    the listing and Upgrade applies only confirmed changes. Apply the personal-folder
    exclusion from §2 to skill moves. Move the repository's own skills, including those from
@@ -282,9 +308,12 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
 
 A run with no issue and no PR starts at step 2 and reports only to habit.
 
-1. Wait on the PR as the role file says. Complete its product smoke on the exact merged
-   commit: the actual default-branch product run, or the ticket's predetermined local smoke.
-   Failure or unavailability leaves delivery incomplete and is escalated to habit.
+1. Wait on the PR as the role file says. Verify the exact squash commit under the policy
+   selected in Facts. If the ticket says “not applicable”, recheck the actual squash commit
+   under the same Builder rule before handing over the owner-script command. A failed or
+   unavailable required smoke leaves delivery incomplete; escalate to habit. Continue to
+   step 2 when required smoke passes or the recheck confirms “not applicable”. Below high,
+   if the ticket requires no smoke and there is no product CI, state its absence and continue.
    At every adopted policy version, reread each required review's result and the Merge
    summary from GitHub for the PR's exact head at merge before reporting; report only what
    that reading shows. Apply the adopted policy's Reviewer reread rule:

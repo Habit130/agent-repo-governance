@@ -11,6 +11,90 @@ EXAMPLES = Section("docs/agents/handoff.md", "## Examples")
 REFERENCES = Section(TRACKER, "## Issue and PR references")
 
 
+class VersionSevenProductSmoke(VersionThreeRendered):
+    VERSION = 7
+
+    def assert_clauses(self, role, heading, clauses):
+        path = "docs/agents/" + role + ".md"
+        section = flat(Section(path, heading).read(self.text(path)))
+        for clause in clauses:
+            with self.subTest(role=role, clause=clause):
+                self.assertIn(clause, section)
+
+    def test_ticket_selects_product_verification_before_merge(self):
+        self.assert_clauses("builder", "## After merge", (
+            "At every tier, use default-branch product build or test CI when it exists.",
+            "Without that CI, state its absence. Below high, run any smoke the ticket requires.",
+            "At high the ticket writer (the Builder for a direct request) records the choice before work.",
+            "At high without product CI, choose an executable local smoke in advance for a runnable product.",
+            "Record “not applicable” only if there was no runnable product before the change and it adds none.",
+            "List the contents by category and explain why none can run.",
+            "If the change adds the first runnable product, choose its smoke in advance.",
+            "That PR replaces the no-product line in the build document with working run and check commands. "
+            "Adding CI is optional.",
+            "If a product is discovered before merge, follow Escalations, The ticket must change, "
+            "before continuing.",
+            "Every smoke, including one habit names, must build, run or test the product and obey "
+            "the repository’s command prohibitions.",
+            "With no existing check command, propose a specific command, its prerequisites and success criterion. "
+            "Explain in Chinese what it proves and what it leaves untested, and get habit’s confirmation.",
+            "If no command can be proposed, stop and say what is missing.",
+            "A document or governance comparison may run separately and does not count as product smoke.",
+        ))
+        self.assertNotIn("a high-risk ticket must have predetermined an executable local smoke",
+                         flat(self.text("docs/agents/builder.md")))
+
+    def test_squash_commit_controls_smoke_handover_and_one_way_doors(self):
+        self.assert_clauses("builder", "## After merge", (
+            "Check the actual squash commit. Run any additional smoke the ticket requires.",
+            "If the ticket recorded “not applicable”, inspect that commit again.",
+            "If there is still no runnable product, record “not applicable”, never “passed”.",
+            "If a product has arrived, require its default-branch product CI to pass on that commit.",
+            "Without that CI, propose a local smoke, get habit’s confirmation and run it on that commit.",
+            "For other tickets, require the qualifying CI run to pass on the squash commit. "
+            "In its absence, run the predetermined local smoke there.",
+            "A failing product CI run is failed smoke.",
+            "Governance audits (the gate and Merge watch), PR CI and a Release dispatch cannot verify the product.",
+            "If required smoke fails or cannot run, record the result, escalate and leave delivery incomplete.",
+            "A red default-branch run also gets a miss record",
+            "At high, hand over the owner script when called for or request a one-way-door step "
+            "only after required smoke passes or the squash check confirms “not applicable”.",
+            "Ask habit for the go-ahead one step at a time",
+            "When no product smoke ran, say so in the request.",
+        ))
+
+    def test_ticket_writer_reviewer_and_build_document_point_to_the_builder_rule(self):
+        self.assert_clauses("builder", "## A direct request", (
+            "For a high ticket’s product smoke, follow After merge.",
+        ))
+        self.assert_clauses("planner", "## Tickets", (
+            "At high, record the product smoke choice or the basis for “not applicable” "
+            "under `builder.md`, After merge.",
+        ))
+        self.assert_clauses("reviewer", "## Steps", (
+            "If the ticket records product smoke as “not applicable”, independently check its basis "
+            "against the pinned PR head using `builder.md`, After merge.",
+        ))
+        self.assert_clauses("build", "## Commands", (
+            "For product smoke and the first runnable product, follow `builder.md`, After merge.",
+            "There is no runnable product yet.",
+        ))
+        self.assertNotIn("when none exists, predetermine an executable local smoke",
+                         flat(self.text("docs/agents/planner.md")))
+
+    def test_runnable_product_is_judged_from_repository_contents(self):
+        self.assert_clauses("builder", "## After merge", (
+            "anything the repository can build, run, test, publish or deploy",
+            "a page that opens directly, helper scripts, an empty project skeleton, "
+            "and build or deployment configuration",
+            "Treat a submodule and any unclear or unreadable content as runnable.",
+            "Exclude harness configuration and the governance scripts and workflows the generator wrote.",
+            "A README, agent instructions and Git configuration alone have no runnable product.",
+            "Documents, images or notes alone can stay that way indefinitely if they have no build or publishing step.",
+            "Missing CI, run instructions or test commands do not establish this.",
+        ))
+
+
 class VersionSevenWaiverPolicy(VersionThreeRendered):
     VERSION = 7
 

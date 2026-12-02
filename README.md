@@ -51,6 +51,8 @@ Install 带来已发布的 version 6 后，一个 repository 的第一次 Initia
 4. 按 Builder 的指引走完 high 的 review。按确认的顺序请求一个 review bot，当前 bot 不可用时按 Builder 的指引处理。按原样粘贴 Builder 的启动指令，启动一位 model vendor 与所有推送过提交的 Builder session 都不同的 Reviewer。读 high-risk report，运行 pinned merge 命令。原 Builder 仍在等待时，无需回复。等待不受支持、中断或 GitHub 证据不足而停止时，habit 可在原 Builder 对话说“继续”。
 5. 合并后的 product smoke 通过后，用 `!` 前缀运行 Builder 交给 habit 的 owner script 命令。从这时起只有 habit 能 merge。
 
+从 version 7 起，如果仓库没有可运行的产品，且 Initialize 也没有新增产品，generator 会在确认清单中列出依据。合并后，Builder 在实际的 squash commit 上复查。product smoke 通过，或复查确认仍然不适用，Builder 才交给 habit 运行 owner script 的命令。
+
 GitHub:https://github.com/habit130/agent-repo-governance
 
 ## 项目状态

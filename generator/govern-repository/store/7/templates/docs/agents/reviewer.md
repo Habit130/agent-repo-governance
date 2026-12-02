@@ -46,7 +46,9 @@ review on what GitHub holds.
    and bugs. A direct-request ticket is judged against habit's quoted words.
 6. **Judge each answer** the Builder gave to a finding, and reopen a rejection you disagree
    with, saying why.
-7. **Verify the ticket on the pinned head.** For the set of tickets this PR covers, follow
+7. **Verify the ticket on the pinned head.** If the ticket records product smoke as
+   “not applicable”, independently check its basis against the pinned PR head using
+   `builder.md`, After merge. For the set of tickets this PR covers, follow
    `builder.md`, Whole-spec delivery. If the build document names which Verification commands
    its required checks run, confirm that each covering check finished and passed on exactly
    the pinned head (a rerun-only pass is ineligible under `review.md`, Rerun-only passes).

@@ -14,7 +14,7 @@ no difficulty: its session is already running.
 - Clarify a vague request with `grilling`.
 - Open an issue quoting habit's request and every clarifying question and answer verbatim,
   with acceptance criteria that go no further than habit's words, and the Verification the
-  change needs. Build it as your ticket.
+  change needs. For a high ticket’s product smoke, follow After merge. Build it as your ticket.
 - Work that needs more than one session, a spec or further decisions: hand habit a start
   request for a Planner instead, and stop. A fresh Builder builds what the Planner produces.
 
@@ -204,18 +204,55 @@ This section applies to PR delivery.
   required review's result, the Comment review and `Reviewer` status when a Reviewer ran,
   and the Merge summary. Report only what that reading shows. If required evidence is
   missing, report the gap and escalate.
-- **Product smoke** verifies the resulting squash commit. When default-branch product build or
-  test CI exists, confirm its run for that commit passes. Otherwise state its absence; a
-  high-risk ticket must have predetermined an executable local smoke, which runs on that
-  exact commit. Also run any additional smoke the ticket requires.
-- Governance audits (the gate and Merge watch), PR CI and a Release dispatch are not product
-  smoke. A failing or unavailable required smoke leaves delivery incomplete: record the
-  result and escalate. A red default-branch run also gets a miss record (`issue-tracker.md`),
-  then a ticket or a revert.
+
+### Product smoke
+
+**Runnable product** means anything the repository can build, run, test, publish or deploy.
+Examples include a page that opens directly, helper scripts, an empty project skeleton,
+and build or deployment configuration. Treat a submodule and any unclear or unreadable
+content as runnable. Exclude harness configuration and the governance scripts and workflows
+the generator wrote. A README, agent instructions and Git configuration alone have no runnable
+product. Documents, images or notes alone can stay that way indefinitely if they have no
+build or publishing step. Missing CI, run instructions or test commands do not establish this.
+
+**Before merge.** At every tier, use default-branch product build or test CI when it exists.
+Without that CI, state its absence. Below high, run any smoke the ticket requires. At high
+the ticket writer (the Builder for a direct request) records the choice before work.
+
+- At high without product CI, choose an executable local smoke in advance for a runnable product.
+- Without product CI, the high ticket may document an exception. Record “not applicable”
+  only if there was no runnable product before the change and it adds none. List the contents
+  by category and explain why none can run. If a product is discovered
+  before merge, follow Escalations, The ticket must change, before continuing.
+- If the change adds the first runnable product, choose its smoke in advance. That PR replaces
+  the no-product line in the build document with working run and check commands. Adding CI is optional.
+
+**Choosing a local smoke.** Every smoke, including one habit names, must build, run or test
+the product and obey the repository’s command prohibitions. With no existing check command,
+propose a specific command, its prerequisites and success criterion. Explain in Chinese what
+it proves and what it leaves untested, and get habit’s confirmation. If no command can be
+proposed, stop and say what is missing. A document or governance comparison may run
+separately and does not count as product smoke.
+
+**After merge.** Choosing a smoke does not establish a pass. Check the actual squash commit.
+Run any additional smoke the ticket requires.
+
+- If the ticket recorded “not applicable”, inspect that commit again. If there is still no
+  runnable product, record “not applicable”, never “passed”. If a product has arrived, require
+  its default-branch product CI to pass on that commit. Without that CI, propose a local smoke,
+  get habit’s confirmation and run it on that commit.
+- For other tickets, require the qualifying CI run to pass on the squash commit. In its
+  absence, run the predetermined local smoke there. Below high, if neither applies, report
+  the absence of product CI.
+- A failing product CI run is failed smoke. Governance audits (the gate and Merge watch), PR CI
+  and a Release dispatch cannot verify the product. If required smoke fails or cannot run,
+  record the result, escalate and leave delivery incomplete. A red default-branch run also gets
+  a miss record (`issue-tracker.md`), then a ticket or a revert.
+- At high, hand over the owner script when called for or request a one-way-door step only
+  after required smoke passes or the squash check confirms “not applicable”. Ask habit
+  for the go-ahead one step at a time, saying what it does and whether it can be undone. When
+  no product smoke ran, say so in the request.
 - After the confirmed merge, remove your worktree once any local smoke that needs it is done.
-- At high, after product smoke passes, ask habit's
-  go-ahead for each one-way-door step, one at a time, saying what it does and whether it can
-  be undone.
 
 ## Closing a spec
 
