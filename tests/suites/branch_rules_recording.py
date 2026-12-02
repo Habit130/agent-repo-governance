@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import owner_support as ow
 import support
-from materialized_version_support import level_three_section
+from materialized_version_support import summary_section
 from standins import environment
 
 
@@ -22,7 +22,8 @@ def record_text(names, version=6):
 
 
 def replay_branch_rules(self, filename, confirmed_checks=None):
-    section = level_three_section(self.text("docs/agents/review.md"), "### Checks first")
+    target = summary_section(self.VERSION, "Checks first")
+    section = target.read(self.text(target.path))
     commands = re.findall(r"`(python3 [^`]+)`", section)
     self.assertEqual(len(commands), 1, "Checks first must give the writer the read-only command")
     command = shlex.split(commands[0])

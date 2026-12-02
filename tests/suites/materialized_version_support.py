@@ -8,6 +8,7 @@ import re
 import materialized
 import support
 from govlib import render
+from policy_text import Section
 
 # Version 3's confirmed values for tally: its fixture's, plus the enabled review bots (#148).
 V3_REVIEW_BOTS = ["codex", "copilot"]
@@ -33,6 +34,13 @@ class VersionThreeRendered(support.TempDirCase):
 
     def text(self, path):
         return support.read_text(os.path.join(self.dest, path))
+
+
+def summary_section(version, title):
+    """The writer's four procedures moved together in version 7."""
+    if version >= 7:
+        return Section("docs/agents/merge-summary.md", "## " + title)
+    return Section("docs/agents/review.md", "### " + title)
 
 
 def flat(text):

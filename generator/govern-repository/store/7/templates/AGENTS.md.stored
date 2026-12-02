@@ -192,7 +192,8 @@ Name each finding's bug class so Builder fixes every instance. At most three Nit
 | Retro | `docs/agents/class-retro.md` |
 | Messages, handoffs | `docs/agents/handoff.md` |
 | Reviewer | `docs/agents/reviewer.md` |
-| Review process, Merge summary | `docs/agents/review.md` |
+| Review process | `docs/agents/review.md` |
+| Merge summary | `docs/agents/merge-summary.md` |
 | Tracker, claims, miss records | `docs/agents/issue-tracker.md` |
 | Labels | `docs/agents/triage-labels.md` |
 | Domain terms and decisions | `docs/agents/domain.md` |

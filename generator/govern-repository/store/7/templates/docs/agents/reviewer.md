@@ -64,12 +64,12 @@ handoff, read `handoff.md`.
 8. **Check the bot slot.** At high, wait for its review on the head or habit's waiver
    (`review.md`, Review bots and Waivers). At medium, verify that every enabled bot is
    unavailable or the list started empty before substituting; check the actual requests and
-   unavailability evidence, then declare the exhausted slot as Review bots and the Merge
-   summary grammar require. Otherwise review alongside the completed bot when its subsection
-   requires it.
+   unavailability evidence, then declare the exhausted slot under [Review bots](review.md#review-bots)
+   and [On the PR](merge-summary.md#on-the-pr). Otherwise review alongside the completed bot
+   when its subsection requires it.
    Judge the Builder's answers to any bot findings. Use `review.md`, Security review, to
    decide whether the security review applies and run it when required. Record the
-   decision under `review.md`, On the PR.
+   decision under `merge-summary.md`, On the PR.
 9. **Remove your worktree** once the outputs are posted.
 
 For PR waiting and the fallback, follow `AGENTS.md`, How to start. habit says "continue"
@@ -88,9 +88,10 @@ On the exact head, as the agent account:
 - **A `Reviewer` commit status**, through
   `gh api repos/{owner}/{repo}/statuses/<sha> -f context=Reviewer -f state=<state>`:
   `failure` while an Important finding is open, `success` otherwise.
-- **Final handoff.** Follow [Checks first](review.md#checks-first) before publishing the
-  Merge summary (the high-risk report at high). Then follow
-  [The merge handoff](review.md#the-merge-handoff) to give habit the pinned command and
+- **Final handoff.** First read [Merge summary](merge-summary.md). Follow
+  [Checks first](merge-summary.md#checks-first) before publishing the Merge summary
+  (the high-risk report at high). Then follow
+  [The merge handoff](merge-summary.md#the-merge-handoff) to give habit the pinned command and
   the accompanying instructions.
 
 Post the Reviewer's own findings. For independence and write limits, follow `AGENTS.md`,

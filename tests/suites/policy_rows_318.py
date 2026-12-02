@@ -119,7 +119,7 @@ ROWS = (
             ("parent issue", (Clause(PLANNER_TICKETS, "using the canonical form from `AGENTS.md`, How to start, as a comment on the effort's parent issue."),)),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "24",
         home=(
             Clause(MERGE, "3. **Misses**, only when any is open: the count of open miss records, `gh issue list --label miss --state open --repo Habit130/tally`."),
@@ -137,7 +137,7 @@ ROWS = (
                 Clause(MERGE, "habit can still invoke `retro` on any sandbox record."),
             )),
         ),
-    ),
+    )),
     PolicyRow(
         "25",
         home=(
@@ -244,7 +244,7 @@ ROWS = (
             ("pre-governance exposure", (Clause(SECRETS, "Pre-governance credentials follow this response without a miss record; removal is a ticket."),)),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "66",
         home=(
             Clause(MERGE, "**The pinned merge command**, for habit to run: `ghm pr merge <n> --admin --squash --match-head-commit <sha>`, with the full head SHA."),
@@ -263,7 +263,7 @@ ROWS = (
                 Clause(EXAMPLES, "本 session 可以关闭。"),
             )),
         ),
-    ),
+    )),
     from_version_seven(PolicyRow(
         "70",
         home=(

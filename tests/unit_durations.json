@@ -91,6 +91,7 @@
   "test_materialized_version.GeneratedProtectionAudit": 31.8,
   "test_materialized_version.MaterializedVersionOne": 14.8,
   "test_materialized_version.RepositorySectionPointers": 0.556,
+  "test_materialized_version.StartReadingLimits": 1.769,
   "test_materialized_version.VersionFiveBuilderMergeWait": 0.9,
   "test_materialized_version.VersionFiveCodexPRWait": 0.5,
   "test_materialized_version.VersionFiveCopilotCompletion": 1.9,

@@ -179,7 +179,7 @@ ROWS = (
         ),
     ),
     # R262-266 R32 V57-59 R332-337 M55-63 R353-358 F83-85
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "32",
         home=(Clause(SECURITY, "At high, when the change involves authentication, privacy or secret handling, "
                                "the Reviewer runs a security-review subagent"),),
@@ -194,7 +194,7 @@ ROWS = (
                                                    "otherwise omit the row."),)),
             ("low and medium", (Clause(MINIMUM, "| Security review | — | — | See [Security review](#security-review) |"),)),
         ),
-    ),
+    )),
     # R138-144 B127-128 R257 R335-337
     from_version_seven(PolicyRow(
         "33",
@@ -211,7 +211,7 @@ ROWS = (
         ),
     )),
     # R276-278 B107-110 R33 R37-38 R115-117 R199-206 H29-33 R399-401
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "34",
         home=(Clause(review("Merge summary"), "after the last clear review"),),
         pointers=(Clause(BUILD_STEPS, "Use the writer selected in `review.md`, Merge summary."),
@@ -225,7 +225,7 @@ ROWS = (
             ("high with Reviewer", (Clause(review("Merge summary"), "At high the Reviewer writes the high-risk report"),)),
             ("high Reviewer waived", (Clause(review("Merge summary"), "the Builder does when habit waived the Reviewer session"),)),
         ),
-    ),
+    )),
     # R11-15 A136 A153-154 A164-166 V41-44 B64-65 B87-93 G13-14 M68-70
     PolicyRow(
         "36",

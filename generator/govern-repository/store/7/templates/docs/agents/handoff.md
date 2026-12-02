@@ -28,9 +28,9 @@ It comes only at these moments:
 
 - **Planner**: tickets are approved and can be dispatched, or the planning round is over.
 - **Builder**: when handing to the Reviewer, when giving the merge handoff after writing the
-  Merge summary at any tier (`review.md`, The merge handoff), or when giving the after-merge
+  Merge summary at any tier (`merge-summary.md`, The merge handoff), or when giving the after-merge
   report. For a results-comment ticket, its completion summary is the counterpart of that report.
-- **Reviewer**: after the Merge summary, following `review.md`, The merge handoff.
+- **Reviewer**: after the Merge summary, following `merge-summary.md`, The merge handoff.
 - **Any role**: the session cannot continue and another must take over.
 
 It always holds, in this order:
@@ -58,7 +58,7 @@ record and terminal language. Under unfinished, name only what the session could
   ends at their own delivery.
 - Still theirs, inside their own delivery or as a return to the Planner:
   - the Builder's Reviewer start request and review bot requests;
-  - for open misses in the delivery, follow `review.md`, The merge handoff, item 3;
+  - for open misses in the delivery, follow `merge-summary.md`, The merge handoff, item 3;
   - when something the plan didn't foresee comes up, such as a split, a new order or a new
     ticket: one sentence saying the Planner must rearrange, with a Planner start request,
     and no order of their own.
@@ -149,7 +149,7 @@ A substituting Reviewer's final handoff, at medium:
 Reviewer → habit：PR #57（修正导出的日期范围）clear，Merge summary 已发在 PR 上。
 ```
 
-Give habit the command from `review.md`, The merge handoff, item 1, using PR #57 and the
+Give habit the command from `merge-summary.md`, The merge handoff, item 1, using PR #57 and the
 full head SHA from the summary. Close with:
 
 ```text

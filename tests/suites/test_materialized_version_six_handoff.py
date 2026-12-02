@@ -10,7 +10,7 @@ import tempfile
 
 import draft_counterparts
 import support
-from materialized_version_support import VersionThreeRendered
+from materialized_version_support import VersionThreeRendered, summary_section
 from standins import environment
 
 GATE_WORKFLOW = ".github/workflows/governance-gate.yml"
@@ -188,7 +188,8 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
     def test_writer_runs_the_documented_blocks_in_separate_shells(self):
         expected = self.run_helper()
         self.assertEqual(expected.returncode, 0, expected.stderr)
-        section = self.text("docs/agents/review.md").split("### The merge handoff", 1)[1]
+        target = summary_section(self.VERSION, "The merge handoff")
+        section = target.read(self.text(target.path))
         judge, confirm = re.findall(r"```sh\n(.*?)\n```", section, re.S)
         env = environment.environment(self.path("shell-reads"), self.recording, base=support.isolated_env())
         env.update(TMPDIR=self.tmp, GIT_ALLOW_PROTOCOL="file", GIT_CONFIG_COUNT="1",

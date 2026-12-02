@@ -47,7 +47,7 @@ handoff, read `handoff.md`.
    and how it ended. Record the pass and its issue in the evidence comment. Then, at high
    or at medium when a Reviewer is required (`review.md`, Review bots),
    hand habit the Reviewer handoff below and wait on the PR. Use the writer selected in
-   `review.md`, Merge summary.
+   `review.md`, Merge summary. If selected, first read [Merge summary](merge-summary.md).
 
 ## After merge
 
@@ -227,7 +227,7 @@ One PR comment by the Builder, bound to the head it names and updated on every n
 - each required check's rerun-only pass on this head, with the failed run and the cause's open
   issue, or an explicit statement that there were none;
 - the self-verification subagent's finding count, and how each finding was handled;
-- each bot slot's state on this head, in the [Merge summary’s words](review.md#on-the-pr), and each waiver's link;
+- each bot slot's state on this head, in the [Merge summary’s words](merge-summary.md#on-the-pr), and each waiver's link;
 - whether habit requested the optional Codex security review and what it posted;
 - `pr`'s before-and-after evidence.
 

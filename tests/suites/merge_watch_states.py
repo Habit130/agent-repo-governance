@@ -340,6 +340,23 @@ class ReviewGrammarCases:
             case.statuses.clear()
             case.check(self, watch, ("reviewer",))
 
+    def test_summary_file_requires_a_companion_reviewer_from_a_v7_base(self):
+        watch = self.load_watch(7)
+        for base in (6, 7):
+            case = ReviewCase(base, "medium")
+            case.change["files"] = [{"status": "modified", "filename": "docs/agents/merge-summary.md"}]
+            case.declare(items(watch, "medium"))
+            status = case.statuses.pop()
+            with self.subTest(base=base, reviewer="absent"):
+                case.check(self, watch, ("reviewer", "merge-summary") if base == 7 else ())
+            if base == 7:
+                case.declare(items(watch, "medium", {"reviewer": "clear"}))
+                case.check(self, watch, ("reviewer",))
+                case.statuses.append(dict(status, created_at=LATE))
+                case.check(self, watch, ("reviewer",))
+                case.statuses[:] = [status]
+                case.check(self, watch)
+
     def test_historical_policies_and_indeterminate_evidence(self):
         for version, watch in self.versions():
             for tier in watch.REQUIRED:

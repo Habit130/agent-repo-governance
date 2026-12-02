@@ -43,7 +43,7 @@ time or retry budget runs out. For each pushed commit:
     Sessions verify actual requests and unavailability evidence. From v5 a declared
     `unavailable` or `no-provider` slot needs that medium substitution even with a slot
     waiver. With a known bot policy, either state at low or high records a missing bot.
-    For an unused low slot, see `docs/agents/review.md`, On the PR.
+    For an unused low slot, see `docs/agents/merge-summary.md`, On the PR.
     `PROVIDERS` holds one reader per provider.
     Only enabled providers are read or reported.
   - **`reviewer`**: the agent account's newest `Reviewer` status on the head is `success`.
@@ -64,7 +64,8 @@ time or retry budget runs out. For each pushed commit:
     waiver to satisfy the required slot independently of its state.
 
   Verify waiver eligibility under `docs/agents/review.md`, Waivers, and encode the result
-  under On the PR. The repository owner is the user named by the repository's full name.
+  under `docs/agents/merge-summary.md`, On the PR. The repository owner is the user named by the
+  repository's full name.
   A proved absent or malformed `Risk:` line is judged at high.
 
   A merge whose base record is below version 4, such as an Upgrade's own PR, follows that
@@ -136,7 +137,7 @@ Merge = namedtuple("Merge", "number base_ref squash")
 
 REVIEWER_CONTEXT = "Reviewer"
 
-# The Merge summary header (docs/agents/review.md, Merge summary, On the PR).
+# The Merge summary header (docs/agents/merge-summary.md, On the PR).
 SUMMARY_REVIEWS = "Required reviews: "
 KINDS = ("self-verification", "bot-1", "reviewer", "security")
 BOT_SLOTS = ("bot-1",)
@@ -380,9 +381,12 @@ V5_COMPANION_PATHS = {
 }
 # From version 6, later versions keep this inventory until their manifest adds a fixed file.
 V6_COMPANION_PATHS = V5_COMPANION_PATHS | {".github/governance/handoff_recheck.py", "docs/agents/class-retro.md"}
+V7_COMPANION_PATHS = V6_COMPANION_PATHS | {"docs/agents/merge-summary.md"}
 
 
 def companion_paths(version):
+    if version >= 7:
+        return V7_COMPANION_PATHS
     return V6_COMPANION_PATHS if version >= 6 else V5_COMPANION_PATHS
 
 
