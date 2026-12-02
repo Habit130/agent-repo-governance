@@ -224,8 +224,9 @@ the ticket writer (the Builder for a direct request) records the choice before w
   only if there was no runnable product before the change and it adds none. List the contents
   by category and explain why none can run. If a product is discovered
   before merge, follow Escalations, The ticket must change, before continuing.
-- If the change adds the first runnable product, choose its smoke in advance. That PR replaces
-  the no-product line in the build document with working run and check commands. Adding CI is optional.
+- If the change adds the first runnable product, choose its smoke in advance. That PR records
+  working run and check commands in the build document, replacing the no-product line if
+  present. Adding CI is optional.
 
 **Choosing a local smoke.** Every smoke, including one habit names, must build, run or test
 the product and obey the repository’s command prohibitions. With no existing check command,

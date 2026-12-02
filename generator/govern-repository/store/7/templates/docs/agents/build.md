@@ -9,10 +9,8 @@ least medium.
 ## Commands
 
 <!-- For product smoke and the first runnable product, follow `builder.md`, After merge.
-     At Initialize with no runnable product, keep the following line in place of the table.
-     Otherwise remove the line and fill in the table. -->
-
-There is no runnable product yet.
+     Only at Initialize with confirmed “not applicable”, write this line in place of the table:
+     There is no runnable product yet. -->
 
 <!-- Replace with the build and test commands the generator ran successfully, in the order
      a Builder runs them, and anything they need, such as a service or no network. -->

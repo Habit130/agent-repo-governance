@@ -555,8 +555,8 @@ class SkillFiles(unittest.TestCase):
     def test_local_smoke_selection_and_trial_respect_the_mode_and_tier(self):
         facts = self.smoke_section("1. Facts")
         for clause in (
-            "At every tier, identify the default-branch product build or test run for the exact merged commit, "
-            "even when the same workflow also runs on PRs.",
+            "At every tier, identify the product build or test job triggered by a push to the default branch. "
+            "After merge, check its run for the exact squash commit, even when the same workflow also runs on PRs.",
             "A failing qualifying run is failed smoke.",
             "If there is no such CI, state its absence. Below high, a missing local smoke does not block the run.",
             "For high, or an Upgrade that could become high depending on habit’s answer, prepare the high smoke item.",
@@ -573,9 +573,13 @@ class SkillFiles(unittest.TestCase):
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, facts)
+        self.assertIn("If a listed command is the proposed product smoke, use only the optional trial "
+                      "in Facts.", self.smoke_section("2. Judgment"))
         confirmation = self.smoke_section("3. The confirmation")
         self.assertIn("Once habit’s answer settles the tier, a high run with unresolved smoke stops before "
-                      "creating its ticket. A run below high continues.", confirmation)
+                      "creating its ticket.", confirmation)
+        self.assertIn("If an Upgrade settles below high, close the high-only smoke item even if habit left it "
+                      "unanswered. Continue without waiting for a local smoke choice.", confirmation)
 
     def test_smoke_decision_reaches_confirmation_issue_build_document_and_handover(self):
         confirmation = self.smoke_section("3. The confirmation")
@@ -594,9 +598,10 @@ class SkillFiles(unittest.TestCase):
         for heading, clause in (
             ("4. The issue", "For “not applicable”, record the basis and habit’s answer."),
             ("4. The issue", "selecting a smoke is not passing it"),
-            ("5. Writing", "At Initialize with confirmed “not applicable”, write the skeleton’s no-product "
-                           "line in the build document. Upgrade leaves an existing build document alone "
-                           "on this account."),
+            ("5. Writing", "Only at Initialize with confirmed “not applicable”, put the skeleton’s "
+                           "no-product line in the visible build document. With a runnable product, omit "
+                           "the line and record the commands. Upgrade leaves an existing build document "
+                           "alone on this account."),
             ("6. After merge", "If the ticket says “not applicable”, recheck the actual squash commit "
                                "under the same Builder rule before handing over the owner-script command."),
             ("6. After merge", "Continue to step 2 when required smoke passes or the recheck confirms "

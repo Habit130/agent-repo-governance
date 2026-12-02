@@ -1,8 +1,9 @@
 """Version 7's policy checks at the rendered-text seam."""
 
-from materialized_version_support import VersionThreeRendered, flat, level_two_section
+import support
+from materialized_version_support import HTML_COMMENT, VersionThreeRendered, flat, level_two_section
 from policy_text import Section
-from test_materialized_version_six_antigravity import END_MARKER, budgeted_bytes
+from test_materialized_version_six_antigravity import END_MARKER, REPOSITORY_README, budgeted_bytes
 
 TRACKER = "docs/agents/issue-tracker.md"
 TALKING = Section("AGENTS.md", "## Talking to habit and to other agents")
@@ -30,8 +31,8 @@ class VersionSevenProductSmoke(VersionThreeRendered):
             "Record “not applicable” only if there was no runnable product before the change and it adds none.",
             "List the contents by category and explain why none can run.",
             "If the change adds the first runnable product, choose its smoke in advance.",
-            "That PR replaces the no-product line in the build document with working run and check commands. "
-            "Adding CI is optional.",
+            "That PR records working run and check commands in the build document, replacing the "
+            "no-product line if present. Adding CI is optional.",
             "If a product is discovered before merge, follow Escalations, The ticket must change, "
             "before continuing.",
             "Every smoke, including one habit names, must build, run or test the product and obey "
@@ -79,8 +80,18 @@ class VersionSevenProductSmoke(VersionThreeRendered):
             "For product smoke and the first runnable product, follow `builder.md`, After merge.",
             "There is no runnable product yet.",
         ))
+        commands = Section("docs/agents/build.md", "## Commands").read(self.text("docs/agents/build.md"))
+        self.assertNotIn("There is no runnable product yet.", HTML_COMMENT.sub("", commands))
         self.assertNotIn("when none exists, predetermine an executable local smoke",
                          flat(self.text("docs/agents/planner.md")))
+
+    def test_first_initialize_explains_the_version_boundary_for_owner_handover(self):
+        steps = Section("README.md", "### 第一次 Initialize").read(support.read_text(REPOSITORY_README))
+        released, _, v7 = steps.partition("从 version 7 起")
+        self.assertIn("Install 带来已发布的 version", released)
+        self.assertIn("合并后的 product smoke 通过后", released)
+        self.assertIn("在实际的 squash commit 上复查", v7)
+        self.assertIn("product smoke 通过，或复查确认仍然不适用，Builder 才交给 habit 运行 owner script 的命令", v7)
 
     def test_runnable_product_is_judged_from_repository_contents(self):
         self.assert_clauses("builder", "## After merge", (

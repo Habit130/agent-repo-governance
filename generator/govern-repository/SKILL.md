@@ -70,9 +70,10 @@ in English and no code, diffs or paths. It names its sender and target.
    when preparing the confirmation. Only version 7 or later permits “not applicable”.
    An earlier policy, including an Upgrade from version 6 to version 7, still requires product
    CI or a local smoke chosen in advance at high.
-   - At every tier, identify the default-branch product build or test run for the exact
-     merged commit, even when the same workflow also runs on PRs. A failing qualifying run
-     is failed smoke. Governance audits, PR CI and a Release dispatch do not qualify.
+   - At every tier, identify the product build or test job triggered by a push to the default
+     branch. After merge, check its run for the exact squash commit, even when the same
+     workflow also runs on PRs. A failing qualifying run is failed smoke. Governance audits,
+     PR CI and a Release dispatch do not qualify.
      If there is no such CI, state its absence. Below high, a missing local smoke does not
      block the run.
    - For high, or an Upgrade that could become high depending on habit’s answer, prepare the
@@ -162,9 +163,9 @@ leave Antigravity's files as they are.
   medium takes a substituting Reviewer or habit's slot waiver, and high takes habit's wait
   or slot waiver. Older adopted policies still set the run's review requirements.
 - **Commands.** Run the manifests' and documents' build and test commands in a temporary
-  worktree allocated as **Temporary paths** above, so the checkout stays untouched. Apply
-  the trial limits in Facts to any proposed smoke. A manifest
-  whose `extraction` is `unsupported` gets its commands from the reader. Record each command you ran and
+  worktree allocated as **Temporary paths** above, so the checkout stays untouched.
+  If a listed command is the proposed product smoke, use only the optional trial in Facts.
+  A manifest whose `extraction` is `unsupported` gets its commands from the reader. Record each command you ran and
   whether it worked, with the cause of a failure. A failing command is a fact for `build.md`
   and the issue, never a question or an option for habit: the run never changes the
   repository's code, build or CI configuration to make one pass, which is separate work.
@@ -217,7 +218,8 @@ the substitutions are not questions. Nothing outside a list's items becomes a qu
 or an option for habit; a fact the run found that fits no item goes into the issue.
 
 Once habit’s answer settles the tier, a high run with unresolved smoke stops before creating
-its ticket. A run below high continues.
+its ticket. If an Upgrade settles below high, close the high-only smoke item even if habit
+left it unanswered. Continue without waiting for a local smoke choice.
 
 An item habit's answer leaves open gets one follow-up about that item only, and stays open until habit answers it.
 
@@ -282,9 +284,10 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    authoritative runbook references and any inline carried rules and repository-specific
    review expectation; the Claude Code notes in
    `.claude/CLAUDE.md`; `docs/agents/build.md`, with the commands it ran, each marked as working
-   or failing with the cause, the CI and the Actions secrets. At Initialize with confirmed
-   “not applicable”, write the skeleton’s no-product line in the build document. Upgrade
-   leaves an existing build document alone on this account. On Upgrade, change this content
+   or failing with the cause, the CI and the Actions secrets. Only at Initialize with
+   confirmed “not applicable”, put the skeleton’s no-product line in the visible build
+   document. With a runnable product, omit the line and record the commands. Upgrade leaves
+   an existing build document alone on this account. On Upgrade, change this content
    only where habit confirmed a conflict.
 5. Make the removals habit's answer leaves standing. For Antigravity files, Repair stops at
    the listing and Upgrade applies only confirmed changes. Apply the personal-folder
