@@ -45,7 +45,7 @@ from test_materialized_version_six_checks import DraftProtectionAudit, VersionSi
 from test_materialized_version_six_handoff import DraftHandoffRecheck, VersionSixHandoffRecheck
 from test_materialized_version_six_retro import VersionSixPlannerPolicy
 from test_materialized_version_six_marks import VersionSixSessionMarkNotice
-from test_materialized_version_seven import VersionSevenReferences, VersionSevenWaiverPolicy
+from test_materialized_version_seven import VersionSevenProductSmoke, VersionSevenReferences, VersionSevenWaiverPolicy
 
 
 if __name__ == "__main__":

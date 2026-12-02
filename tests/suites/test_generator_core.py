@@ -532,6 +532,85 @@ class SkillFiles(unittest.TestCase):
 
     SKILL = os.path.dirname(os.path.dirname(support.GOVERN))
 
+    def smoke_section(self, heading):
+        text = support.read_text(os.path.join(self.SKILL, "SKILL.md"))
+        body = text.split("\n## " + heading + "\n", 1)[1].split("\n## ", 1)[0]
+        return " ".join(body.split())
+
+    def test_smoke_uses_the_installed_template_for_the_policy_governing_the_run(self):
+        facts = self.smoke_section("1. Facts")
+        for clause in (
+            "Initialize uses the version it will render, including when the record does not parse.",
+            "Upgrade and Repair use the version already adopted on the default branch.",
+            "Before rendering, read After merge in `store/<version>/templates/docs/agents/builder.md` "
+            "beside this skill, using that policy version in every PR-producing mode.",
+            "From version 7, read its Product smoke subsection.",
+            "Only version 7 or later permits “not applicable”.",
+            "An earlier policy, including an Upgrade from version 6 to version 7, still requires "
+            "product CI or a local smoke chosen in advance at high.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, facts)
+        self.assertNotIn("If no executable smoke can be determined, stop before creating the ticket", facts)
+
+    def test_local_smoke_selection_and_trial_respect_the_mode_and_tier(self):
+        facts = self.smoke_section("1. Facts")
+        for clause in (
+            "At every tier, identify default-branch product CI that builds or tests the merged commit. "
+            "After merge, check its result for the exact squash commit, even when the same workflow also runs on PRs.",
+            "A failing qualifying run is failed smoke.",
+            "If there is no such CI, state its absence. Below high, a missing local smoke does not block the run.",
+            "For high, or an Upgrade that could become high depending on habit’s answer, prepare the high smoke item.",
+            "Use the reader in Judgment for all repository text, including runbooks and command inventories.",
+            "If no check command exists, propose a specific one with its prerequisites and success criterion.",
+            "Explain in Chinese what it proves and what it leaves untested for habit to confirm.",
+            "Any command, including one habit names, must build, run or test the product and obey "
+            "repository command prohibitions.",
+            "If neither a smoke nor “not applicable” is available, say what is missing in the confirmation.",
+            "Only Initialize may try a proposed smoke before habit answers, in a temporary worktree.",
+            "Try it only if local, permitted, credential-free, and free of publishing, deployment and "
+            "production-resource access. If untried, say so.",
+            "At Upgrade and Repair, propose it using only the reader and run it after merge.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, facts)
+        self.assertIn("If a listed command is the proposed product smoke, use only the optional trial "
+                      "in Facts.", self.smoke_section("2. Judgment"))
+        confirmation = self.smoke_section("3. The confirmation")
+        self.assertIn("Once habit’s answer settles the tier, a high run with unresolved smoke stops before "
+                      "creating its ticket.", confirmation)
+        self.assertIn("If an Upgrade settles below high, close the high-only smoke item even if habit left it "
+                      "unanswered. Continue without waiting for a local smoke choice.", confirmation)
+
+    def test_smoke_decision_reaches_confirmation_issue_build_document_and_handover(self):
+        confirmation = self.smoke_section("3. The confirmation")
+        for clause in (
+            "plus the smoke item from Facts; (3)",
+            "the Upgrade’s smoke item from Facts",
+            "how it is restored, the smoke item from Facts,",
+            "When the policy permits “not applicable” and the contents support it, give that finding and its "
+            "basis in place of a smoke in Initialize item 2 (including a rebuilt record), at Repair, "
+            "and at any Upgrade that is or could become high.",
+            "Offer no choice between adding a product and naming a command. "
+            "Resolve disagreement with habit before continuing.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, confirmation)
+        for heading, clause in (
+            ("4. The issue", "For “not applicable”, record the basis and habit’s answer."),
+            ("4. The issue", "selecting a smoke is not passing it"),
+            ("5. Writing", "Only at Initialize with confirmed “not applicable”, put the skeleton’s "
+                           "no-product line in the visible build document. With a runnable product, omit "
+                           "the line and record the commands. Upgrade leaves an existing build document "
+                           "alone on this account."),
+            ("6. After merge", "If the ticket says “not applicable”, recheck the actual squash commit "
+                               "under the same Builder rule before handing over the owner-script command."),
+            ("6. After merge", "Continue to step 2 when required smoke passes or the recheck confirms "
+                               "“not applicable”."),
+        ):
+            with self.subTest(heading=heading, clause=clause):
+                self.assertIn(clause, self.smoke_section(heading))
+
     def test_the_frontmatter_has_the_shape_the_entry_check_proved(self):
         text = support.read_text(os.path.join(self.SKILL, "SKILL.md"))
         head = text.split("---\n")[1]

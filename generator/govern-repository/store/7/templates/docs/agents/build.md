@@ -8,6 +8,10 @@ least medium.
 
 ## Commands
 
+<!-- For product smoke and the first runnable product, follow [After merge, Product smoke](builder.md#product-smoke).
+     Only at Initialize with confirmed “not applicable”, write this line in place of the table:
+     There is no runnable product yet. -->
+
 <!-- Replace with the build and test commands the generator ran successfully, in the order
      a Builder runs them, and anything they need, such as a service or no network. -->
 
@@ -20,8 +24,7 @@ least medium.
 <!-- Replace with each workflow that runs on PRs or on the default branch: its jobs,
      triggers and path filters, and which jobs are required checks. Name the Verification
      commands each required check runs on a PR head. If none are covered, say so.
-     With no CI, record that the governance gate is the only required check. For smoke
-     without default-branch product CI, follow `builder.md`, After merge. -->
+     With no CI, record that the governance gate is the only required check. -->
 
 ## Actions secrets
 
