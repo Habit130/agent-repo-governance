@@ -49,6 +49,15 @@ def draft_transitions():
 
 
 class RepositoryInstructions(unittest.TestCase):
+    def instruction_section(self, path, heading):
+        text = support.read_text(os.path.join(support.REPO, path))
+        if path == "AGENTS.md":
+            text = text.split("<!-- governance:end -->", 1)[1]
+        _, found, section = ("\n" + text).partition(f"\n{heading}\n")
+        self.assertTrue(found, f"Missing section: {heading}")
+        section = re.split(r"\n#{1,6} ", section, maxsplit=1)[0]
+        return " ".join(section.split())
+
     def test_repeated_conditions_link_to_rendered_governance(self):
         # Row numbers and sections refer to the policy inventory on #229.
         cases = (
@@ -133,17 +142,98 @@ class RepositoryInstructions(unittest.TestCase):
         )
         for row, path, heading, restatements, pointers in cases:
             with self.subTest(row=row, path=path, section=heading):
-                text = support.read_text(os.path.join(support.REPO, path))
-                if path == "AGENTS.md":
-                    text = text.split("<!-- governance:end -->", 1)[1]
-                _, found, section = ("\n" + text).partition(f"\n{heading}\n")
-                self.assertTrue(found, f"Missing section: {heading}")
-                section = re.split(r"\n#{1,6} ", section, maxsplit=1)[0]
-                section = " ".join(section.split())
+                section = self.instruction_section(path, heading)
                 for restatement in restatements:
                     self.assertFalse(restatement in section, f"Restatement remains: {restatement}")
                 for pointer in pointers:
                     self.assertTrue(pointer in section, f"Missing pointer: {pointer}")
+
+    def test_verification_rules_each_have_one_home(self):
+        scenario_prohibition = "No PR runs a model scenario or a replacement for one, releases included."
+        build_doc_rule = "A build document describes the current state only, and changes only when a command or procedure changes."
+        cases = (
+            ("AGENTS.md", "### Delivery and documentation",
+             ("Same-round draft changes default to whole-spec delivery.",
+              "For build documentation, follow the opening rule in "
+              "[Build and verification](docs/agents/build.md#build-and-verification).",
+              "An ADR names the version its rule binds from, and states a version's release or adoption "
+              "only as of a dated point, such as its planning round, never as current "
+              "([ADR 0029](docs/adr/0029-changes-accumulate-in-one-draft-version.md))."),
+             (build_doc_rule,)),
+            ("docs/agents/build.md", "# Build and verification", (build_doc_rule,), ()),
+            ("AGENTS.md", "### Verification by change",
+             (scenario_prohibition,
+              "A PR that changes what the table's second row names states in one line of its evidence and "
+              "Merge summary that model scenarios were not run because of their quota cost and final-head "
+              "model behavior is unverified; other PRs leave the line out.",
+              "[Scenarios](docs/build/releasing.md#scenarios) for the standing release arrangement."),
+             ("At a release, the cutting PR's end-to-end Initialize of the public sandbox remains required",
+              "This repository's Upgrade to the newly released version is Upgrade's behavioral check.",
+              "A failure there is a miss, repaired in a later version.",
+              "Repair and OpenCode have no behavioral check before release.",
+              "This gap is accepted; a failure in use is a miss.")),
+            ("docs/build/releasing.md", "## Scenarios",
+             ("[Verification by change](../../AGENTS.md#verification-by-change) for the "
+              "model-scenario prohibition and the required evidence and Merge summary line.",
+              "At a release, the cutting PR's end-to-end Initialize of the public sandbox remains "
+              "required, unchanged, as Initialize's behavioral check (the release procedure above).",
+              "This repository's Upgrade to the newly released version is Upgrade's behavioral check; "
+              "a failure there is a miss, repaired in a later version.",
+              "Repair and OpenCode have no behavioral check before release. This gap is accepted; "
+              "a failure in use is a miss."),
+             (scenario_prohibition,
+              "model scenarios were not run because of their quota cost",
+              "final-head model behavior is unverified")),
+        )
+        for path, heading, required, restatements in cases:
+            section = self.instruction_section(path, heading)
+            for text in required:
+                with self.subTest(path=path, heading=heading, required=text):
+                    self.assertTrue(text in section, f"Missing statement or pointer: {text}")
+            for text in restatements:
+                with self.subTest(path=path, heading=heading, restatement=text):
+                    self.assertFalse(text in section, f"Restatement remains: {text}")
+
+    def test_repository_keeps_verification_by_change_requirements(self):
+        section = self.instruction_section("AGENTS.md", "### Verification by change")
+        requirements = (
+            "What a PR needs follows what it changes, not its tier (#44 §11). Commands and CI jobs: "
+            "`docs/agents/build.md`.",
+            "| The PR changes | It needs |",
+            "| --- | --- |",
+            "| Anything | Green CI: the `linux` and `macos` jobs on the head |",
+            "| The generator's skill text, templates or scripts under `generator/`, or the scenarios | "
+            "Model scenarios not run; record final-head model behavior as unverified |",
+            "| The gate, Merge watch or owner-script templates under `generator/`, the target state, or the "
+            "record format the gate reads | Plus a live check in the sandbox repository |",
+            "Follow [Governance files](#governance-files) for this repository's rendered governance. "
+            "Changes to those files alone need neither of the last two rows.",
+            "[ADR 0030](docs/adr/0030-no-model-scenarios-releases-checked-by-real-runs.md)",
+            "Prior candidate runs are historical evidence, not final-head passes.",
+            "Record checks under `review.md`, Evidence comment.",
+            "Offline checks and after-merge smoke remain required.",
+            "The Builder runs the live checks, posts results naming the commit they ran on, and reruns them "
+            "after a later push that touches the second or third row.",
+            "The Merge summary's writer confirms every required result names the head and passed every "
+            "assertion, judges each Chinese confirmation, and reruns only when results look inconsistent.",
+            "The Merge summary's terminal copy, at high the high-risk report, carries a Chinese verification "
+            "block in its evidence: one line for CI; when the second row applies, a scenarios line saying "
+            "“未运行：额度成本；最终 head 的模型行为未经验证”; one line for the live check or why none was needed; "
+            "new fixtures with their miss records; anything not run, with the reason.",
+            "The Builder fixes failing checks before handoff. Reviews flag them as Important. See "
+            "`review.md`, Minimum reviews, and `builder.md`, Escalations.",
+            "Fixtures are never removed or renamed; the release check enforces it. A PR that changes an expected "
+            "result says so in its change note when it cuts a version, otherwise in its body. A miss that generator "
+            "output or the install caused adds a fixture in its fix's PR.",
+            "Agents never run the install, the machine check against habit's home, the account wizard, `gh auth` "
+            "commands, the owner script against real GitHub, or the gate attempts.",
+            "`docs/agents/build.md` gives each command habit runs; `docs/build/live-checks.md` gives "
+            "the live-check procedures.",
+            "Live checks run as the agent account, in the two sandboxes only.",
+        )
+        for requirement in requirements:
+            with self.subTest(requirement=requirement):
+                self.assertTrue(requirement in section, f"Missing verification requirement: {requirement}")
 
     def test_repository_section_fits_its_byte_budget(self):
         with open(os.path.join(support.REPO, "AGENTS.md"), "rb") as instructions:

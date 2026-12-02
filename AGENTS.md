@@ -222,8 +222,8 @@ skill copies under `skill-copies/`.
 ### Delivery and documentation
 
 - Same-round draft changes default to whole-spec delivery.
-- A build document describes the current state only, and changes only when a command or
-  procedure changes.
+- For build documentation, follow the opening rule in
+  [Build and verification](docs/agents/build.md#build-and-verification).
 - An ADR names the version its rule binds from, and states a version's release or adoption
   only as of a dated point, such as its planning round, never as current
   ([ADR 0029](docs/adr/0029-changes-accumulate-in-one-draft-version.md)).
@@ -242,17 +242,10 @@ What a PR needs follows what it changes, not its tier (#44 §11). Commands and C
 Follow [Governance files](#governance-files) for this repository's rendered governance.
 Changes to those files alone need neither of the last two rows.
 
-No PR runs a model scenario or a replacement for one, releases included. habit stopped them
-for their quota cost and approved the standing arrangement below
-([ADR 0030](docs/adr/0030-no-model-scenarios-releases-checked-by-real-runs.md), from #139
-and #138):
-
-- At a release, the cutting PR's end-to-end Initialize of the public sandbox remains
-  required, unchanged: it is Initialize's behavioral check.
-- This repository's Upgrade to the newly released version is Upgrade's behavioral check.
-  A failure there is a miss, repaired in a later version.
-- Repair and OpenCode have no behavioral check before release. This gap is accepted;
-  a failure in use is a miss. Release run details are in `docs/build/releasing.md`.
+No PR runs a model scenario or a replacement for one, releases included.
+[ADR 0030](docs/adr/0030-no-model-scenarios-releases-checked-by-real-runs.md) records habit's
+decision from #139 and #138. Follow [Scenarios](docs/build/releasing.md#scenarios) for the
+standing release arrangement.
 
 A PR that changes what the table's second row names states in one line of its evidence and
 Merge summary that model scenarios were not run because of their quota cost and final-head
