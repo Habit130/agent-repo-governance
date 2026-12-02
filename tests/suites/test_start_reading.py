@@ -34,16 +34,29 @@ LATER_READING = ("Before exploring the project, read `domain.md`. "
                  "Before a mid-session request or final handoff, read `handoff.md`.")
 REVIEWER_SCOPE = ("For the set of tickets this PR covers, follow "
                   "[Closing a spec](issue-tracker.md#closing-a-spec).")
-START_END = {"Planner": "## Entry points", "Builder": "2. **Claim**", "Reviewer": "## Steps"}
+START_END = {"Planner": "## Entry points", "Builder": "2. **Claim**", "Reviewer": "2. **Pin the head.**"}
 
 
-def check_start_scope(role, body, listed):
+COMMON_ROUTES = (
+    "Then read `docs/agents/planner.md`, `docs/agents/builder.md` or `docs/agents/reviewer.md`.",
+    "No role: read-only; habit's change request makes it a Builder (`builder.md`, A direct request).",
+    "only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).",
+)
+
+
+def check_start_scope(role, body, listed, agents):
     region = flat(body.split("\n" + START_END[role], 1)[0])
     if LATER_READING not in region:
         raise AssertionError(f"{role} start list changed: later reading must be conditional")
     remaining = region.replace(listed, "", 1).replace(LATER_READING, "", 1)
     if role == "Reviewer":
         remaining = remaining.replace(REVIEWER_SCOPE, "", 1)
+        # Step 1 reads the PR comment itself. Its pointer identifies the format.
+        remaining = remaining.replace("Read the Builder marks in the [evidence comment](builder.md#evidence-comment)", "", 1)
+    common = flat(agents.split("\n## Flow at a glance", 1)[0])
+    for route in COMMON_ROUTES:
+        common = common.replace(route, "", 1)
+    remaining += " " + common
     # Navigation to a whole file already read costs no additional bytes. A reference
     # to the partially read tracker outside its declared scope still needs accounting.
     whole_files = {"AGENTS.md", role.lower() + ".md"}
@@ -74,11 +87,12 @@ def start_size(role, read):
     expected = ", ".join(parts[:-1]) + conjunction + parts[-1] + "."
     if actual != expected:
         raise AssertionError(f"{role} start list changed: {actual!r}; measured list: {expected!r}")
-    check_start_scope(role, body, expected)
+    agents = read("AGENTS.md")
+    check_start_scope(role, body, expected, agents)
     size = 0
     for part in parts:
         if part == "`AGENTS.md`":
-            size += budgeted_bytes(read("AGENTS.md"))
+            size += budgeted_bytes(agents)
         elif part == "this file":
             size += len(body.encode("utf-8"))
         elif part == REVIEW:
@@ -147,9 +161,19 @@ class StartReadingLimits(VersionThreeRendered):
 
     def test_additions_elsewhere_in_each_startup_region_cannot_escape_the_measurement(self):
         for role, position in (("Builder", "## Steps"), ("Planner", "Before exploring"),
-                               ("Reviewer", "For separate context")):
+                               ("Reviewer", "For separate context"), ("Reviewer", "state your own mark")):
             def planted(path):
                 return self.text(path).replace(position, "At startup read `merge-summary.md`.\n\n" + position, 1)
+            with self.subTest(role=role), self.assertRaisesRegex(AssertionError, role + " start list changed"):
+                start_size(role, planted)
+
+    def test_a_new_common_start_reference_reaches_each_role(self):
+        def planted(path):
+            text = self.text(path)
+            if path == "AGENTS.md":
+                return text.replace("## How to start\n", "## How to start\nRead `merge-summary.md`.\n")
+            return text
+        for role in LISTS:
             with self.subTest(role=role), self.assertRaisesRegex(AssertionError, role + " start list changed"):
                 start_size(role, planted)
 

@@ -23,7 +23,7 @@ def condition_failures(version, read):
     failures = []
     rows = [entry(version) if callable(entry) else entry for entry in ROWS]
     if version >= 7:
-        rows.extend(moved_summary_rows())
+        rows.extend(moved_summary_rows(version))
     for row in rows:
         for role, clauses in (("home", row.home), ("pointer", row.pointers), ("red", row.red), *row.branches):
             for clause in clauses:

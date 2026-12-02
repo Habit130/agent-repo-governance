@@ -189,11 +189,12 @@ class VersionSevenRuleHomes(VersionThreeRendered):
                 self.assertEqual(len(before), expected_blocks)
                 self.assertEqual(after, before)
 
-    def test_qualified_condition_cannot_be_copied_to_its_old_home_or_a_pointer(self):
+    def test_qualified_condition_cannot_be_repeated_outside_its_home(self):
         moved = ("On the head the summary names, perform the history and issue checks in "
                  "[Rerun-only passes](review.md#rerun-only-passes) and link each cause's open issue in the summary.")
         for path, heading in (("docs/agents/review.md", "## Merge summary"),
-                              ("docs/agents/reviewer.md", "## Outputs")):
+                              ("docs/agents/reviewer.md", "## Outputs"),
+                              ("docs/agents/builder.md", "## After merge")):
             def planted(name):
                 text = self.text(name)
                 if name == path:

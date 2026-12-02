@@ -2,13 +2,14 @@
 
 import re
 
+import support
+from govlib import store
 from merge_summary_conditions import CONDITIONS
 from policy_text import Clause, PolicyRow, Section
 
 
 REVIEW = "docs/agents/review.md"
 SUMMARY = "docs/agents/merge-summary.md"
-SOURCE = Section(REVIEW)
 WRITER = Section(REVIEW, "## Merge summary")
 
 # Each replacement is a pointer whose context changed when the four sections moved.
@@ -91,17 +92,26 @@ PROCEDURE_POINTERS = {
 }
 
 
-def moved_summary_rows():
+def moved_summary_rows(version):
+    # The manifest is the inventory: future topics are covered as soon as they exist.
+    manifest = store.Store(support.REAL_STORE).manifest(version)
+    other_files = [Section(entry["path"]) for entry in manifest["templates"] if entry["path"] != SUMMARY]
     for title, conditions in CONDITIONS.items():
         home = Section(SUMMARY, "## " + title)
         pointers = READ_FIRST + PROCEDURE_POINTERS[title]
-        locations = dict.fromkeys([SOURCE] + [pointer.section for pointer in pointers])
         old_and_new = dict.fromkeys(form for _, text in conditions for form in (text, moved_text(text)))
+        red = [Clause(place, re.escape(text)) for place in other_files for text in old_and_new]
+        # Check the new file too: elsewhere in it, or twice inside its correct section.
+        for _, old in conditions:
+            new = moved_text(old)
+            if new != old:
+                red.append(Clause(Section(SUMMARY), re.escape(old)))
+            red.append(Clause(Section(SUMMARY), re.escape(new) + ".*?" + re.escape(new)))
         yield PolicyRow(
             "389/" + title,
             home=(Clause(home, home.heading),),
             pointers=pointers,
-            red=tuple(Clause(place, re.escape(text)) for place in locations for text in old_and_new),
+            red=tuple(red),
             search=title,
             branches=tuple((name, (Clause(home, moved_text(text)),)) for name, text in conditions),
         )
