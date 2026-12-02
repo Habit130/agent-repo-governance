@@ -35,8 +35,8 @@ round-2 rules are `AGENTS.md`'s Code Review Rules, and this file doesn't restate
   the bot only at medium, as Review bots below gives it.
 - habit's waiver is the only way a required review goes unmet (Waivers).
 - **Before any merge:** required checks green (the governance gate from the first PR after
-  Initialize; an Initialize PR's evidence states it as not yet applicable); the evidence
-  comment on the head; the `Risk:` line present; a Merge summary naming the head; no open
+  Initialize; an Initialize PR's evidence states it as not yet applicable); the [evidence
+  comment](builder.md#evidence-comment) on the head; the `Risk:` line present; a Merge summary naming the head; no open
   Important finding from any review on the head; rerun-only passes checked as below.
 - **High adds:** give before-and-after evidence in plain words. Rehearse each one-way door
   on a copy, attach the result and perform its recovery once. For answers required on this
@@ -259,24 +259,6 @@ Classify findings and decide blocking under [Findings](../../AGENTS.md#findings)
   then updates the evidence comment on the pushed head.
 - After three rounds with an Important finding still open, the Builder escalates with the
   options: change approach, split, more rounds, or drop.
-
-## Evidence comment
-
-One PR comment by the Builder, bound to the head it names and updated on every new head:
-
-- the head's full SHA;
-- every session mark of every Builder session that pushed a commit to the PR, at every tier,
-  kept on every head's update (Session marks);
-- each distinct Verification command and its result from the Builder's full run on this head;
-- for a pure Upgrade, both facts in The tier's definition;
-- for a required check that passed after a repair on this head, the failed run, the
-  repair and why it fixes that check's failure;
-- each required check's rerun-only pass on this head, with the failed run and the cause's open
-  issue, or an explicit statement that there were none;
-- the self-verification subagent's finding count, and how each finding was handled;
-- each bot slot's state on this head, in the Merge summary's words, and each waiver's link;
-- whether habit requested the optional Codex security review and what it posted;
-- `pr`'s before-and-after evidence.
 
 ## Security review
 

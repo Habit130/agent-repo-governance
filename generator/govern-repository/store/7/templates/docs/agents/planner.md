@@ -2,8 +2,9 @@
 
 # Planner
 
-The Planner's workflow and escalations. `AGENTS.md` holds the hard limits and how to talk
-to habit; this file points there.
+Read `AGENTS.md`, this file and [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules).
+Before exploring the project, read `domain.md`. Before a mid-session request or final
+handoff, read `handoff.md`.
 
 ## Entry points
 
@@ -26,7 +27,8 @@ Choose it; habit approves it with the spec and tickets.
 
 - Work one Builder session can finish: one ticket.
 - Larger work: `to-spec`, then `to-tickets`, one PR per ticket by default.
-- For work within `builder.md`'s Results-comment tickets bounds, choose that delivery.
+- For work within the bounds in [Results-comment delivery](issue-tracker.md#results-comment-delivery),
+  choose that delivery.
   Put its declaration line in the ticket body, including for a triaged agent brief, and
   name the choice in the spec's Delivery section when a spec exists.
 - **Whole-spec delivery**: one Builder delivers the whole spec through `implement-spec`, in
@@ -43,17 +45,16 @@ Choose it; habit approves it with the spec and tickets.
 ## Specs
 
 - A spec holds `to-spec`'s sections plus a Delivery section: the shape chosen above, and why.
-- After `to-tickets`, remove `ready-for-agent` from the spec; only its tickets are
-  dispatched. A spec approved for whole-spec delivery is the exception: it keeps the label,
-  its tickets never take it, and it is dispatched as one entry.
-- For spec closure, see `builder.md`, Closing a spec.
+- After `to-tickets`, dispatch only the tickets. Dispatch a spec approved for whole-spec
+  delivery as one entry. Apply [State roles](triage-labels.md#state-roles) to the labels.
+- For spec closure, see [Closing a spec](issue-tracker.md#closing-a-spec).
 
 ## Tickets
 
 A ticket holds `to-tickets`' body, or triage's agent brief, plus:
 
-- **Delivery**: for a results-comment ticket, the declaration in `builder.md`,
-  Results-comment tickets.
+- **Delivery**: for a results-comment ticket, the declaration in
+  [Results-comment delivery](issue-tracker.md#results-comment-delivery).
 - **Skills**: two lines, `habit invokes:` and `The session calls:`, each naming which skill
   covers which part, or `none`.
 - **Verification**: list the ticket's commands from `docs/agents/build.md`. The Reviewer
@@ -68,7 +69,7 @@ A ticket holds `to-tickets`' body, or triage's agent brief, plus:
   value. For the owner action follow `AGENTS.md`, Secrets, during ticket approval.
 
 A ticket carries no tier or difficulty. For changes to a published ticket, see
-`builder.md`, Escalations, The ticket must change.
+[Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
 
 **The dispatch plan.** When habit approves, the Planner's final handoff (`handoff.md`)
 carries the dispatch plan: every approved ticket of the effort, whether a spec, a map, a
@@ -137,50 +138,8 @@ retro #<miss>
 Role: Planner. Issue: #<miss>.
 ```
 
-## Running retro
-
 habit invokes `retro` in a Planner session, once per miss record or on anything else habit
-names. For a class retro, follow [Class retro](class-retro.md).
-
-Every retro applies these disciplines.
-
-- **Level.** Propose each lesson at the highest level that works. First structure, which
-  removes the cause, such as stating a condition once or generating cases from one source.
-  Then a mechanical check: the gate, Merge watch, CI or a test. Text comes last and says why
-  neither higher level works.
-- **Proof.** A candidate that adds a check names the past instance the check must fail on,
-  and its ticket asks the delivery to show that failure. If the check cannot run on that
-  instance in the committed suite, demonstrate the failure outside the suite.
-- **Recurrence.** A bug class that recurs after its fix merged has a failed fix: propose
-  the next level up.
-- **Deletion.** Propose deleting text whose mistake a check now prevents.
-- **Cost.** Each candidate states the CI time, files and fixtures it adds, the policy text
-  it adds or removes, and whether it changes fixed content.
-- **Cap.** Recommend at most three new tickets per retro, and list the other candidates as
-  not recommended, each with its reason.
-
-A retro reports events, never rates.
-
-Use steps 1 to 4 for a miss record. Step 3 also applies to a class retro.
-
-1. Read the record, the merged PR with its review threads, its evidence comment and Merge
-   summary, and its ticket. Read session logs only when habit names them.
-2. Give habit the candidate lessons in Chinese, by severity, and post the English detail as
-   a comment on the record. A confirmed process miss for a review kind makes moving that
-   check into the governance gate the default candidate.
-3. habit picks. Ticket each pick into one home:
-   - a mechanical rule decidable from the PR: a governance gate check, or the repository's
-     own CI;
-   - a review judgment: `AGENTS.md`'s Code Review Rules, with `review.md` saying how it
-     applies;
-   - a role's behavior: that role file;
-   - something repository-specific: `AGENTS.md`'s repository section or `build.md`, through
-     a medium ticket here.
-
-   The first three are fixed content. Each such pick becomes an incoming issue in
-   `Habit130/agent-repo-governance`, quoting habit's decision. For a retro on a miss record,
-   link that record. For a class retro, link its class retro issue.
-4. Close the record, quoting habit's decision.
+names. For every retro, read [Class retro](class-retro.md) first.
 
 ## Escalations
 

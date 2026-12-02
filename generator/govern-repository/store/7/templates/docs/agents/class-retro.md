@@ -2,8 +2,56 @@
 
 # Class retro
 
-A class retro looks for bug classes that repeat across PRs, before one escapes. Follow the
-disciplines in [Planner → Running retro](planner.md#running-retro).
+Read this file first for every retro. Apply the disciplines and report limit in
+[Running retro](#running-retro). For a miss record, follow its four steps.
+For a class retro, follow [Class retro steps](#class-retro-steps), which uses the shared
+pick step in Running retro. The seven class steps apply only to class retros.
+
+## Running retro
+
+Every retro applies these disciplines.
+
+- **Level.** Propose each lesson at the highest level that works. First structure, which
+  removes the cause, such as stating a condition once or generating cases from one source.
+  Then a mechanical check: the gate, Merge watch, CI or a test. Text comes last and says why
+  neither higher level works.
+- **Proof.** A candidate that adds a check names the past instance the check must fail on,
+  and its ticket asks the delivery to show that failure. If the check cannot run on that
+  instance in the committed suite, demonstrate the failure outside the suite.
+- **Recurrence.** A bug class that recurs after its fix merged has a failed fix: propose
+  the next level up.
+- **Deletion.** Propose deleting text whose mistake a check now prevents.
+- **Cost.** Each candidate states the CI time, files and fixtures it adds, the policy text
+  it adds or removes, and whether it changes fixed content.
+- **Cap.** Recommend at most three new tickets per retro, and list the other candidates as
+  not recommended, each with its reason.
+
+A retro reports events, never rates.
+
+Use steps 1 to 4 for a miss record. Step 3 also applies to a class retro.
+
+1. Read the record, the merged PR with its review threads, its evidence comment and Merge
+   summary, and its ticket. Read session logs only when habit names them.
+2. Give habit the candidate lessons in Chinese, by severity, and post the English detail as
+   a comment on the record. A confirmed process miss for a review kind makes moving that
+   check into the governance gate the default candidate.
+3. habit picks. Ticket each pick into one home:
+   - a mechanical rule decidable from the PR: a governance gate check, or the repository's
+     own CI;
+   - a review judgment: `AGENTS.md`'s Code Review Rules, with `review.md` saying how it
+     applies;
+   - a role's behavior: that role file;
+   - something repository-specific: `AGENTS.md`'s repository section or `build.md`, through
+     a medium ticket here.
+
+   The first three are fixed content. Each such pick becomes an incoming issue in
+   `Habit130/agent-repo-governance`, quoting habit's decision. For a retro on a miss record,
+   link that record. For a class retro, link its class retro issue.
+4. Close the record, quoting habit's decision.
+
+## Class retro steps
+
+A class retro looks for bug classes that repeat across PRs, before one escapes.
 Before step 1, follow [Planner → Tickets](planner.md#tickets), The dispatch plan,
 to establish this run's issue.
 
@@ -32,9 +80,9 @@ to establish this run's issue.
    early. On the first class retro, there is no previous baseline to compare.
 7. **Report.** Post one comment on this class retro's issue with the window, the
    occurrences by class, the enforcement view, the evidence-binding result, each class's
-   recurrence status and the candidates under `planner.md`, Running retro. Set a new
+   recurrence status and the candidates under [Running retro](#running-retro). Set a new
    baseline, the first if this is the first class retro. Give each class's last
    occurrence, the fix in force and what the next class retro checks. Then give habit
-   the candidates in Chinese, by severity. Follow step 3 of `planner.md`, Running
-   retro, for habit's picks. Record habit's decision on the issue and follow The dispatch plan
-   to close it.
+   the candidates in Chinese, by severity. Follow [Running retro](#running-retro), step 3,
+   for habit's picks. Record habit's decision on the issue and follow
+   [Planner → Tickets](planner.md#tickets), The dispatch plan, to close it.

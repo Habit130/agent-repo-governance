@@ -7,9 +7,11 @@
 Claude Code reads `AGENTS.md` through the import above. This part only translates it for
 Claude Code, and never adds, relaxes or contradicts a rule.
 
-- **A start instruction** (`AGENTS.md`, How to start): `claude "<start instruction>"`.
-- **A user-invoked skill**: the Claude Code prefix is `/`. Follow `AGENTS.md`, How to start,
-  for the copy block and the scope of the first-message observation.
+- Without a manual skill invocation, pass the start instruction as a terminal argument
+  (`claude "<start instruction>"`) or as the first message.
+- With a manual skill invocation, type the `/` prefix and paste the whole block once
+  (`AGENTS.md`, How to start). Only this fresh-session first message was verified.
+  A terminal argument is unverified for this form.
 - **A subagent with no conversation context** (`review.md`, Subagents with no conversation
   context): an Agent call with a general-purpose type, never a fork.
 - **Waiting** on a PR: a background command, which wakes the session when it ends.

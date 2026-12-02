@@ -2,8 +2,7 @@
 
 # Triage labels
 
-The skills speak in two category roles and five state roles. Every triaged issue carries
-exactly one category role and one state role. These tables map each role to the label this
+The skills speak in two category roles and five state roles. These tables map each role to the label this
 repository uses. Descriptions are creation defaults and intended purposes; the maintainer
 is habit. Preserve existing same-name, same-purpose labels even when their descriptions
 differ. Escalate a purpose conflict to habit before changing a label or using it for a
@@ -21,6 +20,15 @@ Use the table for category roles. For state and dispatch, see State roles and `r
 
 ## State roles
 
+The following issues carry only a category label:
+
+- Planning issues and issues waiting for an observation.
+- Specs split into tickets lose `ready-for-agent`. A spec approved for whole-spec delivery keeps `ready-for-agent`;
+  its tickets never take it.
+- Parked tickets: remove `ready-for-agent` and leave a comment stating what would resume them.
+
+Every other triaged issue carries exactly one category role and one state role.
+
 | Role in mattpocock/skills | Label here | Meaning |
 | --- | --- | --- |
 | `needs-triage` | `needs-triage` | Maintainer needs to evaluate this issue |
@@ -31,12 +39,11 @@ Use the table for category roles. For state and dispatch, see State roles and `r
 
 ## `ready-for-agent`
 
-It means habit approved the issue as a ticket and it can be dispatched. It authorizes nothing
-by itself.
+It marks a ticket or whole spec that habit approved for dispatch. It authorizes nothing by itself.
 
 - **Dispatch** is habit naming the ticket in a start instruction, which starts its Builder.
   No comment marks it, and the Builder's claim follows (`issue-tracker.md`, Tickets).
-- For spec labels and the dispatch unit, see `planner.md`, Specs.
+- For spec labels, see [State roles](#state-roles). For the dispatch unit, see `planner.md`, Specs.
 
 ## Other labels
 

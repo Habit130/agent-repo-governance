@@ -1,5 +1,6 @@
 """Builder and Reviewer rows from #229, rechecked at 00d80a0 for #316."""
 
+from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
 START = Section("AGENTS.md", "## How to start")
@@ -54,7 +55,7 @@ SECURITY_DECISION = "Use `review.md`, Security review, to decide whether the sec
 
 ROWS = (
     # B60-67 B89-93 V23-25 V49-50 B230-233 I41-43 R29
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "12",
         home=(Clause(WHOLE, "Self-verification, the evidence comment and every review cover that one PR, "
                             "against the spec and every ticket."),),
@@ -73,9 +74,9 @@ ROWS = (
             )),
             ("one ticket", (Clause(REVIEW_STEPS, "Verify the ticket on the pinned head."),)),
         ),
-    ),
+    )),
     # I41-43 B60 B78-81 I75-76 L37-38
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "16",
         home=(
             Clause(TICKETS, "--add-assignee @me`. It is the Builder's first write, and it posts no comment."),
@@ -89,9 +90,9 @@ ROWS = (
             ("whole spec", (Clause(TICKETS, "A Builder on a whole-spec delivery claims the spec and each of its tickets"),)),
             ("results comment", (Clause(BUILD_STEPS, "For a results-comment ticket, continue with Results-comment tickets above"),)),
         ),
-    ),
+    )),
     # A29-30 B11-13 B19-20 P15-18 B27-28
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "19",
         home=(Clause(START, "No role: read-only; habit's change request makes it a Builder"),),
         pointers=(Clause(DIRECT, "For a direct change request with no ticket, apply `AGENTS.md`, How to start."),),
@@ -108,7 +109,7 @@ ROWS = (
                         "request for a Planner instead, and stop. A fresh Builder builds what the Planner produces.",
             ),)),
         ),
-    ),
+    )),
     # B208-210 B41-44
     PolicyRow(
         "20",
@@ -195,7 +196,7 @@ ROWS = (
         ),
     ),
     # R138-144 B127-128 R257 R335-337
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "33",
         home=(Clause(review("The Codex review bot", 3),
                      "offered in the Builder's Reviewer handoff only on a PR that is high for authentication, privacy or secret handling."),),
@@ -208,7 +209,7 @@ ROWS = (
             ("declined", (Clause(review("The Codex review bot", 3), "habit may leave the request with no waiver."),)),
             ("no output", (Clause(review("The Codex review bot", 3), "no posted finding is not a completed clean review."),)),
         ),
-    ),
+    )),
     # R276-278 B107-110 R33 R37-38 R115-117 R199-206 H29-33 R399-401
     PolicyRow(
         "34",

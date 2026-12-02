@@ -2,77 +2,20 @@
 
 # Builder
 
-The Builder's workflow and escalations. `AGENTS.md` holds the hard limits and how to talk
-to habit, and `review.md` how the review rules apply; this file points there. These steps
-replace the published `implement` skill's.
+These steps replace the published `implement` skill's. For a direct request, results-comment
+ticket, whole-spec delivery, takeover, pure revert or outside PR, read its section before the
+normal steps.
 
-## A direct request
-
-For a direct change request with no ticket, apply `AGENTS.md`, How to start. The direct request carries
-no difficulty: its session is already running.
-
-- Clarify a vague request with `grilling`.
-- Open an issue quoting habit's request and every clarifying question and answer verbatim,
-  with acceptance criteria that go no further than habit's words, and the Verification the
-  change needs. For a high ticket’s product smoke, follow [After merge, Product smoke](#product-smoke).
-  Build it as your ticket.
-- Work that needs more than one session, a spec or further decisions: hand habit a start
-  request for a Planner instead, and stop. A fresh Builder builds what the Planner produces.
-
-## Results-comment tickets
-
-A ticket whose body carries the exact line `Delivery: results comment, no PR` is a
-results-comment ticket. habit approves this delivery by approving the ticket; there is no
-separate label or approval record. A ticket without the line follows the PR steps below.
-A Builder cannot choose this delivery: adding the line to a frozen ticket requires habit's
-recorded agreement (Escalations, The ticket must change). Direct requests use the PR path.
-
-The work changes no tracked repository file, creates no branch and pushes nothing. Working
-files stay in ignored local paths or on the tracker. If a repository change becomes
-necessary, stop and escalate as "the ticket must change"; habit decides on a separate
-PR-delivered ticket. No tier, review, evidence comment, Merge summary or after-merge step
-applies to a results-comment ticket.
-
-After reading and claiming (steps 1 and 2), execute the ticket and run its Verification.
-Completion requires passing Verification and every acceptance criterion met. Otherwise,
-leave the ticket open and stop under Escalations for habit's decision.
-On completion, post one English results comment answering each acceptance criterion, naming the
-verification run and its result, and stating what was not done. The Secrets rules and the
-ticket's limits on what may leave the machine bind that comment. Then close the ticket as
-completed and see Closing a spec for its parent. Give habit a Chinese summary in the
-terminal, as a final handoff (`handoff.md`). Apply the completion-difficulty rule in After merge.
-
-This is Builder execution work, separate from the Planner's wayfinder tickets.
-
-## Whole-spec delivery
-
-A spec habit approved for whole-spec delivery (`planner.md`, Delivery shape) is one
-delivery. Use the canonical whole-spec start instruction in `AGENTS.md`, How to start.
-
-The Steps below apply to it as to a ticket, with these differences:
-
-- **Claim** under `issue-tracker.md`, Tickets.
-- **Build** with `implement-spec`: subagents build the tickets, each in its own worktree, in
-  the Builder's role, which its task names. Their work merges onto one integration branch,
-  the Builder's own branch from step 3, and only that branch is pushed.
-- **One PR** closes the spec and its tickets, with a `Closes` line for each. Its tier is the
-  highest tier any part reaches.
-- Each subagent runs only its ticket's focused tests. On each committed integration head,
-  run the union of all tickets' Verification commands, each distinct command once.
-  Self-verification, the evidence comment and every review cover that one PR, against the
-  spec and every ticket.
-- The PR opens at step 7, after self-verification, never earlier as a draft. Where
-  `implement-spec` says otherwise, this section wins.
-- Each ticket stays frozen (Escalations, The ticket must change). Anything the dispatch
-  plan didn't foresee, such as a ticket that should split off, goes back to the Planner
-  (`handoff.md`).
+Before exploring the project, read `domain.md`. Before a mid-session request or final
+handoff, read `handoff.md`.
 
 ## Steps
 
-1. **Read** `AGENTS.md`, this file, `review.md`, the ticket and its spec, and
-   `docs/agents/build.md`.
+1. **Read** `AGENTS.md`, this file, all of `review.md`,
+   [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules),
+   `docs/agents/build.md`, the ticket and its spec if it has one.
 2. **Claim** under `issue-tracker.md`, Tickets.
-   For a results-comment ticket, continue with Results-comment tickets above and stop
+   For a results-comment ticket, continue with Results-comment tickets below and stop
    these steps here. The remaining steps are for PR delivery.
 3. **Worktree**: your own, on a new branch from the latest `origin` default branch:
    `git fetch origin`, then
@@ -95,7 +38,7 @@ The Steps below apply to it as to a ticket, with these differences:
 7. **Open the PR**: push, title the PR as step 5 says, then fill
    `.github/PULL_REQUEST_TEMPLATE.md`, which wins over `pr`'s shape, writing Summary and
    Merge Danger with `pr`, and the `Risk:` line (`review.md`, The tier). Post the evidence
-   comment under `review.md`, Evidence comment. For pushes to an existing PR, follow
+   comment under [Evidence comment](#evidence-comment). For pushes to an existing PR, follow
    `review.md`, Rounds, and Syncing and waiting below.
 8. **Review**: from medium, fill the bot slot under `review.md`, Review bots, on every head
    that needs one. Answer findings and run rounds under `review.md`.
@@ -106,77 +49,10 @@ The Steps below apply to it as to a ticket, with these differences:
    hand habit the Reviewer handoff below and wait on the PR. Use the writer selected in
    `review.md`, Merge summary.
 
-## The Reviewer handoff
-
-A start request in `AGENTS.md`'s form (Talking to habit and to other agents):
-
-- **"给 habit"** repeats the ticket's difficulty from the dispatch plan
-  with its reason. For whole-spec delivery, use the spec's dispatch entry.
-  - At high state the vendor constraint from `review.md`, Minimum reviews.
-    List the excluded model vendors from every pushing Builder's marks in the evidence
-    comment, including marks before a takeover. For a missing mark, follow `review.md`,
-    Session marks. At medium, an independent Reviewer may use the same vendor.
-  - Any bot request needed on this head under `review.md`, Review bots. Give habit the
-    command or browser step from the provider's subsection.
-  - For the optional extra, follow `review.md`, The Codex review bot, and record the
-    request and output under Evidence comment.
-- For **"粘贴给 agent"**, use the start instruction in `reviewer.md`, Start.
-
-It is a final handoff (`handoff.md`). Tell habit whether this Builder is waiting on the
-PR or has stopped, and give the applicable return instruction (After merge).
-
-## Syncing and waiting
-
-- **Sync** only on a conflict or habit's request, by merging the default branch in. A pushed
-  branch is never rebased. On a new head follow `review.md`, Rounds, and `AGENTS.md`,
-  From round 2.
-- **PR-body updates**: After pushing to an existing PR, wait for the current head's active
-  `governance-gate` workflow to complete before routine body edits. A passed gate-judgment
-  step alone is insufficient. Batch the routine PR-body edits for that head, then wait for
-  the gate run caused by the edit before handoff. Use that result in the required-check and
-  handoff process; a prior pass does not substitute.
-  Completion need not be success: correct a failed gate input without first obtaining a
-  successful old run. Failures, cancellations and unavailable checks follow the existing
-  repair and escalation rules and `review.md`, Rerun-only passes. This sequence applies to
-  PR-body edits, not ordinary issue or evidence comments; step 7's evidence and review
-  prerequisites still apply. Other actors' concurrent edits can still cause cancellations.
-- **Wait.** For PR waiting and the fallback, follow `AGENTS.md`, How to start. Use a
-  background command or a poll where supported. For the high Builder waiting for merge,
-  follow After merge. For other waits, habit says "continue" to resume.
-
-## Escalations
-
-Stop the affected work. For the escalation message, follow `handoff.md`, Three kinds
-of message. Use the affected PR or ticket.
-
-- **The ticket must change.** A published ticket is frozen. Propose the change on the
-  ticket, and edit it only after habit's agreement is recorded there.
-- **An unforeseen high**: the change turns out high, and the ticket's Risk notes didn't
-  foresee it.
-- **The round cap** (`review.md`, Rounds).
-- **An exhausted bot slot:** follow `review.md`, Review bots, for the tier's substitute
-  or escalation.
-- **An Actions secret** the ticket names is missing, or the work needs one the ticket
-  doesn't name.
-- **Reverting a one-way door.**
-- **A broken gate or CI** blocks every merge, its fix included; a private repository out of
-  Actions minutes is the same case. The recovery: habit disables the Gate ruleset in the
-  browser, merges the fix, and re-enables the ruleset at once. Say that disabling it also
-  lifts deletion protection, the PR requirement and the required checks, while the History
-  ruleset still blocks force-pushes.
-- **A permission is denied.**
-
-## Actions secrets
-
-Before relying on an Actions secret the ticket names, confirm it exists by name with
-`gh secret list`, which shows names only. For the owner action follow `AGENTS.md`, Secrets.
-
 ## After merge
 
 This section applies to PR delivery.
 
-- `Closes` in the delivering PR closes the ticket when habit merges it into the default
-  branch. That merge is the completion record.
 - At medium and high, wait for the PR to merge. At medium, a Builder that cannot wait
   leaves its worktree, and nobody nudges it.
 - At high, when its permitted in-session wait returns, the original Builder must read the
@@ -256,17 +132,55 @@ Run any additional smoke the ticket requires.
   for the go-ahead one step at a time, saying what it does and whether it can be undone. When
   no product smoke ran, say so in the request.
 
-## Closing a spec
+## A direct request
 
-- After closing a results-comment ticket, close its spec if that ticket was its last
-  open sub-issue.
-- A whole-spec PR closes the spec and its tickets (Whole-spec delivery).
-- For an individual ticket PR, add `Closes #<spec>` only if the ticket is its spec's
-  last open sub-issue.
-- If a spec remains open once all its tickets are done, the Planner closes it
-  (`issue-tracker.md`, Sub-issues and blocking).
+For a direct change request with no ticket, apply `AGENTS.md`, How to start. The direct request carries
+no difficulty: its session is already running.
 
-There is no spec-level acceptance.
+- Clarify a vague request with `grilling`.
+- Open an issue quoting habit's request and every clarifying question and answer verbatim,
+  with acceptance criteria that go no further than habit's words, and the Verification the
+  change needs. For a high ticket’s product smoke, follow [After merge, Product smoke](#product-smoke).
+  Build it as your ticket.
+- Work that needs more than one session, a spec or further decisions: hand habit a start
+  request for a Planner instead, and stop. A fresh Builder builds what the Planner produces.
+
+## Results-comment tickets
+
+Apply [Results-comment delivery](issue-tracker.md#results-comment-delivery). After reading
+and claiming (steps 1 and 2), execute the ticket and run its Verification. If it cannot
+complete, follow Escalations.
+
+On completion, post one English results comment answering each acceptance criterion, naming the
+verification run and its result, and stating what was not done. The Secrets rules and the
+ticket's limits on what may leave the machine bind that comment. Then close the ticket as
+completed and follow [Closing a spec](issue-tracker.md#closing-a-spec) for its parent.
+Give habit a Chinese summary in the terminal, as a final handoff (`handoff.md`). Apply the completion-difficulty rule in After merge.
+
+This is Builder execution work, separate from the Planner's wayfinder tickets.
+
+## Whole-spec delivery
+
+A spec habit approved for whole-spec delivery (`planner.md`, Delivery shape) is one
+delivery. Use the canonical whole-spec start instruction in `AGENTS.md`, How to start.
+
+The Steps above apply to it as to a ticket, with these differences:
+
+- **Claim** under `issue-tracker.md`, Tickets.
+- **Build** with `implement-spec`: subagents build the tickets, each in its own worktree, in
+  the Builder's role, which its task names. Their work merges onto one integration branch,
+  the Builder's own branch from step 3, and only that branch is pushed.
+- **One PR**: apply [Closing a spec](issue-tracker.md#closing-a-spec). Its tier is the
+  highest tier any part reaches.
+- Each subagent runs only its ticket's focused tests. On each committed integration head,
+  run the union of all tickets' Verification commands, each distinct command once.
+  Self-verification, the evidence comment and every review cover that one PR. Use the
+  scope in [Closing a spec](issue-tracker.md#closing-a-spec).
+- The PR opens at step 7, after self-verification, never earlier as a draft. Where
+  `implement-spec` says otherwise, this section wins.
+- For each ticket, follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
+  Anything the dispatch plan didn't foresee, such as a ticket that should split off, goes back to the Planner
+  (`handoff.md`).
 
 ## Takeover
 
@@ -298,6 +212,89 @@ A PR by anyone but the repository owner or the agent account fails the governanc
 When habit dispatches you to re-land one, rebuild the change on your own branch with its
 author credited as co-author, at medium or higher, and once your PR is open, close the
 original with a link to it.
+
+## Evidence comment
+
+One PR comment by the Builder, bound to the head it names and updated on every new head:
+
+- the head's full SHA;
+- every session mark of every Builder session that pushed a commit to the PR, at every tier,
+  kept on every head's update ([Session marks](review.md#session-marks));
+- each distinct Verification command and its result from the Builder's full run on this head;
+- for a pure Upgrade, both facts in [the tier definition](review.md#the-tier);
+- for a required check that passed after a repair on this head, the failed run, the
+  repair and why it fixes that check's failure;
+- each required check's rerun-only pass on this head, with the failed run and the cause's open
+  issue, or an explicit statement that there were none;
+- the self-verification subagent's finding count, and how each finding was handled;
+- each bot slot's state on this head, in the [Merge summary’s words](review.md#on-the-pr), and each waiver's link;
+- whether habit requested the optional Codex security review and what it posted;
+- `pr`'s before-and-after evidence.
+
+## The Reviewer handoff
+
+A start request in `AGENTS.md`'s form (Talking to habit and to other agents):
+
+- **"给 habit"** repeats the ticket's difficulty from the dispatch plan
+  with its reason. For whole-spec delivery, use the spec's dispatch entry.
+  - At high state the vendor constraint from `review.md`, Minimum reviews.
+    List the excluded model vendors from every pushing Builder's marks in the evidence
+    comment, including marks before a takeover. For a missing mark, follow `review.md`,
+    Session marks. At medium, an independent Reviewer may use the same vendor.
+  - Any bot request needed on this head under `review.md`, Review bots. Give habit the
+    command or browser step from the provider's subsection.
+  - For the optional extra, follow `review.md`, The Codex review bot, and record the
+    request and output under Evidence comment.
+- For **"粘贴给 agent"**, use the start instruction in `reviewer.md`, Start.
+
+It is a final handoff (`handoff.md`). Tell habit whether this Builder is waiting on the
+PR or has stopped, and give the applicable return instruction (After merge).
+
+## Syncing and waiting
+
+- **Sync** only on a conflict or habit's request, by merging the default branch in. A pushed
+  branch is never rebased. On a new head follow `review.md`, Rounds, and `AGENTS.md`,
+  From round 2.
+- **PR-body updates**: After pushing to an existing PR, wait for the current head's active
+  `governance-gate` workflow to complete before routine body edits. A passed gate-judgment
+  step alone is insufficient. Batch the routine PR-body edits for that head, then wait for
+  the gate run caused by the edit before handoff. Use that result in the required-check and
+  handoff process; a prior pass does not substitute.
+  Completion need not be success: correct a failed gate input without first obtaining a
+  successful old run. Failures, cancellations and unavailable checks follow the existing
+  repair and escalation rules and `review.md`, Rerun-only passes. This sequence applies to
+  PR-body edits, not ordinary issue or evidence comments; step 7's evidence and review
+  prerequisites still apply. Other actors' concurrent edits can still cause cancellations.
+- **Wait.** For PR waiting and the fallback, follow `AGENTS.md`, How to start. Use a
+  background command or a poll where supported. For the high Builder waiting for merge,
+  follow After merge. For other waits, habit says "continue" to resume.
+
+## Escalations
+
+Stop the affected work. For the escalation message, follow `handoff.md`, Three kinds
+of message. Use the affected PR or ticket.
+
+- **The ticket must change.** Stop the affected work and escalate on the ticket. Follow
+  [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
+- **An unforeseen high**: the change turns out high, and the ticket's Risk notes didn't
+  foresee it.
+- **The round cap** (`review.md`, Rounds).
+- **An exhausted bot slot:** follow `review.md`, Review bots, for the tier's substitute
+  or escalation.
+- **An Actions secret** the ticket names is missing, or the work needs one the ticket
+  doesn't name.
+- **Reverting a one-way door.**
+- **A broken gate or CI** blocks every merge, its fix included; a private repository out of
+  Actions minutes is the same case. The recovery: habit disables the Gate ruleset in the
+  browser, merges the fix, and re-enables the ruleset at once. Say that disabling it also
+  lifts deletion protection, the PR requirement and the required checks, while the History
+  ruleset still blocks force-pushes.
+- **A permission is denied.**
+
+## Actions secrets
+
+Before relying on an Actions secret the ticket names, confirm it exists by name with
+`gh secret list`, which shows names only. For the owner action follow `AGENTS.md`, Secrets.
 
 ## Skills this role relies on
 

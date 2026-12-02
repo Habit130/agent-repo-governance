@@ -4,6 +4,7 @@ import re
 
 import machine_support
 from machinelib import SANDBOXES
+from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
 
@@ -39,7 +40,7 @@ OTHER = agent_doc("triage-labels", "## Other labels")
 MERGE_WATCH = Section(".github/governance/merge_watch.py")
 
 ROWS = (
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "10",
         home=(Clause(SPECS, "A spec holds `to-spec`'s sections plus a Delivery section: the shape chosen above, and why."),),
         pointers=(
@@ -58,8 +59,8 @@ ROWS = (
                 "its tickets never take it, and it is dispatched as one entry.",
             ),)),
         ),
-    ),
-    PolicyRow(
+    )),
+    from_version_seven(PolicyRow(
         "13",
         home=(
             Clause(RESULTS, "A ticket whose body carries the exact line `Delivery: results comment, no PR` is a results-comment ticket."),
@@ -102,7 +103,7 @@ ROWS = (
             ("incomplete results", (Clause(RESULTS, "Otherwise, leave the ticket open and stop under Escalations for habit's decision."),)),
             ("wayfinder closure", (Clause(BLOCKING, "A wayfinder ticket is unblocked once every blocker is closed."),)),
         ),
-    ),
+    )),
     PolicyRow(
         "18",
         home=(
@@ -263,7 +264,7 @@ ROWS = (
             )),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "70",
         home=(
             Clause(CATEGORY, "| `bug` | `bug` | Something isn't working |"),
@@ -278,7 +279,7 @@ ROWS = (
             ("ready alone", (Clause(READY, "It authorizes nothing by itself."),)),
             ("dispatched", (Clause(READY, "**Dispatch** is habit naming the ticket in a start instruction, which starts its Builder. No comment marks it, and the Builder's claim follows"),)),
         ),
-    ),
+    )),
 )
 
 

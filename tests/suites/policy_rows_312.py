@@ -1,5 +1,6 @@
 """Rows 05, 09 and 65 from #229, rechecked at 00d80a0 for #312."""
 
+from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
 RISK_TIERS = Section("AGENTS.md", "### Risk tiers")
@@ -42,7 +43,7 @@ ROWS = (
             ),)),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "09",
         home=(
             Clause(
@@ -98,7 +99,7 @@ ROWS = (
                 ),
             )),
         ),
-    ),
+    )),
     PolicyRow(
         "65",
         home=(
