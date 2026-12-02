@@ -114,3 +114,36 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         intro = builder.split("## Steps")[0]
         for name in ("direct request", "results-comment", "whole-spec", "takeover", "pure revert", "outside PR"):
             self.assertIn(name, intro)
+
+    def test_state_roles_cover_the_category_only_exceptions(self):
+        labels = self.text("docs/agents/triage-labels.md")
+        state = self.section("triage-labels", "## State roles")
+        for clause in ("carry only a category label", "Planning issues and issues waiting for an observation",
+                       "Specs split into tickets", "approved for whole-spec delivery keeps `ready-for-agent`",
+                       "its tickets never take it", "Parked tickets", "remove `ready-for-agent`",
+                       "comment stating what would resume them",
+                       "Every other triaged issue carries exactly one category role and one state role"):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, state)
+        self.assertNotIn("Every triaged issue carries exactly", flat(labels))
+        self.assertIn("triage-labels.md#state-roles", self.section("planner", "## Specs"))
+
+    def test_sender_and_target_apply_to_requests_and_handoffs(self):
+        agents = flat(self.text("AGENTS.md"))
+        handoff = self.section("handoff", "## Three kinds of message")
+        self.assertIn("Name sender and target in mid-session requests and final handoffs.", agents)
+        self.assertNotIn("Name sender and target. Follow", agents)
+        self.assertIn("Name sender and target in a mid-session request or final handoff.", handoff)
+        self.assertIn("Ordinary conversation**: discussion, answers, progress. No form.", handoff)
+
+    def test_claude_start_forms(self):
+        start = Section("AGENTS.md", "## How to start").read(self.text("AGENTS.md"))
+        entry = flat(start.split("- **Claude Code**:", 1)[1].split("- **OpenCode**:", 1)[0])
+        translation = flat(self.text(".claude/CLAUDE.md"))
+        self.assertIn("terminal argument without a manual skill", entry)
+        self.assertIn("with `/name`, only a fresh first-message paste is verified", entry)
+        self.assertIn("Without a manual skill invocation, pass the start instruction as a terminal argument", translation)
+        self.assertIn('claude "<start instruction>"', translation)
+        self.assertIn("With a manual skill invocation, type the `/` prefix and paste the whole block once", translation)
+        self.assertIn("Only this fresh-session first message was verified. A terminal argument is unverified", translation)
+        self.assertNotIn("for the copy block and the scope of the first-message observation", translation)

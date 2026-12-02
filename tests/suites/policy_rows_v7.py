@@ -216,11 +216,49 @@ def moved_procedure(row, home, former_file, pointers, items):
                         branches=row.branches + branches)
 
 
+
+STATE = topic("triage-labels", "## State roles")
+READY = topic("triage-labels", "## `ready-for-agent`")
+
+
+def spec_labels(row):
+    return row._replace(
+        home=row.home + (Clause(STATE, "The following issues carry only a category label:"),),
+        pointers=(Clause(READY, "For spec labels, see [State roles](#state-roles). "
+                                "For the dispatch unit, see `planner.md`, Specs."),
+                  Clause(topic("issue-tracker", "## Tickets"), "For the dispatch unit, see `planner.md`, Specs. "
+                         "For spec labels, see [State roles](triage-labels.md#state-roles)."),
+                  Clause(PLANNER_SPECS, "[State roles](triage-labels.md#state-roles)")),
+        red=row.red + (Clause(PLANNER_SPECS, r"remove `ready-for-agent`|it keeps the label"),
+                       Clause(topic("triage-labels"), r"Every triaged issue carries exactly")),
+        branches=(
+            ("separate tickets", (Clause(STATE, "Specs split into tickets lose `ready-for-agent`."),
+                                  Clause(PLANNER_SPECS, "After `to-tickets`, dispatch only the tickets."))),
+            ("approved whole spec", (Clause(STATE, "A spec approved for whole-spec delivery keeps `ready-for-agent`; "
+                                            "its tickets never take it."),
+                                     Clause(PLANNER_SPECS, "Dispatch a spec approved for whole-spec delivery as one entry."))),
+            ("planning and observation", (Clause(STATE, "Planning issues and issues waiting for an observation."),)),
+            ("parked", (Clause(STATE, "Parked tickets: remove `ready-for-agent` and leave a comment "
+                               "stating what would resume them."),)),
+            ("other triaged issues", (Clause(STATE, "Every other triaged issue carries exactly one category role "
+                                             "and one state role."),)),
+        ),
+    )
+
+
 def from_version_seven(original):
     """Keep the released row in its inventory position and select the new home by version."""
     def for_version(version):
         if version < 7:
             return original
+        if original.number == "10":
+            return spec_labels(original)
+        if original.number == "70":
+            return original._replace(home=tuple(
+                Clause(READY, "It marks a ticket or whole spec that habit approved for dispatch. "
+                              "It authorizes nothing by itself.") if item.section == READY else item
+                for item in original.home
+            ))
         if original.number in TICKET_ROWS:
             return TICKET_ROWS[original.number]
         row = original._replace(branches=tuple(

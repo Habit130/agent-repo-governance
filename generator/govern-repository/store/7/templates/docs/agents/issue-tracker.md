@@ -77,8 +77,8 @@ needs a PR read.
 
 ## Tickets
 
-- **Dispatch**: `triage-labels.md`, `ready-for-agent`. For the dispatch unit and spec labels,
-  see `planner.md`, Specs.
+- **Dispatch**: `triage-labels.md`, `ready-for-agent`. For the dispatch unit, see `planner.md`, Specs.
+  For spec labels, see [State roles](triage-labels.md#state-roles).
 - **Claim**: `gh issue edit <n> --repo @@repository@@ --add-assignee @me`. It is the Builder's
   first write, and it posts no comment. An assigned ticket is claimed. A Builder on a
   whole-spec delivery claims the spec and each of its tickets.

@@ -8,7 +8,7 @@ agents, holds the language and the start request; this file builds on it.
 
 ## Three kinds of message
 
-Only the last two have rules.
+Name sender and target in a mid-session request or final handoff.
 
 1. **Ordinary conversation**: discussion, answers, progress. No form.
 2. **A mid-session request**: the session will continue and needs one thing from habit. No

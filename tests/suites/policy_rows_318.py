@@ -40,7 +40,7 @@ OTHER = agent_doc("triage-labels", "## Other labels")
 MERGE_WATCH = Section(".github/governance/merge_watch.py")
 
 ROWS = (
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "10",
         home=(Clause(SPECS, "A spec holds `to-spec`'s sections plus a Delivery section: the shape chosen above, and why."),),
         pointers=(
@@ -59,7 +59,7 @@ ROWS = (
                 "its tickets never take it, and it is dispatched as one entry.",
             ),)),
         ),
-    ),
+    )),
     from_version_seven(PolicyRow(
         "13",
         home=(
@@ -264,7 +264,7 @@ ROWS = (
             )),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "70",
         home=(
             Clause(CATEGORY, "| `bug` | `bug` | Something isn't working |"),
@@ -279,7 +279,7 @@ ROWS = (
             ("ready alone", (Clause(READY, "It authorizes nothing by itself."),)),
             ("dispatched", (Clause(READY, "**Dispatch** is habit naming the ticket in a start instruction, which starts its Builder. No comment marks it, and the Builder's claim follows"),)),
         ),
-    ),
+    )),
 )
 
 

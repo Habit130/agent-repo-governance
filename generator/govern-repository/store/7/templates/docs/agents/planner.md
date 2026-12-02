@@ -45,9 +45,8 @@ Choose it; habit approves it with the spec and tickets.
 ## Specs
 
 - A spec holds `to-spec`'s sections plus a Delivery section: the shape chosen above, and why.
-- After `to-tickets`, remove `ready-for-agent` from the spec; only its tickets are
-  dispatched. A spec approved for whole-spec delivery is the exception: it keeps the label,
-  its tickets never take it, and it is dispatched as one entry.
+- After `to-tickets`, dispatch only the tickets. Dispatch a spec approved for whole-spec
+  delivery as one entry. Apply [State roles](triage-labels.md#state-roles) to the labels.
 - For spec closure, see [Closing a spec](issue-tracker.md#closing-a-spec).
 
 ## Tickets
