@@ -87,7 +87,7 @@
   "test_materialized_version.DraftHandoffRecheck": 24.6,
   "test_materialized_version.DraftPolicyGate": 2.1,
   "test_materialized_version.DraftProtectionAudit": 14.3,
-  "test_materialized_version.DraftSectionPointers": 4.747,
+  "test_materialized_version.DraftSectionPointers": 6.627,
   "test_materialized_version.GeneratedProtectionAudit": 31.8,
   "test_materialized_version.MaterializedVersionOne": 14.8,
   "test_materialized_version.RepositorySectionPointers": 0.556,

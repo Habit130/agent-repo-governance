@@ -129,3 +129,42 @@ class DraftSectionPointers(VersionThreeRendered):
         self.assertEqual(len(failures), 2, failures)
         self.assertTrue(any("missing item 2" in f for f in failures), failures)
         self.assertTrue(any("steps 1 and 7 to 10" in f for f in failures), failures)
+
+    def test_unqualified_step_in_a_named_procedure(self):
+        root = Path(self.dest)
+        with (root / "docs/agents/builder.md").open("a") as f:
+            f.write("\n## First procedure\n\n1. Do it. Repeat step 2.\n\n"
+                    "## Second procedure\n\n1. Start.\n2. Finish.\n")
+        failures = section_failures(root, rendered_paths(root))
+        self.assertTrue(any("builder.md: missing step 2" in f for f in failures), failures)
+
+    def test_coordinated_items_keep_link_scope_and_emphasis_is_not_a_label(self):
+        root = Path(self.dest)
+        with (root / "docs/agents/planner.md").open("a") as f:
+            f.write("\n## Planted checklist\n\n1. Start.\n\n## Elsewhere\n\n2. Finish.\n"
+                    "Use **greeting** in the intro.\n\n"
+                    "Follow [Checklist](#planted-checklist), item 1 and item 2.\n"
+                    "See `planner.md`, Greeting.\n")
+        failures = section_failures(root, rendered_paths(root))
+        self.assertTrue(any("missing item 2" in f for f in failures), failures)
+        self.assertTrue(any("missing Greeting" in f for f in failures), failures)
+
+    def test_parenthetical_title_and_step_after_a_clause(self):
+        root = Path(self.dest)
+        path = root / "AGENTS.md"
+        with path.open("a") as f:
+            f.write("\n- Fixed content (Missing governance section);\nTo finish, step 99 applies.\n")
+        failures = section_failures(root, rendered_paths(root))
+        self.assertTrue(any("missing Missing governance section" in f for f in failures), failures)
+        self.assertTrue(any("missing step 99" in f for f in failures), failures)
+
+    def test_alternate_markdown_link_destinations(self):
+        root = Path(self.dest)
+        with (root / "docs/agents/builder.md").open("a") as f:
+            f.write("\n[Example](<planner.md#missing-angle>).\n"
+                    "See [the plan][dispatch] and [checklist][].\n\n"
+                    "[dispatch]: <planner.md#missing-reference>\n"
+                    "[checklist]: #missing-checklist\n")
+        failures = section_failures(root, rendered_paths(root))
+        for fragment in ("#missing-angle", "#missing-reference", "#missing-checklist"):
+            self.assertTrue(any("missing " + fragment in f for f in failures), failures)

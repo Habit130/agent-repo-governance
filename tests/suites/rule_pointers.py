@@ -103,7 +103,7 @@ class Sections:
             heading = re.match(r"^(#{1,6})\s+(.+?)\s*#*\s*$", line)
             if heading:
                 headings.append((index, len(heading[1]), heading[2]))
-            for bold in re.finditer(r"\*\*([^*]+)\*\*", line):
+            for bold in re.finditer(r"^\s*(?:(?:[-+*]|\d+\.)\s+)?\*\*([^*]+)\*\*", line):
                 indent = len(line) - len(line.lstrip())
                 labels.append((index, indent, bold[1]))
             item = re.match(r"\s*(?:\|\s*)?(\d+)\.\s", line)
@@ -130,6 +130,15 @@ class Sections:
                 anchor = f"{slug}-{suffix}"
             self.anchors[anchor] = target
         self.longest_first = sorted(self.targets, key=len, reverse=True)
+        self.procedures = sorted(
+            (target for target in self.anchors.values()
+             if any(target.start <= number.start < target.end for key in self.targets if key.isdecimal()
+                    for number in self.targets[key])),
+            key=lambda target: target.end - target.start,
+        )
+
+    def procedure_at(self, line):
+        return next((part for part in self.procedures if part.start <= line < part.end), self.whole)
 
     def title_prefix(self, text):
         # A heading can itself contain "and" or "with". Prefer its full spelling,
@@ -146,8 +155,6 @@ class Sections:
 
 
 LINK = re.compile(r"\[[^\]\n]*\]\(([^()\s]+)\)")
-
-
 FILE = re.compile(r"(?<![\w/.-])`?((?:[.\w-]+/)*[\w-]+\.md)`?(?=,|'s |’s )")
 NUMBER = re.compile(r"\b(?:steps?|items?)\s+(\d+(?:\s*(?:to|and|[–-])\s*\d+)*)", re.I)
 # A prose citation can run into another clause without closing punctuation.
@@ -160,17 +167,39 @@ STEP_BEFORE = re.compile(r"\b((?:step|item) (\d+)) (?:of|in) (?:the )?$", re.I)
 ARROW = re.compile(r"(?<!\[)\b([A-Z][a-z]+) → (?=[A-Z])")
 
 
-def references(text, source, indexes):
+DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)")
+REFERENCE_LINK = re.compile(r"\[([^\]\n]+)\](?:\[([^\]\n]*)\])?(?![(:])")
+
+
+def markdown_links(text, lines):
+    for link in LINK.finditer(text):
+        yield link, link[1]
+    definitions = {}
+    for line in lines:
+        match = DEFINITION.match(line)
+        if match:
+            definitions.setdefault(name(match[1]), match[2])
+    if definitions:
+        for link in REFERENCE_LINK.finditer(text):
+            label = name(link[2] or link[1])
+            if label in definitions:
+                yield link, definitions[label]
+
+
+def references(text, lines, source, indexes):
     """Yield the source location, pointer, destination and any following qualifiers."""
     paths = indexes
-    for link in LINK.finditer(text):
-        url = urlsplit(link[1])
+    for link, href in markdown_links(text, lines):
+        url = urlsplit(href.removeprefix("<").removesuffix(">"))
         if url.scheme or url.netloc:
             continue
         path = posixpath.normpath(posixpath.join(posixpath.dirname(source), url.path)) if url.path else source
-        if path in paths or (url.fragment and path.endswith(".md") and
-                             not any(covers(outside, path) for outside in UNROUTED)):
-            yield link.start(), link[0], path, unquote(url.fragment), text[link.end():]
+        tail = text[link.end():]
+        numbered_contract = path.endswith((".py", ".sh")) and NUMBER.match(tail.lstrip(", "))
+        local_fragment = (url.fragment and path.endswith(".md")
+                          and not any(covers(outside, path) for outside in UNROUTED))
+        if path in paths or numbered_contract or local_fragment:
+            yield link.start(), link[0], path, unquote(url.fragment), tail
     for file in FILE.finditer(text):
         candidates = pointer_targets(source, file[1])
         path = next((p for p in candidates if p in paths), None)
@@ -183,21 +212,9 @@ def references(text, source, indexes):
         path = "docs/agents/" + arrow[1].lower() + ".md"
         if path in paths:
             yield arrow.start(), arrow[0], path, "", ", " + text[arrow.end():]
-    # Standalone steps belong to the current procedure. Qualified references
-    # above (including a link or file *after* the number) already have a file.
-    for number in NUMBER.finditer(text):
-        before = text[:number.start()].rstrip()
-        after = text[number.end():]
-        if re.search(r"(?:\.md`?(?:'s|’s)|\.md`?,|\)\s*,|,|and)$", before) or re.match(r" (?:of|in) (?:the )?[`\[]", after):
-            continue
-        path = source
-        if source == "docs/build/live-checks.md":
-            # The embedded owner script refers to the build document's numbered commands.
-            path = "docs/agents/build.md"
-        yield number.start(), "", path, "", ", " + number[0]
     for cue in LOCAL.finditer(text):
         tail = text[cue.end():]
-        if tail.startswith(("Review →",)):
+        if ARROW.match(tail):
             continue
         path = source
         # An unqualified continuation can name the section of the last cited
@@ -209,6 +226,22 @@ def references(text, source, indexes):
             if "\n" not in context:
                 path = next((p for p in pointer_targets(source, last[1]) if p in paths), source)
         yield cue.start(), cue[0], path, "", ", " + tail
+    for paren in re.finditer(r"(?<![\]\w])\(([A-Z][\w -]+)\)(?=[.,;:]|\s*\||\s+and\b)", text):
+        if not text[:paren.start()].endswith(("'s form ", "’s form ")):
+            yield paren.start(), "(", source, "", ", " + paren[1] + ")"
+    # Standalone steps belong to the current procedure. Qualified references
+    # above (including a link or file *after* the number) already have a file.
+    for number in NUMBER.finditer(text):
+        after = text[number.end():]
+        if re.match(r" (?:of|in) (?:the )?[`\[]", after):
+            continue
+        path = source
+        if source == "docs/build/live-checks.md":
+            paragraph = text[text.rfind("\n", 0, number.start()) + 1:].split("\n", 1)[0]
+            if "/bin/bash -n" in paragraph:
+                # This discussion of shell syntax checking cites the build commands.
+                path = "docs/agents/build.md"
+        yield number.start(), "", path, "", ", " + number[0]
 
 
 def qualifiers(tail, index):
@@ -261,22 +294,42 @@ def section_failures(root, paths):
             parts.append(part)
             offset += len(part)
         text = "".join(parts)
-        for start, pointer, path, anchor, tail in references(text, source, indexes):
-            where = f"{source}:{bisect_right(starts, start)}"
+        consumed_numbers = set()
+        for start, pointer, path, anchor, tail in references(text, lines, source, indexes):
+            line = bisect_right(starts, start) - 1
+            where = f"{source}:{line + 1}"
+            standalone_number = not pointer
+            if standalone_number and start in consumed_numbers:
+                continue
             if path not in indexes:
+                if path.endswith((".py", ".sh")):
+                    # A link to an external contract can explicitly own a trailing step.
+                    number = re.match(r",\s*(" + NUMBER.pattern + ")", tail, re.I)
+                    if number:
+                        consumed_numbers.add(start + len(pointer) + number.start(1))
+                    continue
                 failures.append(f"{where}: {pointer} → {path}: missing file")
                 continue
             index = indexes[path]
-            parent = index.whole
+            parent = index.procedure_at(line) if standalone_number and path == source else index.whole
+            cursor = start + len(pointer)
             if anchor:
                 parent = index.anchors.get(anchor)
                 if parent is None:
                     failures.append(f"{where}: {pointer} → {path}: missing #{anchor}")
                     continue
+            peers = parent
             for separator, literal, names in qualifiers(tail, index):
-                pointer += (separator if pointer and not pointer.endswith(" ") else "") + literal
+                pointer += (separator if pointer and not pointer.endswith((" ", "(")) else "") + literal
                 if separator.strip() == "and":
-                    parent = index.whole
+                    parent = peers
+                else:
+                    peers = parent
+                literal_start = text.find(literal, cursor)
+                if literal_start >= 0:
+                    if NUMBER.fullmatch(literal):
+                        consumed_numbers.add(literal_start)
+                    cursor = literal_start + len(literal)
                 if parent == index.whole and literal.lower().startswith("step"):
                     parent = index.find("Steps", parent) or parent
                 matches = [index.find(title, parent) for title in names]
