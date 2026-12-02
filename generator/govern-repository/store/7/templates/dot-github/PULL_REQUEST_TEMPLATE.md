@@ -5,15 +5,16 @@ Closes #<ticket>
 Risk: <low|medium|high> — <reason>
 
 <!-- Fill this body as builder.md, step 7, says.
-- Closes: one line per issue this PR closes, its ticket and, when builder.md's Closing a
-  spec says so, the spec. A Planner's docs PR closes none and names its spec or map instead.
+- Closes: one line per issue this PR closes, including its ticket and any others under
+  [Closing a spec](../docs/agents/issue-tracker.md#closing-a-spec). A Planner's docs PR closes
+  none and names its spec or map instead.
 - The risk line: the effective tier, an em dash with a space on each side, then the reason
   (review.md, The tier). The governance gate reads every line, comments included, that
   starts with the word Risk or Reverts and a colon, so keep this risk line the only one.
 - A pure revert only: on its own line after the risk line, add the word Reverts, a colon, a
   space and the full SHA of the squash commit it undoes (builder.md, Pure reverts).
-- The evidence and the Merge summary are their own PR comments, not part of this body
-  (review.md). -->
+- Post the [evidence comment](../docs/agents/builder.md#evidence-comment) and the
+  [Merge summary](../docs/agents/review.md#merge-summary) as separate PR comments. -->
 
 ## Summary
 

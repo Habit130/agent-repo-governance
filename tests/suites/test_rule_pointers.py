@@ -59,10 +59,10 @@ class DraftSectionPointers(VersionThreeRendered):
         root = Path(self.dest)
         path = root / "docs/agents/builder.md"
         with path.open("a") as f:
-            f.write("\nFollow Missing handoff.\n\nSee step 99 of `planner.md`, Running retro.\n")
+            f.write("\nFollow Missing handoff.\n\nSee step 99 of `class-retro.md`, Running retro.\n")
         messages = "\n".join(section_failures(root, rendered_paths(root)))
         self.assertIn("builder.md: missing Missing handoff", messages)
-        self.assertIn("planner.md: missing step 99", messages)
+        self.assertIn("class-retro.md: missing step 99", messages)
 
     def test_table_rejects_a_restatement_and_an_unstated_change(self):
         from condition_table import condition_failures

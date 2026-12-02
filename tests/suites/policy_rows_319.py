@@ -1,5 +1,6 @@
 """Planner rows 11, 14, 15, 45 and 63 from #229, rechecked at 00d80a0."""
 
+from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
 START = Section("AGENTS.md", "## How to start")
@@ -88,7 +89,7 @@ ROWS = (
             ("ordinary ticket", (Clause(START, "```text Role: Builder. Ticket: #<n>. Skills: tdd. ```"),)),
         ),
     ),
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "14",
         home=(Clause(CLOSING_SPEC, "There is no spec-level acceptance."),),
         pointers=(
@@ -115,8 +116,8 @@ ROWS = (
                 CLOSING_SPEC, "If a spec remains open once all its tickets are done, the Planner closes it (`issue-tracker.md`, Sub-issues and blocking).",
             ),)),
         ),
-    ),
-    PolicyRow(
+    )),
+    from_version_seven(PolicyRow(
         "15",
         home=(Clause(BUILDER_ESCALATIONS, "A published ticket is frozen."),),
         pointers=(
@@ -136,9 +137,9 @@ ROWS = (
                 BUILDER_ESCALATIONS, "edit it only after habit's agreement is recorded there.",
             ),)),
         ),
-    ),
+    )),
     one_way_doors,
-    PolicyRow(
+    from_version_seven(PolicyRow(
         "63",
         home=(
             Clause(
@@ -166,5 +167,5 @@ ROWS = (
                 Clause(RUNNING_RETRO, "4. Close the record, quoting habit's decision."),
             )),
         ),
-    ),
+    )),
 )

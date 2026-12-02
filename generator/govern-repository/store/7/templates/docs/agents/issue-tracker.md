@@ -73,9 +73,7 @@ needs a PR read.
   `gh issue create`, or `gh issue edit <n> --repo @@repository@@ --add-blocked-by <blocker>`
   (`--remove-blocked-by` to undo) on an existing issue.
 - **Read both**: `gh issue view <n> --repo @@repository@@ --json parent,subIssues,blockedBy,blocking`.
-  A ticket is unblocked once every blocker under `blockedBy` is done. For each blocker,
-  follow `builder.md`, Results-comment tickets for results-comment delivery and After merge
-  for PR delivery. A wayfinder ticket is unblocked once every blocker is closed.
+  For blocker completion, see [Completion and blockers](#completion-and-blockers).
 
 ## Tickets
 
@@ -83,13 +81,57 @@ needs a PR read.
   see `planner.md`, Specs.
 - **Claim**: `gh issue edit <n> --repo @@repository@@ --add-assignee @me`. It is the Builder's
   first write, and it posts no comment. An assigned ticket is claimed. A Builder on a
-  whole-spec delivery claims the spec and each of its tickets (`builder.md`).
-- **Ticket changes.** For changes to a published ticket, see `builder.md`, Escalations,
-  The ticket must change. A ticket carries no digests or contract versions, since GitHub
-  keeps the body's edit history. Evidence and records go in comments.
-- **Closing**: results-comment tickets follow `builder.md`, Results-comment tickets.
-  For PR delivery, a PR's `Closes #<n>` lines close those issues when habit merges it
-  (`.github/PULL_REQUEST_TEMPLATE.md`).
+  whole-spec delivery claims the spec and each of its tickets.
+
+## Ticket and spec rules
+
+### Changing a published ticket
+
+A published ticket is frozen. Propose the change on the ticket, and edit it only after
+habit's agreement is recorded there. A ticket carries no digests or contract versions, since
+GitHub keeps the body's edit history. Evidence and records go in comments.
+
+### Results-comment delivery
+
+A ticket whose body carries the exact line `Delivery: results comment, no PR` is a
+results-comment ticket. habit approves this delivery by approving the ticket; there is no
+separate label or approval record. A ticket without the line follows the PR path.
+A Builder cannot choose this delivery: adding the line to a frozen ticket requires habit's
+recorded agreement (see [Changing a published ticket](#changing-a-published-ticket)).
+Direct requests use the PR path.
+
+The work changes no tracked repository file, creates no branch and pushes nothing. Working
+files stay in ignored local paths or on the tracker. If a repository change becomes
+necessary, stop and escalate as "the ticket must change"; habit decides on a separate
+PR-delivered ticket. No tier, review, evidence comment, Merge summary or after-merge step
+applies to a results-comment ticket.
+
+Completion requires passing Verification and every acceptance criterion met. Otherwise,
+leave the ticket open and stop for habit's decision. The Builder carries out and records
+the result under [Results-comment tickets](builder.md#results-comment-tickets).
+
+### Completion and blockers
+
+A delivering PR's `Closes #<n>` lines close the named issues, including its ticket,
+when habit merges it into the default branch. That merge is the completion record.
+
+A ticket is unblocked once every blocker under `blockedBy` is done. For a PR-delivered
+blocker, check the closing merge and apply [Product smoke](builder.md#product-smoke).
+For a results-comment blocker, check [Results-comment delivery](#results-comment-delivery)
+and the Builder's completion comment and closure. A wayfinder ticket is unblocked once
+every blocker is closed.
+
+### Closing a spec
+
+- After the Builder closes a results-comment ticket, it closes the spec if that ticket was its last
+  open sub-issue.
+- A whole-spec PR covers the spec and every ticket. It closes the spec and its tickets,
+  with a `Closes` line for each.
+- For an individual ticket PR, the Builder adds `Closes #<spec>` only if the ticket is its spec's
+  last open sub-issue.
+- If a spec remains open once all its tickets are done, the Planner closes it.
+
+There is no spec-level acceptance.
 
 ## Pull requests as a triage surface
 

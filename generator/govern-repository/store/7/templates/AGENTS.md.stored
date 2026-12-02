@@ -80,7 +80,7 @@ tickets); reviews run; habit reads Merge summary and uses its pinned merge comma
 - Preserve others' branches, worktrees and uncommitted changes.
 - **Planner**: tracker writes; only `GLOSSARY.md` and ADRs in its own docs PR; never product code.
 - **Builder**: one ticket or approved whole-spec delivery per fresh session, branch and PR,
-  except Results-comment tickets (`builder.md`). Ticket edits need habit's recorded agreement.
+  except results-comment delivery (`issue-tracker.md`, Results-comment delivery). Ticket edits need habit's recorded agreement.
 - **Reviewer**: high, or medium as a bot substitute or when required alongside a bot
   (`review.md`, Review bots). Separate context. No pushes or PR, ticket or label edits.
 
