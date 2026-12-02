@@ -205,7 +205,7 @@ This section applies to PR delivery.
   required review's result, the Comment review and `Reviewer` status when a Reviewer ran,
   and the Merge summary. Report only what that reading shows. If required evidence is
   missing, report the gap and escalate.
-- After the confirmed merge, finish the product checks below before removing your worktree.
+- After the confirmed merge and any required product checks, remove your worktree.
 
 ### Product smoke
 

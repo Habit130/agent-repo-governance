@@ -49,7 +49,7 @@ class VersionSevenProductSmoke(VersionThreeRendered):
         path = "docs/agents/builder.md"
         after_merge = Section(path, "## After merge").read(self.text(path))
         general, heading, smoke = after_merge.partition("\n### Product smoke\n")
-        cleanup = "After the confirmed merge, finish the product checks below before removing your worktree."
+        cleanup = "After the confirmed merge and any required product checks, remove your worktree."
         with self.subTest("cleanup applies to every PR delivery"):
             self.assertTrue(heading, "Missing Product smoke subsection under After merge")
             self.assertIn(cleanup, general)
