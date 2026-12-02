@@ -7,6 +7,7 @@ its module. Shared rendering setup and checks live in materialized_version_suppo
 import unittest
 
 from protection_audit_cases import GeneratedProtectionAudit
+from test_rule_pointers import DraftSectionPointers, RepositorySectionPointers
 from test_gate_identity_invariant import DraftGateIdentity
 
 from test_materialized_version_one import (
@@ -39,7 +40,7 @@ from test_materialized_version_five import (
     VersionFivePureRevert,
 )
 
-from test_materialized_version_six import DraftPolicyGate, VersionSixPolicy
+from test_materialized_version_six import DraftConditionTable, DraftPolicyGate, VersionSixPolicy
 from test_materialized_version_six_antigravity import VersionSixAntigravityApp
 from test_materialized_version_six_checks import DraftProtectionAudit, VersionSixProtectionAudit
 from test_materialized_version_six_handoff import DraftHandoffRecheck, VersionSixHandoffRecheck

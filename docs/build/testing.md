@@ -77,6 +77,37 @@ the newest released version also runs against the draft through `draft_counterpa
 `draft-coverage`); a draft change meant to change behavior updates its counterpart's expectation
 rather than the frozen released case, and the version's change note records it.
 
+### Condition rows and section pointers
+
+The `materialized-version` suite renders the current draft and checks every shared
+condition against its table. Each row names the complete statement, its pointers, the
+old text forbidden at those locations and the branches that must still be present.
+Failures identify the row, role, file and section. The released v6 check uses the same
+table with its original expectations.
+
+An unchanged row is a `PolicyRow` in the existing row modules. For an intended change,
+make that row a function of the version and keep it in its place in `ROWS`. Keep its old
+expectations for earlier versions and select the approved change from its first version
+onward. Row 45 in `policy_rows_319.py` shows how a single branch changed for ticket #383.
+A copied later draft inherits that branch. There is no per-draft class or registration.
+
+The section check extends file routing with two independent target inventories. One reads
+the draft's rendered Markdown (including the PR template), script comments and docstrings,
+and workflow comments. The other reads the adopted AGENTS and Claude Code instructions,
+agent topics and build references. Links resolve relative to their source. Prose citations
+use the file-pointer conventions. Headings, bold labels and numbered items come from the
+target text. A nested reference must resolve inside its named section. Code examples do
+not supply pointers or targets. A failure identifies the source line, pointer and missing
+target. Links outside the checked set and implicit descriptions without a named destination
+are outside this check. A standalone parenthetical shaped like a section title is read
+as a local citation, even when its author intended an aside. An acronym such as “(CI)”
+is ignored. The version-1 file-pointer checks still run independently.
+
+Both draft checks follow the store's release state. A store with no draft skips them.
+The `draft-coverage` suite copies a store through a release, checks the next draft,
+plants failures there and checks an all-released copy. The adopted-document check runs
+regardless of whether the store has a draft.
+
 ### Suite index
 
 `SUITES` in `tests/run.py` names each suite, its module under `tests/suites/` and its job.
