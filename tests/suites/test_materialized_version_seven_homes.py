@@ -120,6 +120,25 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertIn("Only this fresh-session first message was verified. A terminal argument is unverified", translation)
         self.assertNotIn("for the copy block and the scope of the first-message observation", translation)
 
+    def test_manual_invocations_by_harness(self):
+        start = Section("AGENTS.md", "## How to start").read(self.text("AGENTS.md"))
+        for harness, invocation in (
+            ("Claude Code", "terminal argument without a manual skill; with `/name`, only a fresh "
+                           "first-message paste is verified"),
+            ("OpenCode", '`opencode --prompt "<start instruction>"`; skills use `@name`. One paste is unverified.'),
+            ("deepseekharness", "desktop session's first message or `dsh --profile headless \"<start instruction>\"`; "
+                                "skills use `/name`. habit picks the sandbox. One paste is unverified."),
+            ("Codex harness", "first message of a Local-mode app chat in the repository directory, never Worktree "
+                              "mode; skills use `$name` in both the app and the CLI. One paste of the prefixed "
+                              "invocation and role was verified as a fresh Local-mode app chat's first message. "
+                              "CLI one paste is unverified."),
+            ("Antigravity app", "Send the start block first. One `/name` paste is verified as a fresh chat's "
+                                "first message."),
+        ):
+            with self.subTest(harness=harness):
+                entry = start.split("- **" + harness + "**:", 1)[1].split("\n- **", 1)[0]
+                self.assertIn(invocation, flat(entry))
+
     def test_topic_index_points_directly_to_each_procedure(self):
         index = Section("AGENTS.md", "## Where to find more").read(self.text("AGENTS.md"))
         for subject, file in (("dispatch plans", "planner"), ("retro", "class-retro"),
