@@ -162,8 +162,8 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
 
 def readable_actor(actor):
     """GitHub may leave actor_id null for some actor types, but never the type or the mode."""
-    return (isinstance(actor, dict) and isinstance(actor.get("actor_type"), str)
-            and isinstance(actor.get("bypass_mode"), str))
+    return isinstance(actor, dict) and all(isinstance(actor.get(key), str) and actor[key]
+                                           for key in ("actor_type", "bypass_mode"))
 
 
 def check_bypass(name, ruleset_id, path, private, hidden_membership):

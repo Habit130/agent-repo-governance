@@ -267,6 +267,7 @@ def bypass_cases():
         ("Merge", [], False),
         ("Merge", ["x"], True),
         ("Merge", [dict(admin, actor_type=None)], True),
+        ("Merge", [dict(admin, bypass_mode="")], True),
         ("Merge", [{key: value for key, value in admin.items() if key != "bypass_mode"}], True),
         ("Merge", [dict(admin, bypass_mode="pull_request")], False),
         ("Merge", [dict(admin, actor_id="5")], False),
