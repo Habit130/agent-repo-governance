@@ -251,8 +251,8 @@ def bypass_cases():
         label = f"{name} #{RULESET_IDS[name]}: current_user_can_bypass"
         yield f"{name} unreadable detail", agent, name, label, True
         for state, view in (("omitted", agent), ("null", null_actors)):
-            for value in ("always", "pull_request", None, True, REMOVE):
-                unread = not isinstance(value, str)
+            for value in ("always", "pull_request", "", None, True, REMOVE):
+                unread = not isinstance(value, str) or not value
                 case, changed, diagnostic = changed_field(view, (name, "current_user_can_bypass"), value,
                                                           label + (" unreadable" if unread else " "))
                 decision = "missing" if value is REMOVE else repr(value)
@@ -266,6 +266,8 @@ def bypass_cases():
         ("Gate", "x", True),
         ("Merge", [], False),
         ("Merge", ["x"], True),
+        ("Merge", [dict(admin, actor_type=None)], True),
+        ("Merge", [{key: value for key, value in admin.items() if key != "bypass_mode"}], True),
         ("Merge", [dict(admin, bypass_mode="pull_request")], False),
         ("Merge", [dict(admin, actor_id="5")], False),
         ("Merge", [admin, other], False),

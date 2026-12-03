@@ -160,6 +160,12 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
     return not missing and required
 
 
+def readable_actor(actor):
+    """GitHub may leave actor_id null for some actor types, but never the type or the mode."""
+    return (isinstance(actor, dict) and isinstance(actor.get("actor_type"), str)
+            and isinstance(actor.get("bypass_mode"), str))
+
+
 def check_bypass(name, ruleset_id, path, private, hidden_membership):
     label = "%s #%d" % (name, ruleset_id)
     try:
@@ -169,7 +175,7 @@ def check_bypass(name, ruleset_id, path, private, hidden_membership):
         return False
 
     decision = detail.get("current_user_can_bypass")
-    if not isinstance(decision, str):
+    if not isinstance(decision, str) or not decision:
         print("%s: current_user_can_bypass unreadable (%s)%s" % (label, shown(detail, "current_user_can_bypass"), RETRY))
     elif decision != "never":
         print("%s: current_user_can_bypass %r (expected 'never')%s" % (label, decision, BYPASS))
@@ -178,7 +184,7 @@ def check_bypass(name, ruleset_id, path, private, hidden_membership):
     actors_match = True
     if actors is None:
         hidden_membership.add(name)
-    elif not isinstance(actors, list) or not all(isinstance(actor, dict) for actor in actors):
+    elif not isinstance(actors, list) or not all(readable_actor(actor) for actor in actors):
         print("%s: bypass_actors unreadable (%s)%s" % (label, json.dumps(actors), RETRY))
         actors_match = False
     else:
