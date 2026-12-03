@@ -15,7 +15,8 @@ WRITER = Section(REVIEW, "## Merge summary")
 # Each replacement is a pointer whose context changed when the four sections moved.
 POINTERS = (
     ("in Rerun-only passes", "in [Rerun-only passes](review.md#rerun-only-passes)"),
-    ("(Review bots)", "([Review bots](review.md#review-bots))"),
+    ("(Review bots)", "([Review bots](review-bots.md))"),
+    ("(`builder.md`, After merge)", "([After merge](after-merge.md))"),
     ("(Waivers)", "([Waivers](review.md#waivers))"),
     ("follow Rounds", "follow [Rounds](review.md#rounds)"),
     ("(Minimum reviews)", "([Minimum reviews](review.md#minimum-reviews))"),
@@ -72,7 +73,7 @@ PROCEDURE_POINTERS = {
         Clause(topic("reviewer", "## Outputs"), "[Checks first](merge-summary.md#checks-first)"),
     ),
     "On the PR": (
-        Clause(topic("review", "## Review bots"), "[On the PR](merge-summary.md#on-the-pr)"),
+        Clause(Section("docs/agents/review-bots.md", "# Review bots"), "[On the PR](merge-summary.md#on-the-pr)"),
         Clause(topic("reviewer", "## Steps"), "decision under `merge-summary.md`, On the PR."),
         Clause(topic("builder", "## Evidence comment"), "[Merge summary’s words](merge-summary.md#on-the-pr)"),
         Clause(topic("issue-tracker", "### Format"), "[Merge summary kind](merge-summary.md#on-the-pr)"),

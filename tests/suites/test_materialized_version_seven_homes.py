@@ -202,17 +202,74 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             ("planner", "## The docs PR", "the Planner in the Builder's place"),
             ("reviewer", "## Outputs", "**Final handoff.**"),
             ("review", "## Waivers", "**A waived Reviewer session.**"),
-            ("review", "## Review bots", "**No bot left at medium.**"),
+            ("review-bots", "# Review bots", "**No bot left at medium.**"),
         ):
             with self.subTest(role=role, step=step):
                 text = self.section(role, section).split(step, 1)[1].split(" - **", 1)[0]
                 self.assertIn("read [Merge summary](merge-summary.md)", text)
-        self.assertIn("Then, at high or at medium when a Reviewer is required (`review.md`, Review bots), "
+        self.assertIn("Then, at high or at medium when a Reviewer is required ([Review bots](review-bots.md)), "
                       "hand habit the Reviewer handoff below and wait on the PR.", self.section("builder", "## Steps"))
         writers = self.section("review", "## Merge summary")
         self.assertIn("Written by the Builder at low and medium, after the last clear review; when a Reviewer ran "
                       "at medium, that Reviewer writes it. At high the Reviewer writes the high-risk report, or "
                       "the Builder does when habit waived the Reviewer session", writers)
+
+    def test_on_demand_topics_are_fixed_indexed_and_gone_from_their_old_files(self):
+        manifest = json.loads((Path(support.REAL_STORE) / "7/manifest.json").read_text())
+        index = Section("AGENTS.md", "## Where to find more").read(self.text("AGENTS.md"))
+        notice = self.text("docs/agents/review.md").splitlines()[0]
+        for path, title, sections in (
+            ("docs/agents/after-merge.md", "After merge", ("Product smoke",)),
+            ("docs/agents/review-bots.md", "Review bots", ("The Codex review bot", "Copilot code review")),
+        ):
+            with self.subTest(path=path):
+                self.assertIn({"path": path, "class": "fixed", "mode": "100644"}, manifest["templates"])
+                text = self.text(path)
+                self.assertEqual(text.splitlines()[0], notice)
+                self.assertEqual(re.findall(r"(?m)^#+ .+$", text), ["# " + title] + ["## " + s for s in sections])
+                rows = [line for line in index.splitlines() if f"`{path}`" in line]
+                self.assertEqual(len(rows), 1, rows)
+        review = self.text("docs/agents/review.md")
+        for heading in ("Review bots", "The Codex review bot", "Copilot code review"):
+            with self.subTest(heading=heading):
+                self.assertNotRegex(review, r"(?m)^#+ " + heading + "$")
+        self.assertNotRegex(self.text("docs/agents/builder.md"), r"(?m)^#+ Product smoke$")
+        self.assertIn("For PR delivery, read [After merge](after-merge.md) before handing over.",
+                      self.section("builder", "## After merge"))
+
+    def test_callers_point_directly_to_the_on_demand_topics(self):
+        for file, heading, pointer in (
+            ("builder", "## After merge", "[After merge](after-merge.md)"),
+            ("builder", "## A direct request", "[Product smoke](after-merge.md#product-smoke)"),
+            ("planner", "## Tickets", "[Product smoke](after-merge.md#product-smoke)"),
+            ("reviewer", "## Steps", "[Product smoke](after-merge.md#product-smoke)"),
+            ("build", "## Commands", "[Product smoke](after-merge.md#product-smoke)"),
+            ("builder", "## Steps", "fill the bot slot under [Review bots](review-bots.md)"),
+            ("builder", "## The Reviewer handoff", "on this head under [Review bots](review-bots.md)."),
+            ("builder", "## The Reviewer handoff", "[The Codex review bot](review-bots.md#the-codex-review-bot)"),
+            ("reviewer", "## Steps", "declare the exhausted slot under [Review bots](review-bots.md)"),
+            ("review", "## Waivers", "[Copilot condition](review-bots.md#copilot-code-review)"),
+            ("review", "## Minimum reviews", "as [Review bots](review-bots.md) gives it."),
+            ("merge-summary", "## Checks first", "substituted at medium ([Review bots](review-bots.md))"),
+        ):
+            with self.subTest(file=file, heading=heading, pointer=pointer):
+                self.assertIn(pointer, self.section(file, heading))
+
+    def test_a_moved_rule_cannot_stay_behind_in_its_old_file(self):
+        for path, heading, moved, row in (
+            ("docs/agents/builder.md", "## After merge", "Otherwise omit the difficulty.", "20"),
+            ("docs/agents/review.md", "## Review state", "Only habit posts a manual request.", "07"),
+        ):
+            def planted(name):
+                text = self.text(name)
+                if name == path:
+                    return text.replace(heading + "\n", heading + "\n\n" + moved + "\n", 1)
+                return text
+            with self.subTest(path=path):
+                self.assertEqual(condition_failures(self.VERSION, self.text), [])
+                failures = condition_failures(self.VERSION, planted)
+                self.assertTrue(any(f"row {row}, red, {path}, whole file" in failure for failure in failures),
+                                failures)
 
     def test_summary_index_and_format_pointers(self):
         index = self.section("review", "## Minimum reviews")
@@ -245,7 +302,8 @@ class VersionSevenRuleHomes(VersionThreeRendered):
                  "[Rerun-only passes](review.md#rerun-only-passes) and link each cause's open issue in the summary.")
         for path, heading in (("docs/agents/review.md", "## Merge summary"),
                               ("docs/agents/reviewer.md", "## Outputs"),
-                              ("docs/agents/builder.md", "## After merge")):
+                              ("docs/agents/after-merge.md", "# After merge"),
+                              ("docs/agents/review-bots.md", "# Review bots")):
             def planted(name):
                 text = self.text(name)
                 if name == path:

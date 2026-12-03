@@ -40,97 +40,19 @@ handoff, read `handoff.md`.
    Merge Danger with `pr`, and the `Risk:` line (`review.md`, The tier). Post the evidence
    comment under [Evidence comment](#evidence-comment). For pushes to an existing PR, follow
    `review.md`, Rounds, and Syncing and waiting below.
-8. **Review**: from medium, fill the bot slot under `review.md`, Review bots, on every head
+8. **Review**: from medium, fill the bot slot under [Review bots](review-bots.md) on every head
    that needs one. Answer findings and run rounds under `review.md`.
 9. **Hand over**: For the cause issue and merge condition, see `review.md`, Rerun-only passes.
    If you need to file the issue, open it as `needs-triage` and name the check, the failed run
    and how it ended. Record the pass and its issue in the evidence comment. Then, at high
-   or at medium when a Reviewer is required (`review.md`, Review bots),
+   or at medium when a Reviewer is required ([Review bots](review-bots.md)),
    hand habit the Reviewer handoff below and wait on the PR. Use the writer selected in
    `review.md`, Merge summary. If selected, first read [Merge summary](merge-summary.md).
 
 ## After merge
 
-This section applies to PR delivery.
-
-- At medium and high, wait for the PR to merge. At medium, a Builder that cannot wait
-  leaves its worktree, and nobody nudges it.
-- At high, when its permitted in-session wait returns, the original Builder must read the
-  intended repository and PR number on GitHub. For a PR closed without merge, an unrelated
-  event or a mismatched identity, report the discrepancy and stop.
-  - If the PR is open, check the current head for findings awaiting a required Builder
-    answer. Include Nits even when the `Reviewer` status is successful.
-    - For each missing answer, follow [Answering findings](review.md#answering-findings).
-      After a repair push, follow [Rounds](review.md#rounds) on the new head.
-    - When every required answer is present on the current head, resume the merge wait
-      where supported without replying again.
-  - If GitHub shows a merge, confirm that habit merged it into the intended default
-    branch, the full PR head SHA at merge matches the reviewed head pinned for habit,
-    and GitHub identifies the resulting squash commit. Only then begin verification
-    without another message from habit.
-- If that wait is unsupported or interrupted, or the GitHub read is inconclusive,
-  say what evidence is pending, keep your worktree and stop. To resume,
-  habit may say “继续” (continue) in the original Builder chat. On return, repeat the
-  same GitHub checks, including the open-PR branch. Other sessions leave that chat and
-  its worktree alone. Never ask habit to return just for cleanup.
-- The after-merge report is a final handoff (`handoff.md`). It reports this delivery only;
-  what is dispatched next is the Planner's dispatch plan. When the dispatch plan gave a
-  difficulty and the actual difficulty differed, say so in one sentence. Otherwise omit
-  the difficulty.
-- Before any after-merge report, reread from GitHub, for the PR's exact head at merge: each
-  required review's result, the Comment review and `Reviewer` status when a Reviewer ran,
-  and the Merge summary. Report only what that reading shows. If required evidence is
-  missing, report the gap and escalate.
-- After the confirmed merge and any required product checks, remove your worktree.
-
-### Product smoke
-
-**Runnable product** means anything the repository can build, run, test, publish or deploy.
-Examples include a page that opens directly, helper scripts, an empty project skeleton,
-and build or deployment configuration. Treat a submodule and any unclear or unreadable
-content as runnable. Exclude harness configuration and the governance scripts and workflows
-the generator wrote. A README, agent instructions and Git configuration alone have no runnable
-product. Documents, images or notes alone can stay that way indefinitely if they have no
-build or publishing step. Missing CI, run instructions or test commands do not establish this.
-
-**Before merge.** At every tier, use default-branch product build or test CI when it exists.
-Without that CI, state its absence. Below high, run any smoke the ticket requires. At high
-the ticket writer (the Builder for a direct request) records the choice before work.
-
-- At high without product CI, choose an executable local smoke in advance for a runnable product.
-- Without product CI, the high ticket may document an exception. Record “not applicable”
-  only if there was no runnable product before the change and it adds none. List the contents
-  by category and explain why none can run. If a product is discovered
-  before merge, follow Escalations, The ticket must change, before continuing.
-- At every tier, the first PR to add a runnable product records working run and check
-  commands in the build document, replacing the no-product line if present. Adding CI is
-  optional. At high without product CI, its ticket chooses a local smoke in advance.
-
-**Choosing a local smoke.** Every smoke, including one habit names, must build, run or test
-the product and obey the repository’s command prohibitions. With no existing check command,
-propose a specific command, its prerequisites and success criterion. Explain in Chinese what
-it proves and what it leaves untested, and get habit’s confirmation. If no command can be
-proposed, stop and say what is missing. A document or governance comparison may run
-separately and does not count as product smoke.
-
-**After merge.** Choosing a smoke does not establish a pass. Check the actual squash commit.
-Run any additional smoke the ticket requires.
-
-- If the ticket recorded “not applicable”, inspect that commit again. If there is still no
-  runnable product, record “not applicable”, never “passed”. If a product has arrived, require
-  its default-branch product CI to pass on that commit. Without that CI, propose a local smoke,
-  get habit’s confirmation and run it on that commit.
-- For other tickets, require the qualifying CI run to pass on the squash commit. In its
-  absence, run the predetermined local smoke there. Below high, if neither applies, report
-  the absence of product CI.
-- A failing product CI run is failed smoke. Governance audits (the gate and Merge watch), PR CI
-  and a Release dispatch cannot verify the product. If required smoke fails or cannot run,
-  record the result, escalate and leave delivery incomplete. A red default-branch run also gets
-  a miss record (`issue-tracker.md`), then a ticket or a revert.
-- At high, hand over the owner script when called for or request a one-way-door step only
-  after required smoke passes or the squash check confirms “not applicable”. Ask habit
-  for the go-ahead one step at a time, saying what it does and whether it can be undone. When
-  no product smoke ran, say so in the request.
+For PR delivery, read [After merge](after-merge.md) before handing over. It covers the merge
+wait, the after-merge report and product smoke.
 
 ## A direct request
 
@@ -140,7 +62,7 @@ no difficulty: its session is already running.
 - Clarify a vague request with `grilling`.
 - Open an issue quoting habit's request and every clarifying question and answer verbatim,
   with acceptance criteria that go no further than habit's words, and the Verification the
-  change needs. For a high ticket’s product smoke, follow [After merge, Product smoke](#product-smoke).
+  change needs. For a high ticket’s product smoke, follow [Product smoke](after-merge.md#product-smoke).
   Build it as your ticket.
 - Work that needs more than one session, a spec or further decisions: hand habit a start
   request for a Planner instead, and stop. A fresh Builder builds what the Planner produces.
@@ -155,7 +77,7 @@ On completion, post one English results comment answering each acceptance criter
 verification run and its result, and stating what was not done. The Secrets rules and the
 ticket's limits on what may leave the machine bind that comment. Then close the ticket as
 completed and follow [Closing a spec](issue-tracker.md#closing-a-spec) for its parent.
-Give habit a Chinese summary in the terminal, as a final handoff (`handoff.md`). Apply the completion-difficulty rule in After merge.
+Give habit a Chinese summary in the terminal, as a final handoff (`handoff.md`). Apply the completion-difficulty rule in [After merge](after-merge.md).
 
 This is Builder execution work, separate from the Planner's wayfinder tickets.
 
@@ -242,14 +164,14 @@ A start request in `AGENTS.md`'s form (Talking to habit and to other agents):
     List the excluded model vendors from every pushing Builder's marks in the evidence
     comment, including marks before a takeover. For a missing mark, follow `review.md`,
     Session marks. At medium, an independent Reviewer may use the same vendor.
-  - Any bot request needed on this head under `review.md`, Review bots. Give habit the
+  - Any bot request needed on this head under [Review bots](review-bots.md). Give habit the
     command or browser step from the provider's subsection.
-  - For the optional extra, follow `review.md`, The Codex review bot, and record the
+  - For the optional extra, follow [The Codex review bot](review-bots.md#the-codex-review-bot), and record the
     request and output under Evidence comment.
 - For **"粘贴给 agent"**, use the start instruction in `reviewer.md`, Start.
 
 It is a final handoff (`handoff.md`). Tell habit whether this Builder is waiting on the
-PR or has stopped, and give the applicable return instruction (After merge).
+PR or has stopped, and give the applicable return instruction ([After merge](after-merge.md)).
 
 ## Syncing and waiting
 
@@ -268,7 +190,7 @@ PR or has stopped, and give the applicable return instruction (After merge).
   prerequisites still apply. Other actors' concurrent edits can still cause cancellations.
 - **Wait.** For PR waiting and the fallback, follow `AGENTS.md`, How to start. Use a
   background command or a poll where supported. For the high Builder waiting for merge,
-  follow After merge. For other waits, habit says "continue" to resume.
+  follow [After merge](after-merge.md). For other waits, habit says "continue" to resume.
 
 ## Escalations
 
@@ -280,7 +202,7 @@ of message. Use the affected PR or ticket.
 - **An unforeseen high**: the change turns out high, and the ticket's Risk notes didn't
   foresee it.
 - **The round cap** (`review.md`, Rounds).
-- **An exhausted bot slot:** follow `review.md`, Review bots, for the tier's substitute
+- **An exhausted bot slot:** follow [Review bots](review-bots.md) for the tier's substitute
   or escalation.
 - **An Actions secret** the ticket names is missing, or the work needs one the ticket
   doesn't name.

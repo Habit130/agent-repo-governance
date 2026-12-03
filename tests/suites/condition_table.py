@@ -9,6 +9,7 @@ from policy_rows_316 import ROWS as ROWS_316
 from policy_rows_317 import ROWS as ROWS_317
 from policy_rows_318 import ROWS as ROWS_318
 from policy_rows_319 import ROWS as ROWS_319
+from policy_rows_on_demand import on_demand_relocations
 from policy_rows_summary import moved_summary_rows
 
 
@@ -23,6 +24,7 @@ def condition_failures(version, read):
     failures = []
     rows = [entry(version) if callable(entry) else entry for entry in ROWS]
     if version >= 7:
+        rows = [on_demand_relocations(row) for row in rows]
         rows.extend(moved_summary_rows(version))
     for row in rows:
         for role, clauses in (("home", row.home), ("pointer", row.pointers), ("red", row.red), *row.branches):

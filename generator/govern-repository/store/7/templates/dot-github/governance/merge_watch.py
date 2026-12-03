@@ -360,7 +360,7 @@ def timestamp(value):
 
 
 # One reader per review bot: whether its review completed on the head, findings or not.
-# Everything specific to a provider lives here (docs/agents/review.md, Review bots).
+# Everything specific to a provider lives here (docs/agents/review-bots.md).
 
 CODEX_LOGIN = "chatgpt-codex-connector[bot]"
 CODEX_MARKER = re.compile(r"<!-- codex-review-state:v1 (\{.*?\}) -->", re.S)
@@ -381,7 +381,9 @@ V5_COMPANION_PATHS = {
 }
 # From version 6, later versions keep this inventory until their manifest adds a fixed file.
 V6_COMPANION_PATHS = V5_COMPANION_PATHS | {".github/governance/handoff_recheck.py", "docs/agents/class-retro.md"}
-V7_COMPANION_PATHS = V6_COMPANION_PATHS | {"docs/agents/merge-summary.md"}
+V7_COMPANION_PATHS = V6_COMPANION_PATHS | {
+    "docs/agents/after-merge.md", "docs/agents/merge-summary.md", "docs/agents/review-bots.md",
+}
 
 
 def companion_paths(version):

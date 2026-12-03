@@ -8,7 +8,7 @@ least medium.
 
 ## Commands
 
-<!-- For product smoke and the first runnable product, follow [After merge, Product smoke](builder.md#product-smoke).
+<!-- For product smoke and the first runnable product, follow [Product smoke](after-merge.md#product-smoke).
      Only at Initialize with confirmed “not applicable”, write this line in place of the table:
      There is no runnable product yet. -->
 

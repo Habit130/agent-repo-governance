@@ -9,7 +9,7 @@ and link each cause's open issue in the summary. For an affected PR, obtain the 
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
 1. Check that each required review and every additional review the summary lists is clear
-   on this head, substituted at medium ([Review bots](review.md#review-bots)), or waived by habit for this head
+   on this head, substituted at medium ([Review bots](review-bots.md)), or waived by habit for this head
    ([Waivers](review.md#waivers)). For a bot declared complete, verify the named provider's completion and
    position in the enabled list. For a clear Reviewer, verify the agent account's successful
    `Reviewer` status. A waiver supports only a waived declaration. Before using it,
@@ -185,7 +185,7 @@ conclusion the summary's first line gives:
 1. **The pinned merge command**, for habit to run:
    `ghm pr merge <n> --admin --squash --match-head-commit <sha>`, with the full head SHA.
    It is the only governed merge path.
-2. **At high**, use the original Builder's wait state (`builder.md`, After merge).
+2. **At high**, use the original Builder's wait state ([After merge](after-merge.md)).
    A waiting Builder needs no reply. If it stopped under the wait fallback, habit may say
    “继续” in that chat for the same checks. If its state is unknown, give both instructions
    conditionally.

@@ -82,7 +82,7 @@ tickets); reviews run; habit reads Merge summary and uses its pinned merge comma
 - **Builder**: one ticket or approved whole-spec delivery per fresh session, branch and PR,
   except `issue-tracker.md`'s Results-comment delivery. Ticket edits need habit's recorded agreement.
 - **Reviewer**: high, or medium as a bot substitute or when required alongside a bot
-  (`review.md`, Review bots). Separate context. No pushes or PR, ticket or label edits.
+  (`review-bots.md`). Separate context. No pushes or PR, ticket or label edits.
 
 ## Talking to habit and to other agents
 
@@ -162,7 +162,7 @@ Highest tier in the change wins.
 ### Findings
 
 - **Important** blocks the merge while open:
-  - a review bot's Important finding (`review.md`, Review bots);
+  - a review bot's Important finding (`review-bots.md`);
   - a security review's HIGH or MEDIUM;
   - a declared tier below what the change warrants;
   - any review or authorization exception broader than its narrowest statement (`review.md`, Exceptions);
@@ -189,10 +189,12 @@ Name each finding's bug class so Builder fixes every instance. At most three Nit
 | --- | --- |
 | Planner: specs, tickets, misses, dispatch plans | `docs/agents/planner.md` |
 | Builder | `docs/agents/builder.md` |
+| After merge, product smoke | `docs/agents/after-merge.md` |
 | Retro | `docs/agents/class-retro.md` |
 | Messages, handoffs | `docs/agents/handoff.md` |
 | Reviewer | `docs/agents/reviewer.md` |
 | Review process | `docs/agents/review.md` |
+| Review bots | `docs/agents/review-bots.md` |
 | Merge summary | `docs/agents/merge-summary.md` |
 | Tracker, claims, miss records | `docs/agents/issue-tracker.md` |
 | Labels | `docs/agents/triage-labels.md` |

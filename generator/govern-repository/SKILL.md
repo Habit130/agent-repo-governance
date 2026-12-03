@@ -67,7 +67,8 @@ in English and no code, diffs or paths. It names its sender and target.
    does not parse. Upgrade and Repair use the version already adopted on the default branch.
    Before rendering, read After merge in `store/<version>/templates/docs/agents/builder.md`
    beside this skill, using that policy version in every PR-producing mode. From version 7,
-   read its Product smoke subsection. Apply that rule when preparing the confirmation.
+   read `store/<version>/templates/docs/agents/after-merge.md` instead, including its Product
+   smoke section. Apply that rule when preparing the confirmation.
    Only version 7 or later permits “not applicable”.
    An earlier policy, including an Upgrade from version 6 to version 7, still requires product
    CI or a local smoke chosen in advance at high.
