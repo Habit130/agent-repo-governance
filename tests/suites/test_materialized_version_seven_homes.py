@@ -108,12 +108,8 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertIn("Name sender and target in a mid-session request or final handoff.", handoff)
         self.assertIn("Ordinary conversation**: discussion, answers, progress. No form.", handoff)
 
-    def test_claude_start_forms(self):
-        start = Section("AGENTS.md", "## How to start").read(self.text("AGENTS.md"))
-        entry = flat(start.split("- **Claude Code**:", 1)[1].split("- **OpenCode**:", 1)[0])
+    def test_claude_start_translation(self):
         translation = flat(self.text(".claude/CLAUDE.md"))
-        self.assertIn("terminal argument without a manual skill", entry)
-        self.assertIn("with `/name`, only a fresh first-message paste is verified", entry)
         self.assertIn("Without a manual skill invocation, pass the start instruction as a terminal argument", translation)
         self.assertIn('claude "<start instruction>"', translation)
         self.assertIn("With a manual skill invocation, type the `/` prefix and paste the whole block once", translation)
@@ -121,23 +117,23 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertNotIn("for the copy block and the scope of the first-message observation", translation)
 
     def test_manual_invocations_by_harness(self):
-        start = Section("AGENTS.md", "## How to start").read(self.text("AGENTS.md"))
-        for harness, invocation in (
-            ("Claude Code", "terminal argument without a manual skill; with `/name`, only a fresh "
-                           "first-message paste is verified"),
-            ("OpenCode", '`opencode --prompt "<start instruction>"`; skills use `@name`. One paste is unverified.'),
-            ("deepseekharness", "desktop session's first message or `dsh --profile headless \"<start instruction>\"`; "
-                                "skills use `/name`. habit picks the sandbox. One paste is unverified."),
-            ("Codex harness", "first message of a Local-mode app chat in the repository directory, never Worktree "
-                              "mode; skills use `$name` in both the app and the CLI. One paste of the prefixed "
-                              "invocation and role was verified as a fresh Local-mode app chat's first message. "
-                              "CLI one paste is unverified."),
-            ("Antigravity app", "Send the start block first. One `/name` paste is verified as a fresh chat's "
-                                "first message."),
-        ):
+        start = Section("AGENTS.md", "## How to start")
+        released = start.read((Path(support.REAL_STORE) / "6/templates/AGENTS.md.stored").read_text())
+        draft = start.read(self.text("AGENTS.md"))
+        for harness in ("Claude Code", "OpenCode", "deepseekharness", "Codex harness", "Antigravity app"):
             with self.subTest(harness=harness):
-                entry = start.split("- **" + harness + "**:", 1)[1].split("\n- **", 1)[0]
-                self.assertIn(invocation, flat(entry))
+                heading = "- **" + harness + "**:"
+                expected = flat(released.split(heading, 1)[1].split("\n- **", 1)[0])
+                if harness == "Claude Code":
+                    expected = ("terminal argument without a manual skill; with `/name`, only a fresh "
+                                "first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).")
+                elif harness == "Antigravity app":
+                    expected = expected.replace(
+                        "The start instruction is the first message; skills use `/name`. One paste is unverified.",
+                        "Send the start block first. Typing `/` then pasting once is verified in a fresh chat.",
+                    )
+                actual = flat(draft.split(heading, 1)[1].split("\n- **", 1)[0])
+                self.assertEqual(actual, expected)
 
     def test_topic_index_points_directly_to_each_procedure(self):
         index = Section("AGENTS.md", "## Where to find more").read(self.text("AGENTS.md"))
