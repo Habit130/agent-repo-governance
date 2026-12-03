@@ -65,11 +65,13 @@ kind. Use `copilot` for 15 minutes, `codex` for the Codex review bot (30 minutes
   and no persistent prefix rule. Name the PR, deadline, GitHub reads and one queued
   notice with resume to this chat in the justification.
 
-Before yielding, check output from the same task for `Armed` with the baseline. A
-completion already present goes through **On entry**. An Antigravity task that exits
-without a completion line supplies no validated event. On a successful exit with no
-line, leave the current registration alone, even if the old task never reached `Armed`.
-End the turn. Codex receives its completion in the queued chat message.
+Stay in the arming turn until the same task prints `Armed` or exits. If the initial
+command returns a running task, poll its output in bounded intervals: use `manage_task`
+status on the original Antigravity handle or read the original Codex terminal. A
+registration nonce alone is insufficient. If an Antigravity completion is already
+present, handle it through **On entry**. If Antigravity exits successfully without a
+completion line, leave the current registration alone and end the turn. Codex receives
+its completion in the queued chat message.
 
 Failed GitHub reads retry at the next interval. If startup reports `Recheck GitHub`,
 reread the PR after `Armed`: activity during failed reads may already be in the baseline.
