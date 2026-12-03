@@ -154,14 +154,22 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             'Use `Workspace="inherit"`, default `Model="inherit"`.',
             "Serialize dependencies and tickets sharing files or exclusive resources.",
             "Use the main Builder's vendor throughout.",
-            "The main Builder integrates local commits.",
-            "Remove only this delivery's worker worktrees.",
+            "For this delivery's workers only, the main Builder merges each branch, removes its worktree, "
+            "then runs `git branch -d <ticket>`.",
             "No native `share` or `branch` workspaces.",
-            "Open only after self-verification.",
+            "this section overrides `implement-spec`.",
+            "Open no PR, even a draft, before self-verification.",
             "habit starts any required Reviewer separately.",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, whole)
+
+        # 'branch' also names ordinary Git branches. Match the native workspace mode separately.
+        procedure = whole.replace("No native `share` or `branch` workspaces.", "", 1).casefold()
+        self.assertNotRegex(procedure, r"\b(swarm|teamwork|dynamic workflows?|run_workflow|remote agents?)\b")
+        native_mode = r"(?:share|branch)"
+        self.assertNotRegex(procedure, rf"""[`'"]{native_mode}[`'"]|\bworkspace\s*[:=]\s*{native_mode}\b"""
+                                       rf"|\bnative {native_mode}\b|\b{native_mode} (?:mode|workspace)s?\b")
 
     def test_topic_index_points_directly_to_each_procedure(self):
         index = Section("AGENTS.md", "## Where to find more").read(self.text("AGENTS.md"))

@@ -40,8 +40,8 @@ TICKET_ROWS = {
         "12",
         home=(Clause(CLOSURE, "A whole-spec PR covers the spec and every ticket."),),
         pointers=(Clause(REVIEW_START, COVERAGE), Clause(REVIEW_STEPS, COVERAGE),
-                  Clause(WHOLE, "Self-verification, the evidence comment and every review cover that one PR. "
-                                "Use the scope in " + CLOSE_LINK)),
+                  Clause(WHOLE, "**One PR**: apply " + CLOSE_LINK + " for scope and closure. "
+                                "Self-verification, the evidence comment and every review cover that one PR.")),
         red=(Clause(REVIEW_START, r"for a whole-spec PR, the spec and every ticket it closes"),
              Clause(REVIEW_STEPS, r"for a whole-spec PR, every ticket's"),
              Clause(WHOLE, r"closes the spec and its tickets|against the spec and every ticket")),
