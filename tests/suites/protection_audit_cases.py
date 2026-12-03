@@ -268,7 +268,7 @@ def bypass_cases():
     deploy_key = {"actor_id": None, "actor_type": "DeployKey", "bypass_mode": "always"}
     org_admin = {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
     # GitHub's bypass-actor schema: actor_type is required and enumerated; Integration,
-    # RepositoryRole, Team and User need an integer actor_id; bypass_mode defaults to always.
+    # RepositoryRole, Team and User need an integer actor_id. Verify the returned mode.
     for name, actors, outcome in (
         ("Gate", [admin], "differs"),
         ("Gate", [org_admin], "differs"),
@@ -283,10 +283,14 @@ def bypass_cases():
         ("Merge", [dict(admin, actor_id="5")], "unreadable"),
         ("Merge", [without(admin, "actor_id")], "unreadable"),
         ("Merge", [dict(admin, actor_id=True)], "unreadable"),
-        ("Merge", [without(admin, "bypass_mode")], None),
+        ("Merge", [without(admin, "bypass_mode")], "unreadable"),
         ("Merge", [deploy_key], "differs"),
+        ("Merge", [without(deploy_key, "actor_id")], "differs"),
         ("Merge", [dict(deploy_key, actor_id=7)], "differs"),
+        ("Merge", [dict(deploy_key, actor_id=[])], "unreadable"),
+        ("Merge", [dict(deploy_key, bypass_mode="pull_request")], "unreadable"),
         ("Merge", [dict(org_admin, actor_id=1)], "differs"),
+        ("Merge", [dict(org_admin, actor_id=False)], "unreadable"),
         ("Merge", [{"actor_type": "Team", "bypass_mode": "always"}], "unreadable"),
         ("Merge", [{"actor_id": "3", "actor_type": "Integration", "bypass_mode": "always"}], "unreadable"),
         ("Merge", [{"actor_id": None, "actor_type": "User", "bypass_mode": "always"}], "unreadable"),
@@ -296,7 +300,7 @@ def bypass_cases():
         changed = copy.deepcopy(target)
         changed[name]["bypass_actors"] = actors
         label = f"{name} #{RULESET_IDS[name]}: bypass_actors "
-        diagnostic = None if outcome is None else label + ("unreadable" if outcome == "unreadable" else "[")
+        diagnostic = label + ("unreadable" if outcome == "unreadable" else "[")
         yield f"{name} actors: {actors}", changed, None, diagnostic, False
 
 

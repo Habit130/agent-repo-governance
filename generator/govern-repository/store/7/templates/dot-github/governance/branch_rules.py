@@ -166,17 +166,22 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
 
 
 def readable_actor(actor):
-    """A documented type and mode, and an integer ID where the type requires one; the mode defaults to always."""
+    """Require the API response to establish the actor's type, mode and applicable ID."""
     if not isinstance(actor, dict) or actor.get("actor_type") not in ACTOR_TYPES:
         return False
-    if actor.get("bypass_mode", "always") not in BYPASS_MODES:
+    actor_type = actor["actor_type"]
+    mode = actor.get("bypass_mode")
+    if mode not in BYPASS_MODES or (actor_type == "DeployKey" and mode == "pull_request"):
         return False
-    return actor["actor_type"] not in ID_REQUIRED or type(actor.get("actor_id")) is int
+    actor_id = actor.get("actor_id")
+    if actor_id is None:
+        return actor_type not in ID_REQUIRED
+    return type(actor_id) is int
 
 
 def actor_fields(actor):
     return {"actor_id": actor.get("actor_id"), "actor_type": actor["actor_type"],
-            "bypass_mode": actor.get("bypass_mode", "always")}
+            "bypass_mode": actor["bypass_mode"]}
 
 
 def check_bypass(name, ruleset_id, path, private, hidden_membership):
