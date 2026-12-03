@@ -90,7 +90,8 @@ def check_required_contexts(rules, label, confirmed_checks):
         if rule.get("type") == "required_status_checks":
             params = rule.get("parameters")
             checks = params.get("required_status_checks") if isinstance(params, dict) else None
-            if not isinstance(checks, list) or not all(isinstance(check, dict) for check in checks):
+            if not isinstance(checks, list) or not all(
+                    isinstance(check, dict) and isinstance(check.get("context"), str) for check in checks):
                 print("%s: required check details unreadable%s" % (label, RETRY))
                 return False
             for check in checks:
@@ -162,21 +163,24 @@ def check_bypass(name, ruleset_id, path, private, hidden_membership):
         return False
 
     decision = detail.get("current_user_can_bypass")
-    if decision != "never":
+    if not isinstance(decision, str):
+        print("%s: current_user_can_bypass unreadable (%s)%s" % (label, shown(detail, "current_user_can_bypass"), RETRY))
+    elif decision != "never":
         print("%s: current_user_can_bypass %r (expected 'never')%s" % (label, decision, BYPASS))
 
     actors = detail.get("bypass_actors")
     actors_match = True
     if actors is None:
         hidden_membership.add(name)
-    elif isinstance(actors, list) and all(
-            isinstance(actor, dict) and type(actor.get("actor_id")) is int for actor in actors):
-        keys = ("actor_id", "actor_type", "bypass_mode")
-        actors_match = [{key: actor.get(key) for key in keys} for actor in actors] == EXPECTED_BYPASS_ACTORS[name]
-    else:
+    elif not isinstance(actors, list) or not all(isinstance(actor, dict) for actor in actors):
+        print("%s: bypass_actors unreadable (%s)%s" % (label, json.dumps(actors), RETRY))
         actors_match = False
-    if not actors_match:
-        print("%s: bypass_actors %r (expected %r)%s" % (label, actors, EXPECTED_BYPASS_ACTORS[name], BYPASS))
+    else:
+        keys = ("actor_id", "actor_type", "bypass_mode")
+        actors_match = (all(type(actor.get("actor_id")) is int for actor in actors)
+                        and [{key: actor.get(key) for key in keys} for actor in actors] == EXPECTED_BYPASS_ACTORS[name])
+        if not actors_match:
+            print("%s: bypass_actors %r (expected %r)%s" % (label, actors, EXPECTED_BYPASS_ACTORS[name], BYPASS))
     return decision == "never" and actors_match
 
 
@@ -211,8 +215,15 @@ def main():
     print("%s (%s), default branch %s" % (name, visibility, branch))
     path = "repos/" + name
     private = visibility == "private"
-    listed = read(path + "/rulesets?includes_parents=false", pages=True, private=private)
-    effective = read(path + "/rules/branches/" + quote(branch, safe=""), pages=True, private=private)
+    listed_path = path + "/rulesets?includes_parents=false"
+    effective_path = path + "/rules/branches/" + quote(branch, safe="")
+    listed = read(listed_path, pages=True, private=private)
+    effective = read(effective_path, pages=True, private=private)
+    # A row the audit cannot attribute is an incomplete read, not a missing rule or ruleset.
+    if not all(isinstance(item.get("name"), str) for item in listed):
+        raise ValueError("%s unreadable response%s" % (listed_path, RETRY))
+    if not all(isinstance(rule.get("type"), str) and type(rule.get("ruleset_id")) is int for rule in effective):
+        raise ValueError("%s unreadable response%s" % (effective_path, RETRY))
     try:
         confirmed_checks = read_confirmed_checks(path, branch, private)
     except (ValueError, OSError) as error:

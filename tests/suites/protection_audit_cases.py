@@ -104,6 +104,8 @@ OWNER_CHECKED = {
 
 
 REMOVE = object()
+LISTED_UNREADABLE = f"repos/{REPO}/rulesets?includes_parents=false unreadable response"
+EFFECTIVE_UNREADABLE = f"repos/{REPO}/rules/branches/{BRANCH} unreadable response"
 
 
 def changed_field(target, path, value, diagnostic):
@@ -127,6 +129,8 @@ def check_cases(target, path, check, label):
     context = check["context"]
     for field, value in check.items():
         if field == "context":
+            for unread in (REMOVE, None):
+                yield changed_field(target, path + (field,), unread, f"{label}: required check details unreadable")
             if context == "governance-gate":
                 yield changed_field(target, path + (field,), "other-context", "governance-gate absent")
             else:
@@ -148,6 +152,8 @@ def rule_cases(target, path, rule, label):
             diagnostic = f"{label} missing {kind}"
             yield changed_field(target, path + (field,), f"other-{kind}", diagnostic)
             yield changed_field(target, path, REMOVE, diagnostic)
+            for unread_field, unread in ((field, REMOVE), (field, None), ("ruleset_id", None), ("ruleset_id", "41")):
+                yield changed_field(target, path + (unread_field,), unread, EFFECTIVE_UNREADABLE)
         elif field == "parameters":
             if not value:
                 unhandled((path[0], kind, field))
@@ -207,6 +213,8 @@ def target_cases(target):
             path = (name, field)
             if field == "name":
                 yield changed_field(target, path, f"other-{name}", f"{value} ruleset missing")
+                for unread in (REMOVE, None):
+                    yield changed_field(target, path, unread, LISTED_UNREADABLE)
             elif field in ("target", "enforcement"):
                 changed = "tag" if field == "target" else "disabled"
                 yield changed_field(target, path, changed, f"{label}: {field} {changed} (expected {value})")
@@ -241,23 +249,28 @@ def bypass_cases():
         yield f"{name} unreadable detail", agent, name, label, True
         for state, view in (("omitted", agent), ("null", null_actors)):
             for value in ("always", "pull_request", None, True, REMOVE):
-                case, changed, diagnostic = changed_field(view, (name, "current_user_can_bypass"), value, label)
+                unread = not isinstance(value, str)
+                case, changed, diagnostic = changed_field(view, (name, "current_user_can_bypass"), value,
+                                                          label + (" unreadable" if unread else " "))
                 decision = "missing" if value is REMOVE else repr(value)
                 yield f"{case} {decision} ({state} actors)", changed, None, diagnostic, True
 
     admin, = target["Merge"]["bypass_actors"]
     other = {"actor_id": 8, "actor_type": "RepositoryRole", "bypass_mode": "always"}
-    for name, actors in (
-        ("Gate", [admin]),
-        ("Gate", {}),
-        ("Merge", []),
-        ("Merge", [dict(admin, bypass_mode="pull_request")]),
-        ("Merge", [dict(admin, actor_id="5")]),
-        ("Merge", [admin, other]),
+    for name, actors, unread in (
+        ("Gate", [admin], False),
+        ("Gate", {}, True),
+        ("Gate", "x", True),
+        ("Merge", [], False),
+        ("Merge", ["x"], True),
+        ("Merge", [dict(admin, bypass_mode="pull_request")], False),
+        ("Merge", [dict(admin, actor_id="5")], False),
+        ("Merge", [admin, other], False),
     ):
         changed = copy.deepcopy(target)
         changed[name]["bypass_actors"] = actors
-        yield f"{name} actors: {actors}", changed, None, f"{name} #{RULESET_IDS[name]}: bypass_actors", False
+        diagnostic = f"{name} #{RULESET_IDS[name]}: bypass_actors " + ("unreadable" if unread else "")
+        yield f"{name} actors: {actors}", changed, None, diagnostic, False
 
 
 def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=None):
@@ -278,7 +291,7 @@ def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=No
         refs = {"~DEFAULT_BRANCH", f"refs/heads/{BRANCH}"}
         if (detail.get("enforcement") == "active" and detail.get("target") == "branch"
                 and refs.intersection(scope["include"]) and not refs.intersection(scope["exclude"])):
-            effective.extend(dict(rule, ruleset_id=ident) for rule in detail["rules"])
+            effective.extend({"ruleset_id": ident, **rule} for rule in detail["rules"])
     pages = ["api", "--paginate", "--slurp"]
     calls.extend([
         ok(pages + [prefix + "/rulesets?includes_parents=false"], [listed]),
