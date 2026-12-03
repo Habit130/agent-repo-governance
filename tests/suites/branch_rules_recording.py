@@ -28,8 +28,8 @@ REMEDIES = (
     (r"^\w+ ruleset missing$", RERUN),
     (r"^\w+ attribution ambiguous across effective IDs ",
      "have habit rename the extra same-name ruleset, then rerun the owner script"),
-    (r"^\w+ #\d+: target (tag|push) \(expected branch\)$",
-     "have habit rename the conflicting tag or push ruleset, then rerun the owner script"),
+    (r"^\w+ #\d+: target (tag|push|repository) \(expected branch\)$",
+     "have habit rename the conflicting ruleset, then rerun the owner script"),
     (r"^\w+ #\d+: enforcement (disabled|evaluate) \(expected active\)$", "have habit re-enable the ruleset"),
     (r"^\w+ #\d+ scope \{.*\}$",
      "if it excludes the default branch, have habit correct its scope or rename it before rerunning "

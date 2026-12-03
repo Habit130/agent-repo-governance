@@ -23,9 +23,14 @@ RERUN = REMEDY + "have habit rerun the owner script"
 RETRY = REMEDY + "check agent access and retry"
 BYPASS = REMEDY + "confirm this command runs as the agent account, then have habit rerun the owner script"
 CLI = REMEDY + "make the GitHub CLI runnable for the agent account, then retry"
-# Only these settings call for a change; any other value is an incomplete read.
-OTHER_TARGETS = ("tag", "push")
+# GitHub's documented values, from its REST schemas for a repository ruleset and its bypass actors.
+# Only these establish a setting to change; any other value is an incomplete read.
+OTHER_TARGETS = ("tag", "push", "repository")
 INACTIVE = ("disabled", "evaluate")
+CAN_BYPASS = ("always", "pull_requests_only", "exempt")
+ACTOR_TYPES = ("Integration", "OrganizationAdmin", "RepositoryRole", "Team", "DeployKey", "User")
+ID_REQUIRED = ("Integration", "RepositoryRole", "Team", "User")
+BYPASS_MODES = ("always", "pull_request", "exempt")
 
 
 def read(path, pages=False, private=False):
@@ -132,8 +137,8 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
     target = ruleset.get("target")
     if target != "branch":
         if target in OTHER_TARGETS:
-            print("%s: target %s (expected branch)%shave habit rename the conflicting tag or push ruleset, then rerun "
-                  "the owner script" % (label, target, REMEDY))
+            print("%s: target %s (expected branch)%shave habit rename the conflicting ruleset, then rerun the owner "
+                  "script" % (label, target, REMEDY))
         else:
             print("%s: target unreadable (%s; expected branch)%s" % (label, shown(ruleset, "target"), RETRY))
         return False
@@ -161,9 +166,17 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
 
 
 def readable_actor(actor):
-    """GitHub may leave actor_id null for some actor types, but never the type or the mode."""
-    return isinstance(actor, dict) and all(isinstance(actor.get(key), str) and actor[key]
-                                           for key in ("actor_type", "bypass_mode"))
+    """A documented type and mode, and an integer ID where the type requires one; the mode defaults to always."""
+    if not isinstance(actor, dict) or actor.get("actor_type") not in ACTOR_TYPES:
+        return False
+    if actor.get("bypass_mode", "always") not in BYPASS_MODES:
+        return False
+    return actor["actor_type"] not in ID_REQUIRED or type(actor.get("actor_id")) is int
+
+
+def actor_fields(actor):
+    return {"actor_id": actor.get("actor_id"), "actor_type": actor["actor_type"],
+            "bypass_mode": actor.get("bypass_mode", "always")}
 
 
 def check_bypass(name, ruleset_id, path, private, hidden_membership):
@@ -175,7 +188,7 @@ def check_bypass(name, ruleset_id, path, private, hidden_membership):
         return False
 
     decision = detail.get("current_user_can_bypass")
-    if not isinstance(decision, str) or not decision:
+    if decision != "never" and decision not in CAN_BYPASS:
         print("%s: current_user_can_bypass unreadable (%s)%s" % (label, shown(detail, "current_user_can_bypass"), RETRY))
     elif decision != "never":
         print("%s: current_user_can_bypass %r (expected 'never')%s" % (label, decision, BYPASS))
@@ -188,9 +201,7 @@ def check_bypass(name, ruleset_id, path, private, hidden_membership):
         print("%s: bypass_actors unreadable (%s)%s" % (label, json.dumps(actors), RETRY))
         actors_match = False
     else:
-        keys = ("actor_id", "actor_type", "bypass_mode")
-        actors_match = (all(type(actor.get("actor_id")) is int for actor in actors)
-                        and [{key: actor.get(key) for key in keys} for actor in actors] == EXPECTED_BYPASS_ACTORS[name])
+        actors_match = [actor_fields(actor) for actor in actors] == EXPECTED_BYPASS_ACTORS[name]
         if not actors_match:
             print("%s: bypass_actors %r (expected %r)%s" % (label, actors, EXPECTED_BYPASS_ACTORS[name], BYPASS))
     return decision == "never" and actors_match

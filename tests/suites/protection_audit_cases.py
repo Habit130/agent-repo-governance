@@ -219,8 +219,9 @@ def target_cases(target):
                 for unread in (REMOVE, None):
                     yield changed_field(target, path, unread, LISTED_UNREADABLE)
             elif field in ("target", "enforcement"):
-                changed = "tag" if field == "target" else "disabled"
-                yield changed_field(target, path, changed, f"{label}: {field} {changed} (expected {value})")
+                # GitHub's other documented values each establish a setting to change.
+                for changed in (("tag", "push", "repository") if field == "target" else ("disabled", "evaluate")):
+                    yield changed_field(target, path, changed, f"{label}: {field} {changed} (expected {value})")
                 # An absent or unrecognized value is an incomplete read, never a settings change.
                 for unread in (REMOVE, None, f"other-{field}"):
                     yield changed_field(target, path, unread, f"{label}: {field} unreadable")
@@ -251,8 +252,9 @@ def bypass_cases():
         label = f"{name} #{RULESET_IDS[name]}: current_user_can_bypass"
         yield f"{name} unreadable detail", agent, name, label, True
         for state, view in (("omitted", agent), ("null", null_actors)):
-            for value in ("always", "pull_request", "", None, True, REMOVE):
-                unread = not isinstance(value, str) or not value
+            # GitHub documents always, pull_requests_only, never and exempt; anything else is unreadable.
+            for value in ("always", "pull_requests_only", "exempt", "pull_request", "", None, True, REMOVE):
+                unread = value not in ("always", "pull_requests_only", "exempt")
                 case, changed, diagnostic = changed_field(view, (name, "current_user_can_bypass"), value,
                                                           label + (" unreadable" if unread else " "))
                 decision = "missing" if value is REMOVE else repr(value)
@@ -260,22 +262,36 @@ def bypass_cases():
 
     admin, = target["Merge"]["bypass_actors"]
     other = {"actor_id": 8, "actor_type": "RepositoryRole", "bypass_mode": "always"}
-    for name, actors, unread in (
-        ("Gate", [admin], False),
-        ("Gate", {}, True),
-        ("Gate", "x", True),
-        ("Merge", [], False),
-        ("Merge", ["x"], True),
-        ("Merge", [dict(admin, actor_type=None)], True),
-        ("Merge", [dict(admin, bypass_mode="")], True),
-        ("Merge", [{key: value for key, value in admin.items() if key != "bypass_mode"}], True),
-        ("Merge", [dict(admin, bypass_mode="pull_request")], False),
-        ("Merge", [dict(admin, actor_id="5")], False),
-        ("Merge", [admin, other], False),
+    def without(actor, key):
+        return {field: value for field, value in actor.items() if field != key}
+
+    deploy_key = {"actor_id": None, "actor_type": "DeployKey", "bypass_mode": "always"}
+    org_admin = {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+    # GitHub's bypass-actor schema: actor_type is required and enumerated; Integration,
+    # RepositoryRole, Team and User need an integer actor_id; bypass_mode defaults to always.
+    for name, actors, outcome in (
+        ("Gate", [admin], "differs"),
+        ("Gate", [org_admin], "differs"),
+        ("Gate", {}, "unreadable"),
+        ("Gate", "x", "unreadable"),
+        ("Merge", [], "differs"),
+        ("Merge", ["x"], "unreadable"),
+        ("Merge", [dict(admin, actor_type=None)], "unreadable"),
+        ("Merge", [dict(admin, actor_type="Robot")], "unreadable"),
+        ("Merge", [dict(admin, bypass_mode="")], "unreadable"),
+        ("Merge", [dict(admin, bypass_mode="sometimes")], "unreadable"),
+        ("Merge", [dict(admin, actor_id="5")], "unreadable"),
+        ("Merge", [without(admin, "actor_id")], "unreadable"),
+        ("Merge", [dict(admin, actor_id=True)], "unreadable"),
+        ("Merge", [without(admin, "bypass_mode")], None),
+        ("Merge", [deploy_key], "differs"),
+        ("Merge", [dict(admin, bypass_mode="pull_request")], "differs"),
+        ("Merge", [admin, other], "differs"),
     ):
         changed = copy.deepcopy(target)
         changed[name]["bypass_actors"] = actors
-        diagnostic = f"{name} #{RULESET_IDS[name]}: bypass_actors " + ("unreadable" if unread else "")
+        label = f"{name} #{RULESET_IDS[name]}: bypass_actors "
+        diagnostic = None if outcome is None else label + ("unreadable" if outcome == "unreadable" else "[")
         yield f"{name} actors: {actors}", changed, None, diagnostic, False
 
 
