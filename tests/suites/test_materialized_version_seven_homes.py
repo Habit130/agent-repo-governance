@@ -159,7 +159,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             "No native `share` or `branch` workspaces.",
             "this section overrides `implement-spec`.",
             "Open no PR, even a draft, before self-verification.",
-            "habit starts any required Reviewer separately.",
+            "See [Reviewer Start](reviewer.md#start) if required.",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, whole)

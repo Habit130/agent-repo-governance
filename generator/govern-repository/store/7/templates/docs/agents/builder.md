@@ -179,7 +179,7 @@ Use the canonical whole-spec start instruction in `AGENTS.md`, How to start.
 - **One PR**: apply [Closing a spec](issue-tracker.md#closing-a-spec) for scope and closure.
   Self-verification, the evidence comment and every review cover that one PR. Highest tier wins.
   Open no PR, even a draft, before self-verification.
-  habit starts any required Reviewer separately.
+  See [Reviewer Start](reviewer.md#start) if required.
 - Follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
   Take dispatch changes to the Planner (`handoff.md`).
 
