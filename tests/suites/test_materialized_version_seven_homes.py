@@ -147,7 +147,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             ),
             "deepseekharness": (
                 'Desktop 1st message or `dsh --profile headless "<start instruction>"`; `/name`; habit picks sandbox',
-                "No generator.",
+                "| No generator. |",
             ),
             "Codex harness": (
                 "Local-mode app chat 1st message in repo dir (never Worktree mode); `$name` (app/CLI); "

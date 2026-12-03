@@ -29,7 +29,7 @@ SLIMMED = {
     "Waiting on a PR is unverified: stop and say what you wait for.":
         "PR waiting unverified (stop and say what you wait for);",
     "The generator never runs there. Waiting is unverified: stop and say what you wait for.":
-        "habit picks sandbox | No generator.",
+        "habit picks sandbox | No generator. |",
     "use the installed `wait-on-pr` skill when available; if unavailable, poll within that limit or stop "
     "and say what the session is waiting for.":
         "Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, else polls ≤5 min or "
