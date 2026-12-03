@@ -141,6 +141,9 @@ def check_cases(target, path, check, label):
         elif field == "integration_id" and context == "governance-gate":
             for publisher in (REMOVE, value + 1):
                 yield changed_field(target, path + (field,), publisher, f"expected {context}@{value}")
+            # A publisher GitHub would never return is an incomplete read, never an unpinned check.
+            for publisher in (str(value), float(value), True, []):
+                yield changed_field(target, path + (field,), publisher, f"{label}: required check details unreadable")
         else:
             unhandled(path + (field,))
 

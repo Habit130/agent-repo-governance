@@ -83,6 +83,14 @@ def report_scope(path, label, private):
         print(error)
 
 
+def readable_check(check):
+    """A string context, and a publisher that is absent, null (any publisher) or an app ID."""
+    if not isinstance(check, dict) or not isinstance(check.get("context"), str):
+        return False
+    publisher = check.get("integration_id")
+    return publisher is None or type(publisher) is int
+
+
 def check_required_contexts(rules, label, confirmed_checks):
     publishers = []
     contexts = set()
@@ -90,14 +98,12 @@ def check_required_contexts(rules, label, confirmed_checks):
         if rule.get("type") == "required_status_checks":
             params = rule.get("parameters")
             checks = params.get("required_status_checks") if isinstance(params, dict) else None
-            if not isinstance(checks, list) or not all(
-                    isinstance(check, dict) and isinstance(check.get("context"), str) for check in checks):
+            if not isinstance(checks, list) or not all(readable_check(check) for check in checks):
                 print("%s: required check details unreadable%s" % (label, RETRY))
                 return False
             for check in checks:
-                context = check.get("context")
-                if isinstance(context, str):
-                    contexts.add(context)
+                context = check["context"]
+                contexts.add(context)
                 if context == GATE_CONTEXT:
                     publishers.append(check.get("integration_id"))
     observed = ", ".join("%s@%s" % (GATE_CONTEXT, p if p is not None else "unspecified") for p in publishers)
