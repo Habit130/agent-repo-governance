@@ -234,8 +234,10 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             with self.subTest(heading=heading):
                 self.assertNotRegex(review, r"(?m)^#+ " + heading + "$")
         self.assertNotRegex(self.text("docs/agents/builder.md"), r"(?m)^#+ Product smoke$")
-        self.assertIn("For PR delivery, read [After merge](after-merge.md) before handing over.",
-                      self.section("builder", "## After merge"))
+        # Product smoke binds a PR before merge too, such as recording the first runnable product's commands.
+        self.assertEqual("## After merge For PR delivery, read [Product smoke](after-merge.md#product-smoke) before "
+                         "the first commit, and all of [After merge](after-merge.md) before handing over.",
+                         self.section("builder", "## After merge"))
 
     def test_callers_point_directly_to_the_on_demand_topics(self):
         for file, heading, pointer in (

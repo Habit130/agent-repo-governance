@@ -51,8 +51,8 @@ handoff, read `handoff.md`.
 
 ## After merge
 
-For PR delivery, read [After merge](after-merge.md) before handing over. It covers the merge
-wait, the after-merge report and product smoke.
+For PR delivery, read [Product smoke](after-merge.md#product-smoke) before the first commit, and
+all of [After merge](after-merge.md) before handing over.
 
 ## A direct request
 
