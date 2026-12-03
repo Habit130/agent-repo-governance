@@ -1,6 +1,6 @@
 """Offline replays at the GitHub read, local registration and queue boundaries of wait-on-pr."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
@@ -148,6 +148,110 @@ class WaitLifecycle(unittest.TestCase):
             self.sent.append(message)
             return send(message) if send else "queue exited 0; resume unconfirmed"
         return wait.watch(self.slot, kind, read, queue, clock=lambda: self.time, sleep=sleep or self.sleep)
+
+    def command(self, identity, *arguments):
+        output = StringIO()
+        with mock.patch.dict(wait.os.environ, identity, clear=True), \
+                mock.patch.object(wait, "private_root", return_value=Path(self.temp.name)), \
+                mock.patch.object(sys, "argv", ["wait_on_pr.py", *arguments]), redirect_stdout(output):
+            wait.main()
+        return output.getvalue()
+
+    def test_native_and_queued_completion_are_isolated_for_the_same_uuid_and_pr(self):
+        codex = {"CODEX_THREAD_ID": self.slot.thread}
+        native = {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread}
+        arm = ("arm", "owner/repo", "268", "role")
+        stop = ("stop", "owner/repo", "268")
+        result = subprocess.CompletedProcess([], 0, "--thread --message --resume")
+        with mock.patch.object(wait, "github_cli", return_value="gh"), \
+                mock.patch.object(wait, "github_read", return_value={"state": "MERGED"}), \
+                mock.patch.object(subprocess, "run", return_value=result) as run:
+            output = self.command(native, *arm, "--harness", "antigravity")
+            run.assert_not_called()
+            notice, = [line for line in output.splitlines() if line.startswith("wait-on-pr ")]
+            self.assertIn("owner/repo#268 event=merged nonce=", notice)
+            native_nonce = notice.split("nonce=")[1]
+            self.command(codex, *arm)
+            help_call, send_call = run.call_args_list
+            self.assertEqual(help_call.args[0], [wait.CODEX, "queue", "--help"])
+            queued = send_call.args[0]
+            self.assertEqual(queued[:5], [wait.CODEX, "queue", "--thread", self.slot.thread, "--message"])
+            self.assertEqual(queued[-1], "--resume")
+            codex_nonce = queued[5].split("nonce=")[1]
+        self.assertTrue(self.slot.receipt(codex_nonce).is_file())  # Existing Codex slot on disk.
+        self.assertEqual(self.command(native, *stop, "--harness", "antigravity", "--notice", codex_nonce).strip(), "late or duplicate")
+        self.assertEqual(self.command(native, *stop, "--harness", "antigravity", "--notice", native_nonce).strip(), "merged")
+        self.assertEqual(self.command(native, *stop, "--harness", "antigravity", "--notice", native_nonce).strip(), "late or duplicate")
+        self.assertEqual(self.command(codex, *stop, "--notice", codex_nonce).strip(), "merged")
+
+    def test_missing_invalid_or_conflicting_identity_cannot_arm_or_stop(self):
+        codex = {"CODEX_THREAD_ID": self.slot.thread}
+        native = {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread}
+        self.slot.start()
+        active = self.slot.current()
+        for env, harness in (({}, "antigravity"), (codex, "antigravity"), (native, "codex"),
+                             (dict(codex, **native), "antigravity"), (dict(codex, **native), "codex"),
+                             ({"ANTIGRAVITY_CONVERSATION_ID": "invalid"}, "antigravity")):
+            for action in ("stop", "arm"):
+                args = [action, "owner/repo", "268"] + (["role"] if action == "arm" else [])
+                with self.subTest(env=env, args=args), redirect_stderr(StringIO()), \
+                        mock.patch.object(wait, "Slot", side_effect=AssertionError), \
+                        self.assertRaises(SystemExit):
+                    self.command(env, *args, "--harness", harness)
+        self.assertEqual(self.slot.current(), active)
+
+    def test_native_deadline_cuts_off_pagination_and_discards_late_results(self):
+        identity = {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread}
+        for state in ("OPEN", "MERGED"):
+            with self.subTest(state=state):
+                self.time = 1_800_000_000
+                raw = github() if state == "OPEN" else {"state": state}
+                if state == "OPEN":
+                    raw["reviews"]["pageInfo"] = {"hasNextPage": True, "endCursor": "next"}
+                def run(argv, **options):
+                    if "user" in argv:
+                        self.time += 890  # Sleep during the account read leaves ten seconds.
+                        return subprocess.CompletedProcess(argv, 0, AGENT)
+                    self.assertEqual(options["timeout"], 10)
+                    self.assertNotIn("after", json.loads(options["input"])["variables"])
+                    self.time += 11
+                    body = {"data": {"repository": {"pullRequest": raw}}}
+                    return subprocess.CompletedProcess(argv, 0, json.dumps(body))
+                with mock.patch.object(wait.time, "time", side_effect=lambda: self.time), \
+                        mock.patch.object(wait, "github_cli", return_value="gh"), \
+                        mock.patch.object(subprocess, "run", side_effect=run) as reads:
+                    output = self.command(identity, "arm", "owner/repo", "268", "copilot", "--harness", "antigravity")
+                self.assertEqual(reads.call_count, 2)
+                self.assertNotIn("Armed", output)
+                self.assertEqual(output.count("event=deadline"), 1)
+
+    def test_manual_continue_then_late_notice_leaves_fresh_and_other_conversation_waits(self):
+        first = {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread}
+        other = {"ANTIGRAVITY_CONVERSATION_ID": "73408137-3105-4b1f-bf72-da3c7adbf74f"}
+        arm = ("arm", "owner/repo", "268", "role", "--harness", "antigravity")
+        stop = ("stop", "owner/repo", "268", "--harness", "antigravity")
+        def arm_and_suspend(identity):
+            started = self.time
+            def suspend_once(_):
+                self.assertEqual(self.time, started)
+                self.sleep(86401)
+            with mock.patch.object(wait.time, "time", side_effect=lambda: self.time), \
+                    mock.patch.object(wait.time, "sleep", side_effect=suspend_once), \
+                    mock.patch.object(wait, "github_read", return_value=snapshot(github())) as reads, \
+                    mock.patch.object(wait, "github_cli", return_value="gh"):
+                output = self.command(identity, *arm)
+            reads.assert_called_once()
+            self.assertIn("Armed", output)
+            self.assertEqual(output.count("event=deadline nonce="), 1)
+            return output.split("event=deadline nonce=")[1].strip()
+        old = arm_and_suspend(first)
+        independent = arm_and_suspend(other)
+        self.assertEqual(self.command(first, *stop).strip(), "stopped")
+        fresh = arm_and_suspend(first)
+        self.assertEqual(self.command(first, *stop, "--notice", independent).strip(), "late or duplicate")
+        self.assertEqual(self.command(first, *stop, "--notice", old).strip(), "late or duplicate")
+        self.assertEqual(self.command(first, *stop, "--notice", fresh).strip(), "deadline")
+        self.assertEqual(self.command(other, *stop, "--notice", independent).strip(), "deadline")
 
     def test_own_write_is_in_baseline_failed_read_retries_then_notifies_once(self):
         nonce = self.replay([github(nit=True), github(nit=True), wait.ReadFailure("GitHub timeout"),

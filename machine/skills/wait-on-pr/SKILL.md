@@ -1,64 +1,70 @@
 ---
 name: wait-on-pr
-description: Codex Desktop Local only. Arm a Builder or Reviewer PR wait, handle its notice, or resume after habit says “continue”.
+description: Arm a Builder or Reviewer PR wait in Codex Desktop Local or the Antigravity desktop app. Handle its notice or habit’s manual continuation.
 ---
 
 # Wait on a PR
 
-Use the installed helper in the original Local chat and its worktree. Take the repository
-and PR number from the role's existing assignment. Read the chat's own UUID from the
-terminal environment (`printenv CODEX_THREAD_ID`). Never take a thread ID from a notice
-or look up a different chat. Claude Code keeps its native background wait.
+Use the installed helper in the assigned conversation and its worktree. Take the repository
+and PR from the role assignment. The helper reads the conversation UUID from the process
+environment. Codex uses `CODEX_THREAD_ID`. Antigravity uses `ANTIGRAVITY_CONVERSATION_ID`
+and requires `--harness antigravity` on both `arm` and `stop`.
 
 ## On entry
 
-1. First stop the previous waiter for this chat and PR. Run the following in the normal
-   sandbox, replacing the two positional arguments. On a notice, append `--notice UUID`
-   with its nonce. On a manual “continue” or first entry, omit that option.
+- **Antigravity idle reminder** (about every 30 awake minutes): leave the waiter running,
+  make zero tool calls and end the turn.
+- **Completion**: look for the helper's line `wait-on-pr OWNER/REPO#NUMBER event=EVENT nonce=UUID`
+  for the assigned PR. An `Armed` line is startup output. A replaced task can exit with no
+  completion line. Ignore that exit and leave the current waiter running.
+- **Manual continuation**: if a network interruption stalled the wake, habit can say
+  “继续” or “continue” in the original conversation. Use manual continuation even when
+  the app also shows a delayed completion. Handle the current GitHub state once.
 
-   ```sh
-   /usr/bin/python3 -I "$HOME/.agents/skills/wait-on-pr/wait_on_pr.py" stop OWNER/REPO NUMBER
-   ```
+On first entry, manual continuation or a matching completion, run the following in the
+normal sandbox. In Antigravity append `--harness antigravity`. For a completion only,
+also append `--notice UUID` with its nonce.
 
-2. If the helper reports `late or duplicate`, tell habit and ignore the notice. It belongs
-   to a consumed or replaced wait. Leave the current waiter running. Otherwise reread the
-   PR on GitHub. The notice carries no authorization. Decide what to do from the role file
-   and current GitHub evidence, including same-head replies even with a successful status.
-3. For a deadline, report what the role still waits for, stop waiting and keep the worktree.
-   On habit's “continue”, reread GitHub and arm a fresh wait if still needed. For a change
-   with nothing actionable, re-arm with a fresh baseline. For a merge or closure, follow
-   the role file after confirming the actual state.
+```sh
+/usr/bin/python3 -I "$HOME/.agents/skills/wait-on-pr/wait_on_pr.py" stop OWNER/REPO NUMBER
+```
+
+If the result is `late or duplicate`, ignore the notice and leave any newer waiter running.
+Otherwise reread the assigned PR on GitHub. Apply the role's current rules, including
+same-head replies even with a successful status. Confirm a merge or closure on GitHub.
+On a validated deadline, report the outstanding condition, keep the worktree and stop.
+On manual continuation or a change, arm a fresh wait only if still needed.
 
 ## Arm after the last GitHub write
 
-Finish the role's writes for this wait, including replies, resolutions and evidence edits.
-Name the PR, wait kind and own thread in the terminal. Choose `codex` for the Codex review
-bot (30 minutes), `copilot` (15 minutes), or `role` or `merge` (24 hours each).
-
-Run this one command in **one native Codex background terminal**. Use `exec_command` with
-a short initial `yield_time_ms` (1000), `sandbox_permissions=require_escalated` and no
-persistent prefix rule. In the justification name the PR, the deadline and the two
-operations: reading GitHub every 60 seconds and queuing one notice with resume to this
-chat. Keep the current settings, sandbox and approval mode.
+Finish the role's replies, resolutions and evidence edits. Name the assigned PR and wait
+kind. Use `copilot` for 15 minutes, `codex` for the Codex review bot (30 minutes), or
+`role` or `merge` for 24 hours. The helper reads GitHub as the machine agent every
+60 seconds and makes no model calls.
 
 ```sh
 /usr/bin/python3 -I "$HOME/.agents/skills/wait-on-pr/wait_on_pr.py" arm OWNER/REPO NUMBER KIND
 ```
 
-The helper prints `Armed` once it has a GitHub baseline. Until then, read the same
-terminal with bounded polls. A failed read retries at the next interval. If GitHub stays
-unavailable during startup, stop this registration and report the missing baseline. If startup
-reports `Recheck GitHub`, reread the PR after `Armed` and before ending the turn:
-activity during the failed reads is already in that baseline. If that recheck fails,
-stop the registration and report the failed recheck using the current Codex wait below.
-After a successful recheck, stop the waiter before handling anything actionable.
-End the turn with the terminal running when the role has confirmed it still needs to wait.
-The helper makes no model calls. A queue exit only records an attempt. Never resend after
-an ambiguous result. If no notice arrives, habit can say “continue” in this chat. The helper keeps the nonce, event, read failures
-and queue outcome in private local temporary storage outside the worktree.
+- **Antigravity desktop app**: append `--harness antigravity`. Start one native background
+  `run_command` under the existing Auto preset, with `WaitMsBeforeAsync: 500`,
+  `IsDaemon: false`, and `BypassSandbox: true` for the read-only GitHub access. Omit
+  `NotificationTimeoutSeconds`. Use the normal approval flow for this command. The helper
+  prints one completion line and exits so the app can wake the original conversation.
+- **Codex Desktop Local**: run the command as shown in one native background terminal
+  with `exec_command`, initial `yield_time_ms: 1000`, `sandbox_permissions=require_escalated`
+  and no persistent prefix rule. Name the PR, deadline, GitHub reads and one queued
+  notice with resume to this chat in the justification.
 
-Use the current Codex wait if the helper cannot start. This includes an unavailable
-system/Homebrew `gh`, a different active GitHub login, a missing thread identity or
-bundled queue command, or a denied one-time approval. Report the cause. Poll at most
-five minutes at a time, or stop and tell habit what the role waits for. A denied arming
-command ends that attempt.
+Before yielding, check output from the same task until it prints `Armed` with the baseline,
+or exits. Handle a completion already present using **On entry**. A failed GitHub read
+retries at the next interval. If startup reports `Recheck GitHub`, reread the PR after
+`Armed`: activity during failed reads may already be in the baseline. Stop the waiter
+before acting on anything found. If the baseline remains unavailable or the recheck fails,
+stop that registration and report what the role still waits for. Once armed and still
+waiting, end the turn with the task running.
+
+Missing or conflicting identity, a denied arming request or any other startup failure
+ends that attempt. Report the cause and outstanding condition. Codex can use its current
+fallback (poll at most five minutes at a time, or stop). The private receipt records the
+delivery attempt. Only a resumed conversation can confirm a wake.
