@@ -161,17 +161,18 @@ This is Builder execution work, separate from the Planner's wayfinder tickets.
 
 ## Whole-spec delivery
 
-For habit-approved whole-spec delivery (`planner.md`, Delivery shape), these Steps override the skill.
+With habit's approval (`planner.md`, Delivery shape), these steps override the skill.
 Use the canonical whole-spec start instruction in `AGENTS.md`, How to start.
 
 - **Claim** under `issue-tracker.md`, Tickets.
 - In `implement-spec`, subagents build the tickets, each in its own worktree. Name the Builder
   role in each task. Their work merges onto one integration branch (the Builder's), and only that branch is pushed.
-- **Antigravity app**: for each ready writing ticket, use `git worktree add` in the sibling directory
-  from the integration head. Give a fresh no-history `self` its worktree, exclusive files/resources
-  and focused tests. Use `Workspace="inherit"`, default `Model="inherit"`. Serialize dependencies
+- **Antigravity app**: from the integration worktree, run
+  `git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket.
+  Give a fresh no-history `self` its worktree, exclusive files/resources and focused tests.
+  Use `Workspace="inherit"`, default `Model="inherit"`. Serialize dependencies
   and tickets sharing files or exclusive resources. Use the main Builder's vendor throughout.
-  The main Builder integrates local commits. Remove only this delivery's worktrees. No native
+  The main Builder integrates local commits. Remove only this delivery's worker worktrees. No native
   `share` or `branch` workspaces.
 - Each subagent runs only its ticket's focused tests. On each committed integration head,
   run the union of all tickets' Verification commands, each distinct command once.

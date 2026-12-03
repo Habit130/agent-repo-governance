@@ -148,14 +148,14 @@ class VersionSevenRuleHomes(VersionThreeRendered):
     def test_antigravity_whole_spec_workers_and_integration(self):
         whole = self.section("builder", "## Whole-spec delivery")
         for clause in (
-            "**Antigravity app**: for each ready writing ticket, use `git worktree add` in the sibling "
-            "directory from the integration head.",
+            "**Antigravity app**: from the integration worktree, run "
+            "`git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket.",
             "Give a fresh no-history `self` its worktree, exclusive files/resources and focused tests.",
             'Use `Workspace="inherit"`, default `Model="inherit"`.',
             "Serialize dependencies and tickets sharing files or exclusive resources.",
             "Use the main Builder's vendor throughout.",
             "The main Builder integrates local commits.",
-            "Remove only this delivery's worktrees.",
+            "Remove only this delivery's worker worktrees.",
             "No native `share` or `branch` workspaces.",
             "Open only after self-verification.",
             "habit starts any required Reviewer separately.",
