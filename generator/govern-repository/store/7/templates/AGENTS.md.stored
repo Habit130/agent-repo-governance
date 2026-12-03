@@ -58,8 +58,8 @@ Observations cover only the tested prefixed messages.
 - **Antigravity app**: a conversation in a two-folder project: the checkout and its
   persistent sibling worktree directory, named for the checkout, in Local Checkout mode under
   habit's Auto preset; never New Worktree mode or remote projects. Builders' worktrees and
-  Reviewers' temporary ones go there. The start instruction is the first message; skills use
-  `/name`. One paste is unverified. No-history subagents are `research`,
+  Reviewers' temporary ones go there. Send the start block first. Typing `/` then pasting
+  once is verified in a fresh chat. No-history subagents are `research`,
   or `self` when one must run commands. No whole-spec delivery, teamwork, swarm or remote
   agents; the generator never runs there; the Antigravity CLI is unsupported. Waiting is
   unverified: stop and say what you wait for. Without machine rules against `ghm` or

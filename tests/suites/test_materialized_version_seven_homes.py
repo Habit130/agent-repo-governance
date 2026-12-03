@@ -108,17 +108,34 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertIn("Name sender and target in a mid-session request or final handoff.", handoff)
         self.assertIn("Ordinary conversation**: discussion, answers, progress. No form.", handoff)
 
-    def test_claude_start_forms(self):
-        start = Section("AGENTS.md", "## How to start").read(self.text("AGENTS.md"))
-        entry = flat(start.split("- **Claude Code**:", 1)[1].split("- **OpenCode**:", 1)[0])
+    def test_claude_start_translation(self):
         translation = flat(self.text(".claude/CLAUDE.md"))
-        self.assertIn("terminal argument without a manual skill", entry)
-        self.assertIn("with `/name`, only a fresh first-message paste is verified", entry)
         self.assertIn("Without a manual skill invocation, pass the start instruction as a terminal argument", translation)
         self.assertIn('claude "<start instruction>"', translation)
         self.assertIn("With a manual skill invocation, type the `/` prefix and paste the whole block once", translation)
         self.assertIn("Only this fresh-session first message was verified. A terminal argument is unverified", translation)
         self.assertNotIn("for the copy block and the scope of the first-message observation", translation)
+
+    def test_manual_invocations_by_harness(self):
+        start = Section("AGENTS.md", "## How to start")
+        released = start.read((Path(support.REAL_STORE) / "6/templates/AGENTS.md.stored").read_text())
+        # Use the frozen section to retain copy-block formatting and catch contradictory additions
+        # outside a harness's bullet. Only these three passages have changed since version 6.
+        expected = released.replace(
+            "The block itself carries no prefix, label or trailing punctuation\n"
+            "on the skill line. The observations below apply only to the prefixed messages tested.",
+            "The skill line has no prefix, label or trailing punctuation.\n"
+            "Observations cover only the tested prefixed messages.",
+        ).replace(
+            "skills use `/name`. One paste of the prefixed invocation and role was\n"
+            "  verified as a fresh session's first message. A terminal argument is unverified.",
+            "terminal argument without a manual skill; with `/name`, only a fresh\n"
+            "  first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).",
+        ).replace(
+            "The start instruction is the first message; skills use\n  `/name`. One paste is unverified.",
+            "Send the start block first. Typing `/` then pasting\n  once is verified in a fresh chat.",
+        )
+        self.assertMultiLineEqual(start.read(self.text("AGENTS.md")), expected)
 
     def test_topic_index_points_directly_to_each_procedure(self):
         index = Section("AGENTS.md", "## Where to find more").read(self.text("AGENTS.md"))
