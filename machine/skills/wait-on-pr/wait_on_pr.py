@@ -1,4 +1,4 @@
-"""A bounded, read-only GitHub wait with one local Codex Desktop notification."""
+"""A bounded, read-only GitHub wait with one desktop completion notice."""
 
 import argparse
 from collections import Counter
@@ -18,6 +18,7 @@ import uuid
 
 
 DURATIONS = {"codex": 30 * 60, "copilot": 15 * 60, "role": 24 * 3600, "merge": 24 * 3600}
+IDENTITIES = {"codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID"}
 MACHINE_ACCOUNT = "Habit098"
 CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
 
@@ -115,10 +116,12 @@ def event(baseline, current):
 class Slot:
     """One registration per chat and PR, across worktrees. Replacements never signal a PID."""
 
-    def __init__(self, root, repo, number, thread):
+    def __init__(self, root, repo, number, thread, harness="codex"):
         self.pr = "%s#%d" % (repo.lower(), number)
         self.thread = thread
-        key = hashlib.sha256((thread + "/" + self.pr).encode()).hexdigest()
+        # Preserve existing Codex registrations during an install/upgrade.
+        identity = thread if harness == "codex" else harness + ":" + thread
+        key = hashlib.sha256((identity + "/" + self.pr).encode()).hexdigest()
         self.directory = root / key
         self.directory.mkdir(mode=0o700, exist_ok=True)
         self.active = self.directory / "active"
@@ -150,8 +153,10 @@ class Slot:
             self.write(self.active, nonce)
             return nonce
 
-    def stop(self, notice=None):
+    def stop(self, notice=None, registration=None):
         with self.locked():
+            if registration is not None and self.current() != registration:
+                return "late or duplicate"
             result = "stopped"
             if notice is not None:
                 if self.current() != notice or not self.receipt(notice).is_file():
@@ -184,6 +189,7 @@ class Slot:
 
 def watch(slot, kind, read, send, clock=time.monotonic, sleep=time.sleep):
     nonce = slot.start()
+    print("Registration nonce=%s" % nonce, flush=True)
     next_read = clock()
     deadline = next_read + DURATIONS[kind]
     failures = Counter()
@@ -205,6 +211,8 @@ def watch(slot, kind, read, send, clock=time.monotonic, sleep=time.sleep):
         except Replaced:
             break
         except ReadFailure as error:
+            if clock() >= deadline:
+                continue
             if baseline is None and isinstance(error, WrongAccount):
                 raise
             failures[str(error)] += 1
@@ -239,11 +247,11 @@ def github_cli(env):
     return gh
 
 
-def github_read(gh, repo, number, deadline, active=lambda: True):
+def github_read(gh, repo, number, deadline, active=lambda: True, clock=time.monotonic):
     def api(arguments, data=None):
         if not active():
             raise Replaced()
-        remaining = deadline - time.monotonic()
+        remaining = deadline - clock()
         if remaining <= 0:
             raise ReadFailure("GitHub timeout")
         try:
@@ -254,6 +262,8 @@ def github_read(gh, repo, number, deadline, active=lambda: True):
             raise ReadFailure("GitHub timeout")
         except OSError:
             raise ReadFailure("gh unavailable")
+        if clock() >= deadline:
+            raise ReadFailure("GitHub timeout")
         if response.returncode:
             raise ReadFailure("gh exit %d" % response.returncode)
         return response.stdout
@@ -283,6 +293,30 @@ def private_root():
     return root
 
 
+def print_notice(message):
+    try:
+        print(message, flush=True)
+    except OSError:
+        return "print failed; delivery unknown"
+    return "printed; resume unconfirmed"
+
+
+def codex_queue(thread):
+    help_text = subprocess.run([CODEX, "queue", "--help"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               text=True, timeout=10)
+    if help_text.returncode or not all(flag in help_text.stdout for flag in ("--thread", "--message", "--resume")):
+        raise ValueError("bundled queue unavailable; use the current Codex wait")
+
+    def send(message):
+        result = subprocess.run([CODEX, "queue", "--thread", thread, "--message", message, "--resume"],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        if result.returncode:
+            return "queue exit %d; delivery unknown" % result.returncode
+        return "queue exited 0; resume unconfirmed"
+
+    return send
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="action", required=True)
@@ -290,8 +324,12 @@ def main():
         sub = subs.add_parser(action)
         sub.add_argument("repo", metavar="OWNER/REPO")
         sub.add_argument("number", type=int, metavar="PR")
+        if action in ("arm", "stop"):
+            sub.add_argument("--harness", choices=IDENTITIES, default="codex")
         if action == "stop":
-            sub.add_argument("--notice", type=uuid.UUID)
+            target = sub.add_mutually_exclusive_group()
+            target.add_argument("--notice", type=uuid.UUID)
+            target.add_argument("--registration", type=uuid.UUID)
         if action == "arm":
             sub.add_argument("kind", choices=DURATIONS)
     args = parser.parse_args()
@@ -303,32 +341,30 @@ def main():
         print("%s#%d %s" % (args.repo, args.number, facts["state"].lower()))
         return
 
+    harness = args.harness
+    present = {name for name, key in IDENTITIES.items() if key in os.environ}
+    if present != {harness}:
+        parser.error("expected only %s for this wait" % IDENTITIES[harness])
     try:
-        thread = str(uuid.UUID(os.environ.get("CODEX_THREAD_ID", "")))
+        thread = str(uuid.UUID(os.environ[IDENTITIES[harness]]))
     except ValueError:
-        parser.error("terminal has no valid CODEX_THREAD_ID; use the current Codex wait")
-    slot = Slot(private_root(), args.repo, args.number, thread)
+        parser.error("invalid %s" % IDENTITIES[harness])
+    slot = Slot(private_root(), args.repo, args.number, thread, harness)
     if args.action == "stop":
-        print(slot.stop(str(args.notice) if args.notice else None))
+        print(slot.stop(str(args.notice) if args.notice else None,
+                        str(args.registration) if args.registration else None))
         return
 
     gh = github_cli(os.environ)
-    help_text = subprocess.run([CODEX, "queue", "--help"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                               text=True, timeout=10)
-    if help_text.returncode or not all(flag in help_text.stdout for flag in ("--thread", "--message", "--resume")):
-        parser.error("bundled queue unavailable; use the current Codex wait")
-
-    def send(message):
-        result = subprocess.run([CODEX, "queue", "--thread", thread, "--message", message, "--resume"],
-                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
-        if result.returncode:
-            return "queue exit %d; delivery unknown" % result.returncode
-        return "queue exited 0; resume unconfirmed"
+    if harness == "antigravity":
+        send, clock = print_notice, time.time
+    else:
+        send, clock = codex_queue(thread), time.monotonic
 
     def read(deadline, active):
-        return github_read(gh, args.repo, args.number, deadline, active)
+        return github_read(gh, args.repo, args.number, deadline, active, clock)
 
-    watch(slot, args.kind, read, send)
+    watch(slot, args.kind, read, send, clock=clock, sleep=time.sleep)
 
 
 if __name__ == "__main__":
@@ -339,4 +375,4 @@ if __name__ == "__main__":
     except ValueError as error:
         sys.exit(str(error))
     except (OSError, subprocess.TimeoutExpired):
-        sys.exit("Local waiter unavailable; use the current Codex wait.")
+        sys.exit("Local waiter unavailable; report the outstanding condition.")

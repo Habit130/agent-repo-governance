@@ -253,6 +253,9 @@ class FreshMachine(InstallCase):
         self.assertIn(name, state["skills"])
         for rel in ("SKILL.md", "wait_on_pr.py"):
             self.assertEqual(self.read(".agents", "skills", name, rel), support.read_text(os.path.join(source, rel)))
+        instructions = self.read(".agents", "skills", name, "SKILL.md")
+        for term in ("idle reminder", "zero tool calls", "event=EVENT nonce=UUID", "--harness antigravity"):
+            self.assertIn(term, instructions)
         self.assertFalse(os.path.exists(self.h(".agents", "governance", "machine", "skills")))
         # The older real Codex recording lists every original skill but omits the new one.
         recording = ms.merge_codex_recordings(self.path("codex.json"), "codex-execpolicy.json", "codex-prompt-input-ready.json")
