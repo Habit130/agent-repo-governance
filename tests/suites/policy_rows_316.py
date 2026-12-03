@@ -1,5 +1,6 @@
 """Builder and Reviewer rows from #229, rechecked at 00d80a0 for #316."""
 
+from policy_rows_on_demand import moved_from_version_seven
 from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
@@ -111,7 +112,7 @@ ROWS = (
         ),
     )),
     # B208-210 B41-44
-    PolicyRow(
+    moved_from_version_seven(PolicyRow(
         "20",
         home=(Clause(AFTER_MERGE, "When the dispatch plan gave a difficulty and the actual difficulty differed, "
                                   "say so in one sentence."),),
@@ -126,7 +127,7 @@ ROWS = (
                                     "say so in one sentence. Otherwise omit the difficulty."),
             )),
         ),
-    ),
+    )),
     # H14-19 B157-159 P159-161 V95-100 V32-35
     PolicyRow(
         "21",
@@ -161,7 +162,7 @@ ROWS = (
         ),
     ),
     # R121-122 B165-166 V51-52 V98-100 F56-57
-    PolicyRow(
+    moved_from_version_seven(PolicyRow(
         "30",
         home=(Clause(BOTS, "No bot left at high.** Escalate to habit, who waits or waives the slot (Waivers). "
                            "The Reviewer's review proceeds either way."),),
@@ -177,7 +178,7 @@ ROWS = (
                       "unavailable or the list started empty. A Reviewer session substitutes only when one of these conditions holds.",
             ),)),
         ),
-    ),
+    )),
     # R262-266 R32 V57-59 R332-337 M55-63 R353-358 F83-85
     from_version_seven(PolicyRow(
         "32",
@@ -196,7 +197,7 @@ ROWS = (
         ),
     )),
     # R138-144 B127-128 R257 R335-337
-    from_version_seven(PolicyRow(
+    moved_from_version_seven(from_version_seven(PolicyRow(
         "33",
         home=(Clause(review("The Codex review bot", 3),
                      "offered in the Builder's Reviewer handoff only on a PR that is high for authentication, privacy or secret handling."),),
@@ -209,7 +210,7 @@ ROWS = (
             ("declined", (Clause(review("The Codex review bot", 3), "habit may leave the request with no waiver."),)),
             ("no output", (Clause(review("The Codex review bot", 3), "no posted finding is not a completed clean review."),)),
         ),
-    )),
+    ))),
     # R276-278 B107-110 R33 R37-38 R115-117 R199-206 H29-33 R399-401
     from_version_seven(PolicyRow(
         "34",
@@ -245,7 +246,7 @@ ROWS = (
         ),
     ),
     # R231-238 A168-171 B94-101 B124-126 B138-139 V37-38 V89-91 R244-248 R320-321
-    PolicyRow(
+    moved_from_version_seven(PolicyRow(
         "41",
         home=(Clause(review("Rounds"), "a sync included"),),
         pointers=(Clause(BUILD_WAIT, "On a new head follow `review.md`, Rounds, and `AGENTS.md`, From round 2."),),
@@ -263,7 +264,7 @@ ROWS = (
             ("round 2", (Clause(ROUND_TWO, "Review only changes since the last reviewed head and open findings."),)),
             ("three rounds", (Clause(review("Rounds"), "After three rounds with an Important finding still open, the Builder escalates"),)),
         ),
-    ),
+    )),
     # R90-93 B87-93 R262-265 A29 B61-63
     PolicyRow(
         "42",
@@ -296,7 +297,7 @@ ROWS = (
         ),
     ),
     # A39-45 A49-53 B150-153 B188-192 B203-207 V62-63 R296-299 R413-416 H143 H146-149 E68-71
-    PolicyRow(
+    moved_from_version_seven(PolicyRow(
         "56",
         home=(
             Clause(START, "Waiting on a PR is unverified: stop and say what you wait for."),
@@ -322,7 +323,7 @@ ROWS = (
                                            "the full PR head SHA at merge matches the reviewed head pinned for habit, and GitHub "
                                            "identifies the resulting squash commit. Only then begin verification"),)),
         ),
-    ),
+    )),
     # V17-20 V95-100 B155-159 B175
     PolicyRow(
         "69",

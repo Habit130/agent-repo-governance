@@ -2,13 +2,13 @@
 
 # Reviewer
 
-For when a Reviewer is needed, see `review.md`, Minimum reviews and Review bots.
+For when a Reviewer is needed, see `review.md`, Minimum reviews.
 `AGENTS.md` holds the hard limits and how to talk to habit. `review.md` explains how
 the review rules apply.
 
 ## Start
 
-habit starts the Reviewer when the tier requires one (`review.md`, Review bots), once the PR is open and its self-verification findings are dealt
+habit starts the Reviewer when the tier requires one (`review.md`, Minimum reviews), once the PR is open and its self-verification findings are dealt
 with. Use this start block:
 
 ```text
@@ -54,7 +54,7 @@ handoff, read `handoff.md`.
 7. **Verify the ticket on the pinned head.** Read `docs/agents/build.md` and the relevant
    [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules). If the ticket records product smoke as
    “not applicable”, independently check its basis against the pinned PR head using
-   [After merge, Product smoke](builder.md#product-smoke). For the set of tickets this PR covers, follow
+   [Product smoke](after-merge.md#product-smoke). For the set of tickets this PR covers, follow
    [Closing a spec](issue-tracker.md#closing-a-spec). If the build document names which Verification commands
    its required checks run, confirm that each covering check finished and passed on exactly
    the pinned head (a rerun-only pass is ineligible under `review.md`, Rerun-only passes).
@@ -62,9 +62,9 @@ handoff, read `handoff.md`.
    uncovered command locally. If coverage is undocumented or any covering run fails these
    conditions, rerun the entire Verification in your worktree.
 8. **Check the bot slot.** At high, wait for its review on the head or habit's waiver
-   (`review.md`, Review bots and Waivers). At medium, verify that every enabled bot is
+   ([Review bots](review-bots.md) and `review.md`, Waivers). At medium, verify that every enabled bot is
    unavailable or the list started empty before substituting; check the actual requests and
-   unavailability evidence, then declare the exhausted slot under [Review bots](review.md#review-bots)
+   unavailability evidence, then declare the exhausted slot under [Review bots](review-bots.md)
    and [On the PR](merge-summary.md#on-the-pr). Otherwise review alongside the completed bot
    when its subsection requires it.
    Judge the Builder's answers to any bot findings. Use `review.md`, Security review, to
@@ -73,7 +73,7 @@ handoff, read `handoff.md`.
 9. **Remove your worktree** once the outputs are posted.
 
 For PR waiting and the fallback, follow `AGENTS.md`, How to start. habit says "continue"
-to resume. For a high Builder's resumption, see `builder.md`, After merge.
+to resume. For a high Builder's resumption, see [After merge](after-merge.md).
 
 ## Outputs
 
@@ -108,7 +108,7 @@ Comment review and a new `Reviewer` status on it.
 For the escalation message, follow `handoff.md`, Three kinds of message. Use the PR.
 
 - Escalate when a finding turns on a product or scope decision the ticket doesn't settle.
-- For an exhausted bot slot at high, follow `review.md`, Review bots, No bot left at high.
+- For an exhausted bot slot at high, follow `review-bots.md`, No bot left at high.
 - For permission problems, follow Start and the escalation message above.
 
 ## Skills this role relies on

@@ -15,6 +15,53 @@ from materialized_version_support import summary_section
 from standins import environment
 
 
+# From version 7, every failure the protection audit prints ends with the remediation the
+# Merge summary writer relays to habit (merge-summary.md, Checks first, item 4; ticket #406).
+RERUN = "have habit rerun the owner script"
+RETRY = "check agent access and retry"
+REMEDIES = (
+    (r"GitHub CLI did not start", "make the GitHub CLI runnable for the agent account, then retry"),
+    (r"invalid governance record", "repair it on the default branch"),
+    (r"could not be verified: .* unreadable", RETRY),
+    (r"private rules unavailable", "have habit renew student verification or make the repository public"),
+    (r"unreadable", RETRY),
+    (r"^\w+ ruleset missing$", RERUN),
+    (r"^\w+ attribution ambiguous across effective IDs ",
+     "have habit rename the extra same-name ruleset, then rerun the owner script"),
+    (r"^\w+ #\d+: target (tag|push|repository) \(expected branch\)$",
+     "have habit rename the conflicting ruleset, then rerun the owner script"),
+    (r"^\w+ #\d+: enforcement (disabled|evaluate) \(expected active\)$", "have habit re-enable the ruleset"),
+    (r"^\w+ #\d+ scope \{.*\}$",
+     "if it excludes the default branch, have habit correct its scope or rename it before rerunning "
+     "the owner script"),
+    (r"^\w+ #\d+ missing confirmed required check: ", RERUN),
+    (r"^\w+ #\d+ missing [a-z_, ]+$", RERUN),
+    (r"^\w+ #\d+: governance-gate.*; expected governance-gate@15368$", RERUN),
+    (r"^\w+ #\d+: (current_user_can_bypass|bypass_actors) ",
+     "confirm this command runs as the agent account, then have habit rerun the owner script"),
+)
+FACTS = (
+    r"^\S+ \((public|private)\), default branch \S+$",
+    r"^\w+ #\d+ active: ",
+    r"^\w+ #\d+: governance-gate@15368(, governance-gate@15368)*$",
+    r"^Full bypass_actors membership is hidden from non-admins and verified by the owner script\.$",
+    r"^Protection verified$",
+)
+
+
+def remediation_failures(stdout):
+    """Each printed failure without the remediation its fact calls for."""
+    failures = []
+    for line in stdout.splitlines():
+        if any(re.search(fact, line) for fact in FACTS):
+            continue
+        fact, separator, remedy = line.rpartition("; remediation: ")
+        expected = next((cure for pattern, cure in REMEDIES if separator and re.search(pattern, fact)), None)
+        if expected is None or remedy != expected:
+            failures.append(f"{line!r}: expected remediation {expected!r}")
+    return failures
+
+
 def record_text(names, version=6):
     header = (f"version: {version}\nagent_account: agent\nsensitive_paths:\n"
               "confirmed:\n  sensitive_paths:\n  required_checks:\n")
@@ -99,3 +146,5 @@ def replay_branch_rules(self, filename, confirmed_checks=None):
                 for evidence in row["evidence"]:
                     self.assertIn(evidence, run.stdout)
                 self.assertEqual("Protection verified" in run.stdout, row["exit"] == 0)
+                if getattr(self, "VERSION", 0) >= 7:
+                    self.assertEqual(remediation_failures(run.stdout), [], run.stdout)

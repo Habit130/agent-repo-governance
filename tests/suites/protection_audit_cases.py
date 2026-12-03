@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 
+from branch_rules_recording import remediation_failures
 import support
 from govlib import record, render, store
 from materialized_version_support import flat
@@ -103,6 +104,8 @@ OWNER_CHECKED = {
 
 
 REMOVE = object()
+LISTED_UNREADABLE = f"repos/{REPO}/rulesets?includes_parents=false unreadable response"
+EFFECTIVE_UNREADABLE = f"repos/{REPO}/rules/branches/{BRANCH} unreadable response"
 
 
 def changed_field(target, path, value, diagnostic):
@@ -126,6 +129,8 @@ def check_cases(target, path, check, label):
     context = check["context"]
     for field, value in check.items():
         if field == "context":
+            for unread in (REMOVE, None):
+                yield changed_field(target, path + (field,), unread, f"{label}: required check details unreadable")
             if context == "governance-gate":
                 yield changed_field(target, path + (field,), "other-context", "governance-gate absent")
             else:
@@ -136,6 +141,9 @@ def check_cases(target, path, check, label):
         elif field == "integration_id" and context == "governance-gate":
             for publisher in (REMOVE, value + 1):
                 yield changed_field(target, path + (field,), publisher, f"expected {context}@{value}")
+            # A publisher GitHub would never return is an incomplete read, never an unpinned check.
+            for publisher in (str(value), float(value), True, []):
+                yield changed_field(target, path + (field,), publisher, f"{label}: required check details unreadable")
         else:
             unhandled(path + (field,))
 
@@ -147,6 +155,8 @@ def rule_cases(target, path, rule, label):
             diagnostic = f"{label} missing {kind}"
             yield changed_field(target, path + (field,), f"other-{kind}", diagnostic)
             yield changed_field(target, path, REMOVE, diagnostic)
+            for unread_field, unread in ((field, REMOVE), (field, None), ("ruleset_id", None), ("ruleset_id", "41")):
+                yield changed_field(target, path + (unread_field,), unread, EFFECTIVE_UNREADABLE)
         elif field == "parameters":
             if not value:
                 unhandled((path[0], kind, field))
@@ -206,9 +216,15 @@ def target_cases(target):
             path = (name, field)
             if field == "name":
                 yield changed_field(target, path, f"other-{name}", f"{value} ruleset missing")
+                for unread in (REMOVE, None):
+                    yield changed_field(target, path, unread, LISTED_UNREADABLE)
             elif field in ("target", "enforcement"):
-                changed = "tag" if field == "target" else "disabled"
-                yield changed_field(target, path, changed, f"{label}: {field} {changed} (expected {value})")
+                # GitHub's other documented values each establish a setting to change.
+                for changed in (("tag", "push", "repository") if field == "target" else ("disabled", "evaluate")):
+                    yield changed_field(target, path, changed, f"{label}: {field} {changed} (expected {value})")
+                # An absent or unrecognized value is an incomplete read, never a settings change.
+                for unread in (REMOVE, None, f"other-{field}"):
+                    yield changed_field(target, path, unread, f"{label}: {field} unreadable")
             elif field == "conditions":
                 yield from scope_cases(target, path, value, label)
             elif field == "rules":
@@ -236,24 +252,56 @@ def bypass_cases():
         label = f"{name} #{RULESET_IDS[name]}: current_user_can_bypass"
         yield f"{name} unreadable detail", agent, name, label, True
         for state, view in (("omitted", agent), ("null", null_actors)):
-            for value in ("always", "pull_request", None, True, REMOVE):
-                case, changed, diagnostic = changed_field(view, (name, "current_user_can_bypass"), value, label)
+            # GitHub documents always, pull_requests_only, never and exempt; anything else is unreadable.
+            for value in ("always", "pull_requests_only", "exempt", "pull_request", "", None, True, REMOVE):
+                unread = value not in ("always", "pull_requests_only", "exempt")
+                case, changed, diagnostic = changed_field(view, (name, "current_user_can_bypass"), value,
+                                                          label + (" unreadable" if unread else " "))
                 decision = "missing" if value is REMOVE else repr(value)
                 yield f"{case} {decision} ({state} actors)", changed, None, diagnostic, True
 
     admin, = target["Merge"]["bypass_actors"]
     other = {"actor_id": 8, "actor_type": "RepositoryRole", "bypass_mode": "always"}
-    for name, actors in (
-        ("Gate", [admin]),
-        ("Gate", {}),
-        ("Merge", []),
-        ("Merge", [dict(admin, bypass_mode="pull_request")]),
-        ("Merge", [dict(admin, actor_id="5")]),
-        ("Merge", [admin, other]),
+    def without(actor, key):
+        return {field: value for field, value in actor.items() if field != key}
+
+    deploy_key = {"actor_id": None, "actor_type": "DeployKey", "bypass_mode": "always"}
+    org_admin = {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
+    # GitHub's bypass-actor schema: actor_type is required and enumerated; Integration,
+    # RepositoryRole, Team and User need an integer actor_id. Verify the returned mode.
+    for name, actors, outcome in (
+        ("Gate", [admin], "differs"),
+        ("Gate", [org_admin], "differs"),
+        ("Gate", {}, "unreadable"),
+        ("Gate", "x", "unreadable"),
+        ("Merge", [], "differs"),
+        ("Merge", ["x"], "unreadable"),
+        ("Merge", [dict(admin, actor_type=None)], "unreadable"),
+        ("Merge", [dict(admin, actor_type="Robot")], "unreadable"),
+        ("Merge", [dict(admin, bypass_mode="")], "unreadable"),
+        ("Merge", [dict(admin, bypass_mode="sometimes")], "unreadable"),
+        ("Merge", [dict(admin, actor_id="5")], "unreadable"),
+        ("Merge", [without(admin, "actor_id")], "unreadable"),
+        ("Merge", [dict(admin, actor_id=True)], "unreadable"),
+        ("Merge", [without(admin, "bypass_mode")], "unreadable"),
+        ("Merge", [deploy_key], "differs"),
+        ("Merge", [without(deploy_key, "actor_id")], "differs"),
+        ("Merge", [dict(deploy_key, actor_id=7)], "differs"),
+        ("Merge", [dict(deploy_key, actor_id=[])], "unreadable"),
+        ("Merge", [dict(deploy_key, bypass_mode="pull_request")], "unreadable"),
+        ("Merge", [dict(org_admin, actor_id=1)], "differs"),
+        ("Merge", [dict(org_admin, actor_id=False)], "unreadable"),
+        ("Merge", [{"actor_type": "Team", "bypass_mode": "always"}], "unreadable"),
+        ("Merge", [{"actor_id": "3", "actor_type": "Integration", "bypass_mode": "always"}], "unreadable"),
+        ("Merge", [{"actor_id": None, "actor_type": "User", "bypass_mode": "always"}], "unreadable"),
+        ("Merge", [dict(admin, bypass_mode="pull_request")], "differs"),
+        ("Merge", [admin, other], "differs"),
     ):
         changed = copy.deepcopy(target)
         changed[name]["bypass_actors"] = actors
-        yield f"{name} actors: {actors}", changed, None, f"{name} #{RULESET_IDS[name]}: bypass_actors", False
+        label = f"{name} #{RULESET_IDS[name]}: bypass_actors "
+        diagnostic = label + ("unreadable" if outcome == "unreadable" else "[")
+        yield f"{name} actors: {actors}", changed, None, diagnostic, False
 
 
 def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=None):
@@ -264,7 +312,7 @@ def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=No
                 {"full_name": REPO, "default_branch": BRANCH, "visibility": visibility})]
     for name, detail in rulesets.items():
         ident = RULESET_IDS[name]
-        listed.append(dict(id=ident, **{key: detail[key] for key in ("name", "target", "enforcement")}))
+        listed.append(dict(id=ident, **{key: detail[key] for key in ("name", "target", "enforcement") if key in detail}))
         args = ["api", f"{prefix}/rulesets/{ident}"]
         if name == unreadable_detail:
             calls.append(http_error(args, 404, "Not found"))
@@ -272,9 +320,9 @@ def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=No
             calls.append(ok(args, detail))
         scope = detail["conditions"]["ref_name"]
         refs = {"~DEFAULT_BRANCH", f"refs/heads/{BRANCH}"}
-        if (detail["enforcement"] == "active" and detail["target"] == "branch"
+        if (detail.get("enforcement") == "active" and detail.get("target") == "branch"
                 and refs.intersection(scope["include"]) and not refs.intersection(scope["exclude"])):
-            effective.extend(dict(rule, ruleset_id=ident) for rule in detail["rules"])
+            effective.extend({"ruleset_id": ident, **rule} for rule in detail["rules"])
     pages = ["api", "--paginate", "--slurp"]
     calls.extend([
         ok(pages + [prefix + "/rulesets?includes_parents=false"], [listed]),
@@ -338,6 +386,8 @@ class GeneratedProtectionAudit(unittest.TestCase):
                             self.assertEqual("Protection verified" in run.stdout, missing is None)
                             if missing:
                                 self.assertIn(missing, run.stdout)
+                            if version >= 7:
+                                self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
 
     def test_bypass_posture_from_ruleset_details(self):
         templates = store.Store(support.REAL_STORE)
@@ -356,7 +406,24 @@ class GeneratedProtectionAudit(unittest.TestCase):
                             self.assertEqual("Protection verified" in run.stdout, diagnostic is None)
                             if diagnostic:
                                 self.assertIn(diagnostic, run.stdout)
+                            self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
                             self.assertEqual(run.stdout.splitlines().count(BYPASS_NOTE), int(hidden), run.stdout)
+
+    def test_a_github_cli_that_cannot_start_names_its_remediation(self):
+        templates = store.Store(support.REAL_STORE)
+        for version in templates.versions():
+            if version < 7:
+                continue
+            with tempfile.TemporaryDirectory() as tree, tempfile.TemporaryDirectory() as empty:
+                render.render(templates, tree, REPO, BRANCH, EMPTY_CONFIRMED, version, allow_unreleased=True)
+                env = environment.environment(empty)
+                env["PATH"] = empty
+                run = subprocess.run([sys.executable, ".github/governance/branch_rules.py"], cwd=tree, env=env,
+                                     capture_output=True, text=True)
+                with self.subTest(version=version):
+                    self.assertEqual((run.returncode, run.stderr), (1, ""))
+                    self.assertIn("GitHub CLI did not start", run.stdout)
+                    self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
 
     def test_checks_first_documents_the_owner_scripts_blind_spot(self):
         templates = store.Store(support.REAL_STORE)

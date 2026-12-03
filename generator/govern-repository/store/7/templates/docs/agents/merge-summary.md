@@ -9,7 +9,7 @@ and link each cause's open issue in the summary. For an affected PR, obtain the 
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
 1. Check that each required review and every additional review the summary lists is clear
-   on this head, substituted at medium ([Review bots](review.md#review-bots)), or waived by habit for this head
+   on this head, substituted at medium ([Review bots](review-bots.md)), or waived by habit for this head
    ([Waivers](review.md#waivers)). For a bot declared complete, verify the named provider's completion and
    position in the enabled list. For a clear Reviewer, verify the agent account's successful
    `Reviewer` status. A waiver supports only a waived declaration. Before using it,
@@ -35,14 +35,15 @@ under [The merge handoff](#the-merge-handoff) for the summary. Then check:
    Confirmed product checks are required by name, from any publisher, and an owner-script
    rerun replaces a publisher binding added by hand.
 4. Report each missing, mismatched or unreadable fact to habit in Chinese. For a disabled
-   ruleset, have habit re-enable it. If its name is taken by a tag or push ruleset, have
-   habit rename that ruleset. If its reported scope excludes the default branch, have
-   habit correct the scope or rename the ruleset before rerunning the owner script. For an
-   absent ruleset, missing rule, missing confirmed check or wrong gate publisher, have
-   habit rerun the owner script. For a bypass mismatch, confirm the command runs as the
-   agent account and have habit rerun the owner script. GitHub hides full `bypass_actors`
-   membership from non-admins. The owner script verifies that membership along with
-   Actions PR approval, secret scanning, push protection and the Actions event policy.
+   ruleset, have habit re-enable it. If its name is taken by a tag, push or repository
+   ruleset, have habit rename that ruleset. If its reported scope excludes the default
+   branch, have habit correct the scope or rename the ruleset before rerunning the owner
+   script. For an absent ruleset, missing rule, missing confirmed check or wrong gate
+   publisher, have habit rerun the owner script. For a bypass mismatch, confirm the command
+   runs as the agent account and have habit rerun the owner script. GitHub hides full
+   `bypass_actors` membership from non-admins. The owner script verifies that membership
+   along with Actions PR approval, secret scanning, push protection and the Actions event
+   policy.
    For an unreadable response, check agent access and retry.
    When GitHub specifically refuses private rules for lack of Pro, renew student verification
    or make the repository public. On Initialize, state that the owner script follows merge
@@ -185,7 +186,7 @@ conclusion the summary's first line gives:
 1. **The pinned merge command**, for habit to run:
    `ghm pr merge <n> --admin --squash --match-head-commit <sha>`, with the full head SHA.
    It is the only governed merge path.
-2. **At high**, use the original Builder's wait state (`builder.md`, After merge).
+2. **At high**, use the original Builder's wait state ([After merge](after-merge.md)).
    A waiting Builder needs no reply. If it stopped under the wait fallback, habit may say
    “继续” in that chat for the same checks. If its state is unknown, give both instructions
    conditionally.

@@ -23,7 +23,7 @@ class VersionSevenProductSmoke(VersionThreeRendered):
                 self.assertIn(clause, section)
 
     def test_ticket_selects_product_verification_before_merge(self):
-        self.assert_clauses("builder", "## After merge", (
+        self.assert_clauses("after-merge", "# After merge", (
             "At every tier, use default-branch product build or test CI when it exists.",
             "Without that CI, state its absence. Below high, run any smoke the ticket requires.",
             "At high the ticket writer (the Builder for a direct request) records the choice before work.",
@@ -33,7 +33,7 @@ class VersionSevenProductSmoke(VersionThreeRendered):
             "At every tier, the first PR to add a runnable product records working run and check "
             "commands in the build document, replacing the no-product line if present. Adding CI is optional.",
             "At high without product CI, its ticket chooses a local smoke in advance.",
-            "If a product is discovered before merge, follow Escalations, The ticket must change, "
+            "If a product is discovered before merge, follow `builder.md`, Escalations, The ticket must change, "
             "before continuing.",
             "Every smoke, including one habit names, must build, run or test the product and obey "
             "the repository’s command prohibitions.",
@@ -46,15 +46,15 @@ class VersionSevenProductSmoke(VersionThreeRendered):
                          flat(self.text("docs/agents/builder.md")))
 
     def test_squash_commit_controls_smoke_handover_and_one_way_doors(self):
-        path = "docs/agents/builder.md"
-        after_merge = Section(path, "## After merge").read(self.text(path))
-        general, heading, smoke = after_merge.partition("\n### Product smoke\n")
+        path = "docs/agents/after-merge.md"
+        after_merge = Section(path, "# After merge").read(self.text(path))
+        general, heading, smoke = after_merge.partition("\n## Product smoke\n")
         cleanup = "After the confirmed merge and any required product checks, remove your worktree."
         with self.subTest("cleanup applies to every PR delivery"):
             self.assertTrue(heading, "Missing Product smoke subsection under After merge")
             self.assertIn(cleanup, general)
             self.assertNotIn(cleanup, smoke)
-        self.assert_clauses("builder", "## After merge", (
+        self.assert_clauses("after-merge", "# After merge", (
             "Check the actual squash commit. Run any additional smoke the ticket requires.",
             "If the ticket recorded “not applicable”, inspect that commit again.",
             "If there is still no runnable product, record “not applicable”, never “passed”.",
@@ -72,21 +72,21 @@ class VersionSevenProductSmoke(VersionThreeRendered):
             "When no product smoke ran, say so in the request.",
         ))
 
-    def test_ticket_writer_reviewer_and_build_document_point_to_the_builder_rule(self):
+    def test_ticket_writer_reviewer_and_build_document_point_to_the_after_merge_topic(self):
         self.assert_clauses("builder", "## A direct request", (
-            "For a high ticket’s product smoke, follow [After merge, Product smoke](#product-smoke).",
+            "For a high ticket’s product smoke, follow [Product smoke](after-merge.md#product-smoke).",
         ))
         self.assert_clauses("planner", "## Tickets", (
             "At high, record the product smoke choice or the basis for “not applicable” "
-            "under [After merge, Product smoke](builder.md#product-smoke).",
+            "under [Product smoke](after-merge.md#product-smoke).",
         ))
         self.assert_clauses("reviewer", "## Steps", (
             "If the ticket records product smoke as “not applicable”, independently check its basis "
-            "against the pinned PR head using [After merge, Product smoke](builder.md#product-smoke).",
+            "against the pinned PR head using [Product smoke](after-merge.md#product-smoke).",
         ))
         self.assert_clauses("build", "## Commands", (
             "For product smoke and the first runnable product, follow "
-            "[After merge, Product smoke](builder.md#product-smoke).",
+            "[Product smoke](after-merge.md#product-smoke).",
             "There is no runnable product yet.",
         ))
         commands = Section("docs/agents/build.md", "## Commands").read(self.text("docs/agents/build.md"))
@@ -103,7 +103,7 @@ class VersionSevenProductSmoke(VersionThreeRendered):
         self.assertIn("product smoke 通过，或复查确认仍然不适用，Builder 才交给 habit 运行 owner script 的命令", v7)
 
     def test_runnable_product_is_judged_from_repository_contents(self):
-        self.assert_clauses("builder", "## After merge", (
+        self.assert_clauses("after-merge", "# After merge", (
             "anything the repository can build, run, test, publish or deploy",
             "a page that opens directly, helper scripts, an empty project skeleton, "
             "and build or deployment configuration",
@@ -227,14 +227,18 @@ class VersionSevenReferences(VersionThreeRendered):
             with self.subTest(detail=detail):
                 self.assertNotIn(detail, agents)
 
+    # habit raised this limit from 12288 until #407 compresses the file and #408 locks it:
+    # "临时放宽上限 (Recommended)" (https://github.com/Habit130/agent-repo-governance/issues/406#issuecomment-7369955285).
+    AGENTS_BUDGET = 12352
+
     def test_agents_file_fits_its_budget_and_one_more_byte_fails(self):
         text = self.text("AGENTS.md")
-        self.assertLessEqual(budgeted_bytes(text), 12288)
+        self.assertLessEqual(budgeted_bytes(text), self.AGENTS_BUDGET)
         before, after = text.split(END_MARKER, 1)
-        padding = "x" * (12288 - budgeted_bytes(text))
-        self.assertEqual(budgeted_bytes(before + padding + END_MARKER + after), 12288)
+        padding = "x" * (self.AGENTS_BUDGET - budgeted_bytes(text))
+        self.assertEqual(budgeted_bytes(before + padding + END_MARKER + after), self.AGENTS_BUDGET)
         with self.assertRaises(AssertionError):
-            self.assertLessEqual(budgeted_bytes(before + padding + "x" + END_MARKER + after), 12288)
+            self.assertLessEqual(budgeted_bytes(before + padding + "x" + END_MARKER + after), self.AGENTS_BUDGET)
 
     def test_the_builder_steps_hold_the_title_rule(self):
         steps = self.flat_section(STEPS)

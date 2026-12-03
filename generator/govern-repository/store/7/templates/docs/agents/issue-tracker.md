@@ -116,7 +116,7 @@ A delivering PR's `Closes #<n>` lines close the named issues, including its tick
 when habit merges it into the default branch. That merge is the completion record.
 
 A ticket is unblocked once every blocker under `blockedBy` is done. For a PR-delivered
-blocker, check the closing merge and apply [Product smoke](builder.md#product-smoke).
+blocker, check the closing merge and apply [Product smoke](after-merge.md#product-smoke).
 For a results-comment blocker, check [Results-comment delivery](#results-comment-delivery)
 and the Builder's completion comment and closure. A wayfinder ticket is unblocked once
 every blocker is closed.

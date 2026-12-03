@@ -185,7 +185,8 @@ class StartReadingLimits(VersionThreeRendered):
                 return text.replace("## Ticket and spec rules\n", "## Ticket and spec rules\né\n", 1) + "outside"
             if path.endswith("/review.md"):
                 return text + "12345"
-            if path in ("AGENTS.md", "docs/agents/build.md", "docs/agents/merge-summary.md"):
+            if path in ("AGENTS.md", "docs/agents/build.md", "docs/agents/merge-summary.md",
+                        "docs/agents/after-merge.md", "docs/agents/review-bots.md"):
                 return text + "out of scope"
             return text
         for role, delta in (("Planner", 3), ("Builder", 8), ("Reviewer", 5)):
