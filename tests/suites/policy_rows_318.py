@@ -4,6 +4,7 @@ import re
 
 import machine_support
 from machinelib import SANDBOXES
+from policy_rows_on_demand import moved_from_version_seven
 from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
@@ -60,7 +61,7 @@ ROWS = (
             ),)),
         ),
     )),
-    from_version_seven(PolicyRow(
+    moved_from_version_seven(from_version_seven(PolicyRow(
         "13",
         home=(
             Clause(RESULTS, "A ticket whose body carries the exact line `Delivery: results comment, no PR` is a results-comment ticket."),
@@ -103,7 +104,7 @@ ROWS = (
             ("incomplete results", (Clause(RESULTS, "Otherwise, leave the ticket open and stop under Escalations for habit's decision."),)),
             ("wayfinder closure", (Clause(BLOCKING, "A wayfinder ticket is unblocked once every blocker is closed."),)),
         ),
-    )),
+    ))),
     PolicyRow(
         "18",
         home=(

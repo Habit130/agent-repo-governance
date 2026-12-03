@@ -261,6 +261,10 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         for path, heading, moved, row in (
             ("docs/agents/builder.md", "## After merge", "Otherwise omit the difficulty.", "20"),
             ("docs/agents/review.md", "## Review state", "Only habit posts a manual request.", "07"),
+            # A copy in its relocated wording, whose Waivers pointer changed with the move.
+            ("docs/agents/review.md", "## Review state",
+             "- **No bot left at high.** Escalate to habit, who waits or waives the slot "
+             "([Waivers](review.md#waivers)).\n  The Reviewer's review proceeds either way.", "30"),
         ):
             def planted(name):
                 text = self.text(name)

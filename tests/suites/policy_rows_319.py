@@ -1,5 +1,6 @@
 """Planner rows 11, 14, 15, 45 and 63 from #229, rechecked at 00d80a0."""
 
+from policy_rows_on_demand import moved_from_version_seven
 from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
@@ -138,7 +139,7 @@ ROWS = (
             ),)),
         ),
     )),
-    one_way_doors,
+    moved_from_version_seven(one_way_doors),
     from_version_seven(PolicyRow(
         "63",
         home=(

@@ -1,5 +1,6 @@
 """Review rows from #229, rechecked on the v6 draft at 00d80a0 for #317."""
 
+from policy_rows_on_demand import moved_from_version_seven
 from policy_rows_v7 import from_version_seven
 from policy_text import Clause, PolicyRow, Section
 
@@ -87,7 +88,7 @@ ROWS = (
             ),)),
         ),
     ),
-    PolicyRow(
+    moved_from_version_seven(PolicyRow(
         "07",
         home=(Clause(BOTS, "Only habit posts a manual request."),),
         # The repository-owned live-check pointer belongs to the v6 Upgrade.
@@ -133,7 +134,7 @@ ROWS = (
                 Clause(BOTS, "no completed review on the head within the bot's wait after one more request"),
             )),
         ),
-    ),
+    )),
     from_version_seven(PolicyRow(
         "08",
         home=(Clause(

@@ -60,10 +60,11 @@ def relocate(clause, red):
 
 
 def left_behind(clauses):
-    """The moved statements, which the file they left must no longer hold."""
+    """The moved statements, in their old and new wording, which the file they left must no longer hold."""
     for clause in clauses:
         if clause.section in SECTIONS:
-            yield Clause(Section(clause.section.path), re.escape(clause.text))
+            for text in dict.fromkeys((clause.text, moved_text(clause.text))):
+                yield Clause(Section(clause.section.path), re.escape(text))
 
 
 def on_demand_relocations(row):
@@ -77,3 +78,12 @@ def on_demand_relocations(row):
         red=move(row.red, red=True) + tuple(dict.fromkeys(left_behind(moved))),
         branches=tuple((label, move(clauses)) for label, clauses in row.branches),
     )
+
+
+def moved_from_version_seven(entry):
+    """Keep a row in its place and select its on-demand homes from version 7."""
+    def for_version(version):
+        row = entry(version) if callable(entry) else entry
+        return on_demand_relocations(row) if version >= 7 else row
+
+    return for_version
