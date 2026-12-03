@@ -5,6 +5,10 @@ description: Arm a Builder or Reviewer PR wait in Codex Desktop Local or the Ant
 
 # Wait on a PR
 
+In Antigravity, use this route when the repository's waiting rules enable it or when
+habit explicitly assigns the real-PR trial with `wait-on-pr` in the role's start
+instruction. For other Antigravity waits, follow the repository's stop-and-report rule.
+
 Use the installed helper in the assigned conversation and its worktree. Take the repository
 and PR from the role assignment. The helper reads the conversation UUID from the process
 environment. Codex uses `CODEX_THREAD_ID`. Antigravity uses `ANTIGRAVITY_CONVERSATION_ID`
@@ -29,10 +33,15 @@ also append `--notice UUID` with its nonce.
 /usr/bin/python3 -I "$HOME/.agents/skills/wait-on-pr/wait_on_pr.py" stop OWNER/REPO NUMBER
 ```
 
-If the result is `late or duplicate`, ignore the notice and leave any newer waiter running.
-Otherwise reread the assigned PR on GitHub. Apply the role's current rules, including
-same-head replies even with a successful status. Confirm a merge or closure on GitHub.
-On a validated deadline, report the outstanding condition, keep the worktree and stop.
+Proceed only after a successful stop. On first entry or manual continuation, require
+`stopped`. On completion, take the event from the validated receipt returned by
+`stop --notice`: `change`, `merged`, `closed` or `deadline`. For `late or duplicate`,
+ignore the notice and leave the current waiter running. If the command fails or its
+result is unexpected, report the outstanding condition and end the turn there.
+
+After validation, reread the assigned PR on GitHub. Apply the role's current rules,
+including same-head replies even with a successful status. Confirm a merge or closure
+on GitHub. On a deadline, report the outstanding condition, keep the worktree and stop.
 On manual continuation or a change, arm a fresh wait only if still needed.
 
 ## Arm after the last GitHub write
@@ -56,13 +65,19 @@ kind. Use `copilot` for 15 minutes, `codex` for the Codex review bot (30 minutes
   and no persistent prefix rule. Name the PR, deadline, GitHub reads and one queued
   notice with resume to this chat in the justification.
 
-Before yielding, check output from the same task until it prints `Armed` with the baseline,
-or exits. Handle a completion already present using **On entry**. A failed GitHub read
-retries at the next interval. If startup reports `Recheck GitHub`, reread the PR after
-`Armed`: activity during failed reads may already be in the baseline. Stop the waiter
-before acting on anything found. If the baseline remains unavailable or the recheck fails,
-stop that registration and report what the role still waits for. Once armed and still
-waiting, end the turn with the task running.
+Before yielding, check output from the same task for `Armed` with the baseline. A
+completion already present goes through **On entry**. An Antigravity task that exits
+without a completion line supplies no validated event. On a successful exit with no
+line, leave the current registration alone, even if the old task never reached `Armed`.
+End the turn. Codex receives its completion in the queued chat message.
+
+Failed GitHub reads retry at the next interval. If startup reports `Recheck GitHub`,
+reread the PR after `Armed`: activity during failed reads may already be in the baseline.
+If the baseline remains unavailable, the recheck fails, or the recheck finds work to do,
+append `--registration UUID` to the stop command, using this task's initial
+`Registration nonce=UUID`. Require `stopped` before acting. On `late or duplicate`,
+end the turn. For unavailable evidence, report the outstanding condition and stop.
+Once armed and still waiting, end the turn with the task running.
 
 Missing or conflicting identity, a denied arming request or any other startup failure
 ends that attempt. Report the cause and outstanding condition. Codex can use its current

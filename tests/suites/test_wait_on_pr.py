@@ -305,6 +305,25 @@ class WaitLifecycle(unittest.TestCase):
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.slot.stop(nonce), "deadline")
 
+    def test_startup_cleanup_can_only_stop_the_registration_that_printed_its_nonce(self):
+        env = {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread}
+        arm = ("arm", "owner/repo", "268", "role", "--harness", "antigravity")
+        stop = ("stop", "owner/repo", "268", "--harness", "antigravity", "--registration")
+        replacement = []
+        def replace_during_first_read(*args):
+            with mock.patch.object(wait, "github_read", return_value={"state": "CLOSED"}):
+                replacement.append(self.command(env, *arm))
+            return {"state": "MERGED"}
+        with mock.patch.object(wait, "github_cli", return_value="gh"), \
+                mock.patch.object(wait, "github_read", side_effect=replace_during_first_read):
+            output = self.command(env, *arm)
+        self.assertNotIn("Armed", output)
+        self.assertNotIn("event=", output)
+        old = output.split("Registration nonce=")[1].splitlines()[0]
+        fresh = replacement[0].split("event=closed nonce=")[1].strip()
+        self.assertEqual(self.command(env, *stop, old).strip(), "late or duplicate")
+        self.assertEqual(self.command(env, *stop, fresh).strip(), "stopped")
+
     def test_replacing_a_waiter_during_a_read_fences_its_delivery(self):
         replacement = []
         def read(deadline, active):

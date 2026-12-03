@@ -153,8 +153,10 @@ class Slot:
             self.write(self.active, nonce)
             return nonce
 
-    def stop(self, notice=None):
+    def stop(self, notice=None, registration=None):
         with self.locked():
+            if registration is not None and self.current() != registration:
+                return "late or duplicate"
             result = "stopped"
             if notice is not None:
                 if self.current() != notice or not self.receipt(notice).is_file():
@@ -187,6 +189,7 @@ class Slot:
 
 def watch(slot, kind, read, send, clock=time.monotonic, sleep=time.sleep):
     nonce = slot.start()
+    print("Registration nonce=%s" % nonce, flush=True)
     next_read = clock()
     deadline = next_read + DURATIONS[kind]
     failures = Counter()
@@ -324,7 +327,9 @@ def main():
         if action in ("arm", "stop"):
             sub.add_argument("--harness", choices=IDENTITIES, default="codex")
         if action == "stop":
-            sub.add_argument("--notice", type=uuid.UUID)
+            target = sub.add_mutually_exclusive_group()
+            target.add_argument("--notice", type=uuid.UUID)
+            target.add_argument("--registration", type=uuid.UUID)
         if action == "arm":
             sub.add_argument("kind", choices=DURATIONS)
     args = parser.parse_args()
@@ -346,7 +351,8 @@ def main():
         parser.error("invalid %s" % IDENTITIES[harness])
     slot = Slot(private_root(), args.repo, args.number, thread, harness)
     if args.action == "stop":
-        print(slot.stop(str(args.notice) if args.notice else None))
+        print(slot.stop(str(args.notice) if args.notice else None,
+                        str(args.registration) if args.registration else None))
         return
 
     gh = github_cli(os.environ)
