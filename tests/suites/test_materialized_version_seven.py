@@ -24,23 +24,22 @@ class VersionSevenProductSmoke(VersionThreeRendered):
 
     def test_ticket_selects_product_verification_before_merge(self):
         self.assert_clauses("after-merge", "# After merge", (
-            "At every tier, use default-branch product build or test CI when it exists.",
-            "Without that CI, state its absence. Below high, run any smoke the ticket requires.",
-            "At high the ticket writer (the Builder for a direct request) records the choice before work.",
-            "At high without product CI, choose an executable local smoke in advance for a runnable product.",
-            "Record “not applicable” only if there was no runnable product before the change and it adds none.",
-            "List the contents by category and explain why none can run.",
-            "At every tier, the first PR to add a runnable product records working run and check "
-            "commands in the build document, replacing the no-product line if present. Adding CI is optional.",
-            "At high without product CI, its ticket chooses a local smoke in advance.",
-            "If a product is discovered before merge, follow `builder.md`, Escalations, The ticket must change, "
+            "Every tier: use default-branch product build/test CI when present (else state absence).",
+            "Below high, run ticket-required smoke.",
+            "High: ticket writer (Builder for direct request) records choice upfront:",
+            "choose executable local smoke in advance for any runnable product without product CI,",
+            'document `"not applicable"` only if no runnable product existed or is added',
+            "(list contents by category and explain why none can run).",
+            "First PR adding runnable product at any tier records working run/check commands in build doc "
+            "(replacing any no-product line); CI optional",
+            "(high without CI predetermines local smoke).",
+            "If product discovered before merge, follow `builder.md`, Escalations, The ticket must change, "
             "before continuing.",
-            "Every smoke, including one habit names, must build, run or test the product and obey "
-            "the repository’s command prohibitions.",
-            "With no existing check command, propose a specific command, its prerequisites and success criterion. "
-            "Explain in Chinese what it proves and what it leaves untested, and get habit’s confirmation.",
-            "If no command can be proposed, stop and say what is missing.",
-            "A document or governance comparison may run separately and does not count as product smoke.",
+            "every smoke (habit-named included) must build, run, or test product and obey repo command prohibitions.",
+            "Without existing check command, propose command, prerequisites, success criterion; explain in "
+            "Chinese what it proves and leaves untested, get habit confirmation",
+            "(if none can be proposed, stop and name what's missing).",
+            "Document/governance comparisons run separately and are not product smoke.",
         ))
         self.assertNotIn("a high-risk ticket must have predetermined an executable local smoke",
                          flat(self.text("docs/agents/builder.md")))
@@ -49,40 +48,40 @@ class VersionSevenProductSmoke(VersionThreeRendered):
         path = "docs/agents/after-merge.md"
         after_merge = Section(path, "# After merge").read(self.text(path))
         general, heading, smoke = after_merge.partition("\n## Product smoke\n")
-        cleanup = "After the confirmed merge and any required product checks, remove your worktree."
+        cleanup = "After confirmed merge and required product checks, remove worktree."
         with self.subTest("cleanup applies to every PR delivery"):
             self.assertTrue(heading, "Missing Product smoke subsection under After merge")
             self.assertIn(cleanup, general)
             self.assertNotIn(cleanup, smoke)
         self.assert_clauses("after-merge", "# After merge", (
-            "Check the actual squash commit. Run any additional smoke the ticket requires.",
-            "If the ticket recorded “not applicable”, inspect that commit again.",
-            "If there is still no runnable product, record “not applicable”, never “passed”.",
-            "If a product has arrived, require its default-branch product CI to pass on that commit.",
-            "Without that CI, propose a local smoke, get habit’s confirmation and run it on that commit.",
-            "For other tickets, require the qualifying CI run to pass on the squash commit. "
-            "In its absence, run the predetermined local smoke there.",
-            "A failing product CI run is failed smoke.",
-            "Governance audits (the gate and Merge watch), PR CI and a Release dispatch cannot verify the product.",
-            "If required smoke fails or cannot run, record the result, escalate and leave delivery incomplete.",
-            "A red default-branch run also gets a miss record",
-            "At high, hand over the owner script when called for or request a one-way-door step "
-            "only after required smoke passes or the squash check confirms “not applicable”.",
-            "Ask habit for the go-ahead one step at a time",
-            "When no product smoke ran, say so in the request.",
+            "check actual squash commit and run additional ticket-required smoke:",
+            '`"not applicable"` | Re-inspect squash commit:',
+            'if still no runnable product, record `"not applicable"` (never `"passed"`).',
+            "If product arrived, require passing default-branch product CI on it,",
+            "or propose local smoke, confirm with habit, and run there.",
+            "Require qualifying product CI pass on squash commit, or run predetermined local smoke there.",
+            "Failing product CI = failed smoke;",
+            "governance audits (gate, Merge watch), PR CI, and Release dispatches never verify product.",
+            "If required smoke fails or cannot run, record result, escalate, leave delivery incomplete;",
+            "red default-branch run also gets a miss record",
+            "**High handover**: hand over owner script when called for, or request one-way-door steps "
+            "one at a time",
+            "(what each does and reversibility), only after required smoke passes or squash check confirms "
+            '`"not applicable"`',
+            "(if no smoke ran, say so in request).",
         ))
 
     def test_ticket_writer_reviewer_and_build_document_point_to_the_after_merge_topic(self):
         self.assert_clauses("builder", "## A direct request", (
-            "For a high ticket’s product smoke, follow [Product smoke](after-merge.md#product-smoke).",
+            "(high product smoke: [Product smoke](after-merge.md#product-smoke));",
         ))
         self.assert_clauses("planner", "## Tickets", (
-            "At high, record the product smoke choice or the basis for “not applicable” "
-            "under [Product smoke](after-merge.md#product-smoke).",
+            'High: record product smoke choice or `"not applicable"` basis '
+            "([Product smoke](after-merge.md#product-smoke)).",
         ))
         self.assert_clauses("reviewer", "## Steps", (
-            "If the ticket records product smoke as “not applicable”, independently check its basis "
-            "against the pinned PR head using [Product smoke](after-merge.md#product-smoke).",
+            'If ticket records product smoke as `"not applicable"`, check basis on pinned head using '
+            "[Product smoke](after-merge.md#product-smoke).",
         ))
         self.assert_clauses("build", "## Commands", (
             "For product smoke and the first runnable product, follow "
@@ -104,14 +103,13 @@ class VersionSevenProductSmoke(VersionThreeRendered):
 
     def test_runnable_product_is_judged_from_repository_contents(self):
         self.assert_clauses("after-merge", "# After merge", (
-            "anything the repository can build, run, test, publish or deploy",
-            "a page that opens directly, helper scripts, an empty project skeleton, "
-            "and build or deployment configuration",
-            "Treat a submodule and any unclear or unreadable content as runnable.",
-            "Exclude harness configuration and the governance scripts and workflows the generator wrote.",
-            "A README, agent instructions and Git configuration alone have no runnable product.",
-            "Documents, images or notes alone can stay that way indefinitely if they have no build or publishing step.",
-            "Missing CI, run instructions or test commands do not establish this.",
+            "anything repo can build, run, test, publish, or deploy",
+            "(direct-open pages, helper scripts, empty project skeleton, build/deploy config, submodules, "
+            "unclear/unreadable content).",
+            "Excludes harness config and generator-written governance scripts/workflows.",
+            "README, agent instructions, Git config alone lack runnable products;",
+            "standalone docs/images/notes stay non-runnable without build/publish steps.",
+            "Missing CI, run instructions, or test commands never prove non-runnability.",
         ))
 
 
@@ -243,26 +241,26 @@ class VersionSevenReferences(VersionThreeRendered):
     def test_the_builder_steps_hold_the_title_rule(self):
         steps = self.flat_section(STEPS)
         for part, clause in (
-            ("no ticket number at the end", "End neither a commit title nor the PR title with a ticket number: "
-                                            "GitHub adds the PR number when squashing."),
-            ("the body", "The PR body still closes the ticket, or names the spec or map for a Planner's docs PR."),
-            ("other items", "A title's reference to another item follows `issue-tracker.md`, Issue and PR references."),
-            ("revert titles", "Keep an original title quoted in a revert title unchanged."),
-            ("the PR title", "**Open the PR**: push, title the PR as step 5 says, then fill "
+            ("no ticket number at the end", "Never end commit/PR title with a ticket number; "
+                                            "GitHub adds PR number on squash."),
+            ("the body", "Close ticket in PR body (or name spec/map for Planner's docs PR)."),
+            ("other items", "Title references follow `issue-tracker.md`, Issue and PR references;"),
+            ("revert titles", "keep quoted revert titles unchanged."),
+            ("the PR title", "**Open the PR**: push, title per step 5, fill "
                              "`.github/PULL_REQUEST_TEMPLATE.md`"),
         ):
             with self.subTest(part=part):
                 self.assertEqual(steps.count(clause), 1)
-        self.assertIn("Follow `builder.md`'s steps 3 to 9", flat(self.text("docs/agents/planner.md")))
+        self.assertIn("Follow `builder.md`, steps 3 to 9", flat(self.text("docs/agents/planner.md")))
 
     def test_waiting_conditions_name_what_must_happen(self):
         planner = flat(self.text("docs/agents/planner.md"))
         for condition, clause in (
-            ("dispatch", "its condition, such as \"after ticket #n's PR merges\", \"beside ticket #n\" or, for a "
-                         "results-comment ticket, \"after ticket #n is complete\"."),
-            ("blocker", "start from the updated default branch after the blocker's PR merges."),
-            ("release", "If a ticket in the plan names a release in its Risk notes, place a class retro last, "
-                        "after that ticket's PR merges."),
+            ("dispatch", 'and condition (`"after ticket #n\'s PR merges"`, `"beside ticket #n"`, '
+                         'or `"after ticket #n is complete"`).'),
+            ("blocker", "schedule tester from updated default branch after blocker's PR merges."),
+            ("release", "if any ticket Risk notes name a release, place class retro last "
+                        "(after that ticket's PR merges);"),
         ):
             with self.subTest(condition=condition):
                 self.assertEqual(planner.count(clause), 1)

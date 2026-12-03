@@ -55,6 +55,13 @@ Install 带来已发布的 version 6 后，一个 repository 的第一次 Initia
 
 GitHub:https://github.com/habit130/agent-repo-governance
 
+### Review bot 设置
+
+启用 Copilot code review 时，habit 自己保持两点，version 7 的固定文档不再提醒，脚本也不检查：
+
+- 仓库里让 Copilot review 计入 required approvals 的设置保持关闭。
+- Copilot 每月的 AI credits 与 habit 的其他 Copilot 用量共享。
+
 ## 项目状态
 
 本仓库已完成 Initialize，目前采用 version 6（#350）。治理工具和 machine skills 的安装流程已交付。后续修复与改进仍按独立 ticket 推进；其他仓库的治理落地分别交付。

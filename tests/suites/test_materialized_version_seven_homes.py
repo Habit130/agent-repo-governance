@@ -9,6 +9,7 @@ import support
 from condition_table import condition_failures
 from materialized_version_support import VersionThreeRendered, flat
 from policy_text import Section
+from test_materialized_version_six_antigravity import REPOSITORY_README
 
 
 class VersionSevenRuleHomes(VersionThreeRendered):
@@ -31,11 +32,11 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             self.assertNotIn(old, builder)
         self.assertIn("issue-tracker.md#changing-a-published-ticket", self.section("builder", "## Escalations"))
         self.assertIn("issue-tracker.md#closing-a-spec", self.text(".github/PULL_REQUEST_TEMPLATE.md"))
-        self.assertIn("post one English results comment", self.section("builder", "## Results-comment tickets"))
+        self.assertIn("post 1 English results comment", self.section("builder", "## Results-comment tickets"))
 
     def test_builder_owns_evidence_contents(self):
         evidence = self.section("builder", "## Evidence comment")
-        self.assertIn("One PR comment by the Builder, bound to the head it names and updated on every new head:",
+        self.assertIn("One Builder PR comment, bound to and updated on every pushed head:",
                       evidence)
         review = self.text("docs/agents/review.md")
         self.assertNotIn("## Evidence comment", review)
@@ -51,7 +52,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         planner = self.text("docs/agents/planner.md")
         self.assertIn("read [Class retro](class-retro.md) first", flat(planner))
         self.assertNotIn("## Running retro", planner)
-        self.assertIn("Close the issue once habit's picks are ticketed.", self.section("planner", "## Tickets"))
+        self.assertIn("close once habit's picks are ticketed.", self.section("planner", "## Tickets"))
 
     def test_role_reading_order(self):
         planner = flat(self.text("docs/agents/planner.md").split("## Entry points")[0])
@@ -117,48 +118,113 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertNotIn("for the copy block and the scope of the first-message observation", translation)
 
     def test_manual_invocations_by_harness(self):
-        start = Section("AGENTS.md", "## How to start")
-        released = start.read((Path(support.REAL_STORE) / "6/templates/AGENTS.md.stored").read_text())
-        # Use the frozen section to retain copy-block formatting and catch contradictory additions
-        # outside a harness's bullet. Keep the other harnesses' expectations independent.
-        expected = released.replace(
-            "The block itself carries no prefix, label or trailing punctuation\n"
-            "on the skill line. The observations below apply only to the prefixed messages tested.",
-            "The skill line has no prefix, label or trailing punctuation.\n"
-            "Observations cover only the tested prefixed messages.",
-        ).replace(
-            "skills use `/name`. One paste of the prefixed invocation and role was\n"
-            "  verified as a fresh session's first message. A terminal argument is unverified.",
-            "terminal argument without a manual skill; with `/name`, only a fresh\n"
-            "  first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).",
+        section = Section("AGENTS.md", "## How to start").read(self.text("AGENTS.md"))
+        start = flat(section)
+        self.assertIn(
+            "Manual invocation: habit types harness prefix, pastes whole block once (bare skill line: no "
+            "prefix/label/trailing punctuation; observations cover only tested prefixed messages). "
+            "**Default** unless row overrides: one paste unverified; PR waiting unverified (stop and say what "
+            "you wait for); no machine rules against `ghm`/Actions-secret writes (instructions only).",
+            start,
         )
-        expected = expected.split("- **Antigravity app**:", 1)[0] + """\
-- **Antigravity app**: Local Checkout, habit's Auto preset, two folders: the checkout and its
-  persistent sibling worktree directory, named for the checkout. Builder and temporary Reviewer
-  worktrees go there. No New Worktree mode or remote projects.
-  Send the start block first. Typing `/` then pasting
-  once is verified in a fresh chat. With habit's whole-spec approval, use
-  [`implement-spec`](docs/agents/builder.md#whole-spec-delivery).
-  No-history subagents: `research`, or `self` for commands. No generator, Antigravity CLI,
-  Dynamic Workflows, Swarm, Teamwork or remote agents. Waiting is unverified: stop and say
-  what you wait for. Without machine rules, instructions alone limit `ghm` and Actions-secret writes.
-"""
-        self.assertMultiLineEqual(start.read(self.text("AGENTS.md")), expected)
+        self.assertEqual(start.count("PR waiting unverified"), 1)
+        rows = {}
+        for line in section.splitlines():
+            cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+            if line.startswith("| ") and len(cells) == 3 and cells[0] not in ("Harness", "---"):
+                rows[cells[0]] = flat(line)
+        self.assertEqual(list(rows), ["Claude Code", "OpenCode", "deepseekharness", "Codex harness",
+                                      "Antigravity app"])
+        for harness, clauses in {
+            "Claude Code": (
+                "Terminal arg if no manual skill; `/name`",
+                "With `/name`, only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).",
+                "Machine rules block `ghm`/Actions-secret writes; generator runs; no PR-waiting limit stated.",
+            ),
+            "OpenCode": (
+                '`opencode --prompt "<start instruction>"`; `@name`',
+                "Machine rules block `ghm`/Actions-secret writes; generator runs.",
+            ),
+            "deepseekharness": (
+                'Desktop 1st message or `dsh --profile headless "<start instruction>"`; `/name`; habit picks sandbox',
+                "No generator.",
+            ),
+            "Codex harness": (
+                "Local-mode app chat 1st message in repo dir (never Worktree mode); `$name` (app/CLI); "
+                "habit picks sandbox",
+                "App fresh 1st-message paste verified; CLI paste unverified.",
+                "Partial machine rules (`ghm`/Actions-secret writes).",
+                "Repo trusted; no cloud tasks; no generator.",
+                "Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, "
+                "else polls ≤5 min or stops and says what it waits for.",
+            ),
+            "Antigravity app": (
+                "Local Checkout, habit's Auto preset, 2 folders: checkout + persistent sibling worktree dir named "
+                "for checkout (Builder & temp Reviewer worktrees go there; no New Worktree mode/remote projects);",
+                "send start block first; `/`",
+                "`/` + 1 paste verified in fresh chat.",
+                "With habit's whole-spec approval, use "
+                "[`implement-spec`](docs/agents/builder.md#whole-spec-delivery).",
+                "No-history subagents: `research`, or `self` for commands.",
+                "No generator, Antigravity CLI, Dynamic Workflows, Swarm, Teamwork or remote agents.",
+            ),
+        }.items():
+            for clause in clauses:
+                with self.subTest(harness=harness, clause=clause):
+                    self.assertIn(clause, rows[harness])
+
+    def test_pure_revert_keeps_builder_actions_and_points_to_the_gate(self):
+        reverts = self.section("builder", "## Pure reverts")
+        for clause in (
+            "Undoes one merged PR's squash commit on default branch via `git revert` on fresh branch,",
+            "with full commit SHA in body's `Reverts:` line per PR template.",
+            "[gate contract](../../.github/governance/gate.py), step 3",
+            "confirmed pure revert takes low path even on sensitive paths; unconfirmed tiers as usual.",
+            "Same issue rules apply; without `Reverts:` line, open a miss record for reverted PR when opening yours.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, reverts)
+        for internal in ("parent holding the governance record", "recomputed tree", "squash commit it is",
+                         "can't be read", "never fails the gate"):
+            with self.subTest(internal=internal):
+                self.assertNotIn(internal, reverts)
+
+    def test_copilot_keeps_agent_duties_without_audit_internals_or_personal_reminders(self):
+        bots = self.text("docs/agents/review-bots.md")
+        copilot = self.section("review-bots", "## Copilot code review")
+        for clause in (
+            "**Never the only judge** of fixed content or instruction files (such changes are >= medium).",
+            "At medium, if Copilot is head's only completed bot review, an additional Reviewer (Builder's vendor "
+            "allowed) is required;",
+            "at high, the required Reviewer judges it (waiver limits: [Waivers](review.md#waivers)).",
+            "Sensitive-path PRs with Copilot as sole completed bot say so in Merge summary.",
+            "Companion Reviewer posts successful `Reviewer` status and declares `reviewer=clear`;",
+            "[Merge watch](../../.github/governance/merge_watch.py) audits medium merges.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, copilot)
+        for removed in ("Conditions", "required approvals", "monthly AI credits", "Unresolved evidence",
+                        "A missing declaration is a summary miss", "historical agent account"):
+            with self.subTest(removed=removed):
+                self.assertNotIn(removed, bots)
+
+    def test_copilot_setup_reminders_live_in_the_maintainer_readme(self):
+        readme = Section("README.md", "### Review bot 设置").read(support.read_text(REPOSITORY_README))
+        self.assertIn("让 Copilot review 计入 required approvals 的设置保持关闭", readme)
+        self.assertIn("Copilot 每月的 AI credits 与 habit 的其他 Copilot 用量共享", readme)
 
     def test_antigravity_whole_spec_workers_and_integration(self):
         whole = self.section("builder", "## Whole-spec delivery")
         for clause in (
-            "**Antigravity app**: from the integration worktree, run "
-            "`git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket.",
-            "Give a fresh no-history `self` its worktree, exclusive files/resources and focused tests.",
-            'Use `Workspace="inherit"`, default `Model="inherit"`.',
-            "Serialize dependencies and tickets sharing files or exclusive resources.",
-            "Use the main Builder's vendor throughout.",
-            "For this delivery's workers only, the main Builder merges each branch, removes its worktree, "
-            "then runs `git branch -d <ticket>`.",
+            "**Antigravity app**: from integration worktree run "
+            "`git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket;",
+            "give fresh no-history `self` its worktree, exclusive files/resources, focused tests",
+            '(`Workspace="inherit"`, default `Model="inherit"`, main Builder\'s vendor throughout).',
+            "Serialize dependencies and shared files/resources.",
+            "Main Builder merges each branch, removes its worktree, then runs `git branch -d <ticket>`.",
             "No native `share` or `branch` workspaces.",
-            "this section overrides `implement-spec`.",
-            "Open no PR, even a draft, before self-verification.",
+            "overrides `implement-spec`;",
+            "Open no PR (even draft) before self-verification.",
             "See [Reviewer Start](reviewer.md#start) if required.",
         ):
             with self.subTest(clause=clause):
@@ -207,8 +273,8 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             with self.subTest(role=role, step=step):
                 text = self.section(role, section).split(step, 1)[1].split(" - **", 1)[0]
                 self.assertIn("read [Merge summary](merge-summary.md)", text)
-        self.assertIn("Then, at high or at medium when a Reviewer is required ([Review bots](review-bots.md)), "
-                      "hand habit the Reviewer handoff below and wait on the PR.", self.section("builder", "## Steps"))
+        self.assertIn("At high, or medium when Reviewer required ([Review bots](review-bots.md)), "
+                      "give The Reviewer handoff and wait on PR.", self.section("builder", "## Steps"))
         writers = self.section("review", "## Merge summary")
         self.assertIn("Written by the Builder at low and medium, after the last clear review; when a Reviewer ran "
                       "at medium, that Reviewer writes it. At high the Reviewer writes the high-risk report, or "
@@ -246,10 +312,10 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             ("planner", "## Tickets", "[Product smoke](after-merge.md#product-smoke)"),
             ("reviewer", "## Steps", "[Product smoke](after-merge.md#product-smoke)"),
             ("build", "## Commands", "[Product smoke](after-merge.md#product-smoke)"),
-            ("builder", "## Steps", "fill the bot slot under [Review bots](review-bots.md)"),
-            ("builder", "## The Reviewer handoff", "on this head under [Review bots](review-bots.md)."),
+            ("builder", "## Steps", "from medium, fill bot slot under [Review bots](review-bots.md) on every head needing one"),
+            ("builder", "## The Reviewer handoff", "list needed bot requests ([Review bots](review-bots.md))"),
             ("builder", "## The Reviewer handoff", "[The Codex review bot](review-bots.md#the-codex-review-bot)"),
-            ("reviewer", "## Steps", "declare the exhausted slot under [Review bots](review-bots.md)"),
+            ("reviewer", "## Steps", "declare exhausted slot under [Review bots](review-bots.md)"),
             ("review", "## Waivers", "[Copilot condition](review-bots.md#copilot-code-review)"),
             ("review", "## Minimum reviews", "as [Review bots](review-bots.md) gives it."),
             ("merge-summary", "## Checks first", "substituted at medium ([Review bots](review-bots.md))"),
