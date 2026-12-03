@@ -210,6 +210,9 @@ def target_cases(target):
             elif field in ("target", "enforcement"):
                 changed = "tag" if field == "target" else "disabled"
                 yield changed_field(target, path, changed, f"{label}: {field} {changed} (expected {value})")
+                # An absent or unrecognized value is an incomplete read, never a settings change.
+                for unread in (REMOVE, None, f"other-{field}"):
+                    yield changed_field(target, path, unread, f"{label}: {field} unreadable")
             elif field == "conditions":
                 yield from scope_cases(target, path, value, label)
             elif field == "rules":
@@ -265,7 +268,7 @@ def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=No
                 {"full_name": REPO, "default_branch": BRANCH, "visibility": visibility})]
     for name, detail in rulesets.items():
         ident = RULESET_IDS[name]
-        listed.append(dict(id=ident, **{key: detail[key] for key in ("name", "target", "enforcement")}))
+        listed.append(dict(id=ident, **{key: detail[key] for key in ("name", "target", "enforcement") if key in detail}))
         args = ["api", f"{prefix}/rulesets/{ident}"]
         if name == unreadable_detail:
             calls.append(http_error(args, 404, "Not found"))
@@ -273,7 +276,7 @@ def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=No
             calls.append(ok(args, detail))
         scope = detail["conditions"]["ref_name"]
         refs = {"~DEFAULT_BRANCH", f"refs/heads/{BRANCH}"}
-        if (detail["enforcement"] == "active" and detail["target"] == "branch"
+        if (detail.get("enforcement") == "active" and detail.get("target") == "branch"
                 and refs.intersection(scope["include"]) and not refs.intersection(scope["exclude"])):
             effective.extend(dict(rule, ruleset_id=ident) for rule in detail["rules"])
     pages = ["api", "--paginate", "--slurp"]
@@ -361,6 +364,22 @@ class GeneratedProtectionAudit(unittest.TestCase):
                                 self.assertIn(diagnostic, run.stdout)
                             self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
                             self.assertEqual(run.stdout.splitlines().count(BYPASS_NOTE), int(hidden), run.stdout)
+
+    def test_a_github_cli_that_cannot_start_names_its_remediation(self):
+        templates = store.Store(support.REAL_STORE)
+        for version in templates.versions():
+            if version < 7:
+                continue
+            with tempfile.TemporaryDirectory() as tree, tempfile.TemporaryDirectory() as empty:
+                render.render(templates, tree, REPO, BRANCH, EMPTY_CONFIRMED, version, allow_unreleased=True)
+                env = environment.environment(empty)
+                env["PATH"] = empty
+                run = subprocess.run([sys.executable, ".github/governance/branch_rules.py"], cwd=tree, env=env,
+                                     capture_output=True, text=True)
+                with self.subTest(version=version):
+                    self.assertEqual((run.returncode, run.stderr), (1, ""))
+                    self.assertIn("GitHub CLI did not start", run.stdout)
+                    self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
 
     def test_checks_first_documents_the_owner_scripts_blind_spot(self):
         templates = store.Store(support.REAL_STORE)

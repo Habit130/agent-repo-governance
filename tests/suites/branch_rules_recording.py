@@ -20,6 +20,7 @@ from standins import environment
 RERUN = "have habit rerun the owner script"
 RETRY = "check agent access and retry"
 REMEDIES = (
+    (r"GitHub CLI did not start", "make the GitHub CLI runnable for the agent account, then retry"),
     (r"invalid governance record", "repair it on the default branch"),
     (r"could not be verified: .* unreadable", RETRY),
     (r"private rules unavailable", "have habit renew student verification or make the repository public"),
@@ -27,9 +28,9 @@ REMEDIES = (
     (r"^\w+ ruleset missing$", RERUN),
     (r"^\w+ attribution ambiguous across effective IDs ",
      "have habit rename the extra same-name ruleset, then rerun the owner script"),
-    (r"^\w+ #\d+: target \S+ \(expected branch\)$",
+    (r"^\w+ #\d+: target (tag|push) \(expected branch\)$",
      "have habit rename the conflicting tag or push ruleset, then rerun the owner script"),
-    (r"^\w+ #\d+: enforcement \S+ \(expected active\)$", "have habit re-enable the ruleset"),
+    (r"^\w+ #\d+: enforcement (disabled|evaluate) \(expected active\)$", "have habit re-enable the ruleset"),
     (r"^\w+ #\d+ scope \{.*\}$",
      "if it excludes the default branch, have habit correct its scope or rename it before rerunning "
      "the owner script"),

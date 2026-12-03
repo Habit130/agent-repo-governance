@@ -22,11 +22,18 @@ REMEDY = "; remediation: "
 RERUN = REMEDY + "have habit rerun the owner script"
 RETRY = REMEDY + "check agent access and retry"
 BYPASS = REMEDY + "confirm this command runs as the agent account, then have habit rerun the owner script"
+CLI = REMEDY + "make the GitHub CLI runnable for the agent account, then retry"
+# Only these settings call for a change; any other value is an incomplete read.
+OTHER_TARGETS = ("tag", "push")
+INACTIVE = ("disabled", "evaluate")
 
 
 def read(path, pages=False, private=False):
     args = ["gh", "api"] + (["--paginate", "--slurp"] if pages else []) + [path]
-    result = subprocess.run(args, capture_output=True, text=True)
+    try:
+        result = subprocess.run(args, capture_output=True, text=True)
+    except OSError as error:
+        raise ValueError("%s unreadable: GitHub CLI did not start (%s)%s" % (path, error, CLI)) from None
     if result.returncode:
         if private and "(HTTP 403)" in result.stderr and PRO_REFUSAL in result.stderr:
             raise ValueError("%s: private rules unavailable%shave habit renew student verification or make the repository "
@@ -104,6 +111,10 @@ def check_required_contexts(rules, label, confirmed_checks):
     return pinned and not missing
 
 
+def shown(ruleset, field):
+    return json.dumps(ruleset[field]) if field in ruleset else "absent"
+
+
 def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
     name = ruleset["name"]
     if type(ruleset.get("id")) is not int:
@@ -111,12 +122,19 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
         return False
     label = "%s #%d" % (name, ruleset["id"])
     detail_path = "%s/rulesets/%d" % (path, ruleset["id"])
-    if ruleset.get("target") != "branch":
-        print("%s: target %s (expected branch)%shave habit rename the conflicting tag or push ruleset, then rerun the "
-              "owner script" % (label, ruleset.get("target", "unknown"), REMEDY))
+    target = ruleset.get("target")
+    if target != "branch":
+        if target in OTHER_TARGETS:
+            print("%s: target %s (expected branch)%shave habit rename the conflicting tag or push ruleset, then rerun "
+                  "the owner script" % (label, target, REMEDY))
+        else:
+            print("%s: target unreadable (%s; expected branch)%s" % (label, shown(ruleset, "target"), RETRY))
         return False
-    if ruleset.get("enforcement") != "active":
-        enforcement = ruleset.get("enforcement", "unknown")
+    enforcement = ruleset.get("enforcement")
+    if enforcement != "active":
+        if enforcement not in INACTIVE:
+            print("%s: enforcement unreadable (%s; expected active)%s" % (label, shown(ruleset, "enforcement"), RETRY))
+            return False
         print("%s: enforcement %s (expected active)%shave habit re-enable the ruleset" % (label, enforcement, REMEDY))
         report_scope(detail_path, label, private)
         return False
