@@ -120,7 +120,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         start = Section("AGENTS.md", "## How to start")
         released = start.read((Path(support.REAL_STORE) / "6/templates/AGENTS.md.stored").read_text())
         # Use the frozen section to retain copy-block formatting and catch contradictory additions
-        # outside a harness's bullet. Only these three passages have changed since version 6.
+        # outside a harness's bullet. Keep the other harnesses' expectations independent.
         expected = released.replace(
             "The block itself carries no prefix, label or trailing punctuation\n"
             "on the skill line. The observations below apply only to the prefixed messages tested.",
@@ -131,11 +131,37 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             "  verified as a fresh session's first message. A terminal argument is unverified.",
             "terminal argument without a manual skill; with `/name`, only a fresh\n"
             "  first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).",
-        ).replace(
-            "The start instruction is the first message; skills use\n  `/name`. One paste is unverified.",
-            "Send the start block first. Typing `/` then pasting\n  once is verified in a fresh chat.",
         )
+        expected = expected.split("- **Antigravity app**:", 1)[0] + """\
+- **Antigravity app**: Local Checkout, habit's Auto preset, two folders: the checkout and its
+  persistent sibling worktree directory, named for the checkout. Builder and temporary Reviewer
+  worktrees go there. No New Worktree mode or remote projects.
+  Send the start block first. Typing `/` then pasting
+  once is verified in a fresh chat. With habit's whole-spec approval, use
+  [`implement-spec`](docs/agents/builder.md#whole-spec-delivery).
+  No-history subagents: `research`, or `self` for commands. No generator, Antigravity CLI,
+  Dynamic Workflows, Swarm, Teamwork or remote agents. Waiting is unverified: stop and say
+  what you wait for. Without machine rules, instructions alone limit `ghm` and Actions-secret writes.
+"""
         self.assertMultiLineEqual(start.read(self.text("AGENTS.md")), expected)
+
+    def test_antigravity_whole_spec_workers_and_integration(self):
+        whole = self.section("builder", "## Whole-spec delivery")
+        for clause in (
+            "**Antigravity app**: for each ready writing ticket, use `git worktree add` in the sibling "
+            "directory from the integration head.",
+            "Give a fresh no-history `self` its worktree, exclusive files/resources and focused tests.",
+            'Use `Workspace="inherit"`, default `Model="inherit"`.',
+            "Serialize dependencies and tickets sharing files or exclusive resources.",
+            "Use the main Builder's vendor throughout.",
+            "The main Builder integrates local commits.",
+            "Remove only this delivery's worktrees.",
+            "No native `share` or `branch` workspaces.",
+            "Open only after self-verification.",
+            "habit starts any required Reviewer separately.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, whole)
 
     def test_topic_index_points_directly_to_each_procedure(self):
         index = Section("AGENTS.md", "## Where to find more").read(self.text("AGENTS.md"))
