@@ -285,6 +285,11 @@ def bypass_cases():
         ("Merge", [dict(admin, actor_id=True)], "unreadable"),
         ("Merge", [without(admin, "bypass_mode")], None),
         ("Merge", [deploy_key], "differs"),
+        ("Merge", [dict(deploy_key, actor_id=7)], "differs"),
+        ("Merge", [dict(org_admin, actor_id=1)], "differs"),
+        ("Merge", [{"actor_type": "Team", "bypass_mode": "always"}], "unreadable"),
+        ("Merge", [{"actor_id": "3", "actor_type": "Integration", "bypass_mode": "always"}], "unreadable"),
+        ("Merge", [{"actor_id": None, "actor_type": "User", "bypass_mode": "always"}], "unreadable"),
         ("Merge", [dict(admin, bypass_mode="pull_request")], "differs"),
         ("Merge", [admin, other], "differs"),
     ):

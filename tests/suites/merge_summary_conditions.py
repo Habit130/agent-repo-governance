@@ -66,8 +66,8 @@ CONDITIONS = {
          "4. Report each missing, mismatched or unreadable fact to habit in Chinese."),
         ("Disabled ruleset",
          "For a disabled ruleset, have habit re-enable it."),
-        ("Name occupied by tag or push ruleset",
-         "If its name is taken by a tag or push ruleset, have habit rename that ruleset."),
+        ("Name occupied by tag, push or repository ruleset",
+         "If its name is taken by a tag, push or repository ruleset, have habit rename that ruleset."),
         ("Scope excludes default branch",
          "If its reported scope excludes the default branch, have habit correct the scope or rename the "
          "ruleset before rerunning the owner script."),
