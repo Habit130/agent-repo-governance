@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 
+from branch_rules_recording import remediation_failures
 import support
 from govlib import record, render, store
 from materialized_version_support import flat
@@ -338,6 +339,8 @@ class GeneratedProtectionAudit(unittest.TestCase):
                             self.assertEqual("Protection verified" in run.stdout, missing is None)
                             if missing:
                                 self.assertIn(missing, run.stdout)
+                            if version >= 7:
+                                self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
 
     def test_bypass_posture_from_ruleset_details(self):
         templates = store.Store(support.REAL_STORE)
@@ -356,6 +359,7 @@ class GeneratedProtectionAudit(unittest.TestCase):
                             self.assertEqual("Protection verified" in run.stdout, diagnostic is None)
                             if diagnostic:
                                 self.assertIn(diagnostic, run.stdout)
+                            self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
                             self.assertEqual(run.stdout.splitlines().count(BYPASS_NOTE), int(hidden), run.stdout)
 
     def test_checks_first_documents_the_owner_scripts_blind_spot(self):

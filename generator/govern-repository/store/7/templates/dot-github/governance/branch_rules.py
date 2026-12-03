@@ -17,6 +17,11 @@ EXPECTED_BYPASS_ACTORS = {
     "Gate": [],
     "Merge": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],
 }
+# Each failure ends with the remediation the Merge summary writer reports to habit.
+REMEDY = "; remediation: "
+RERUN = REMEDY + "have habit rerun the owner script"
+RETRY = REMEDY + "check agent access and retry"
+BYPASS = REMEDY + "confirm this command runs as the agent account, then have habit rerun the owner script"
 
 
 def read(path, pages=False, private=False):
@@ -24,8 +29,9 @@ def read(path, pages=False, private=False):
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode:
         if private and "(HTTP 403)" in result.stderr and PRO_REFUSAL in result.stderr:
-            raise ValueError("%s: private rules unavailable; renew student verification or make the repository public" % path)
-        raise ValueError("%s unreadable; check agent access and retry" % path)
+            raise ValueError("%s: private rules unavailable%shave habit renew student verification or make the repository "
+                             "public" % (path, REMEDY))
+        raise ValueError("%s unreadable%s" % (path, RETRY))
     try:
         data = json.loads(result.stdout)
     except ValueError:
@@ -36,7 +42,7 @@ def read(path, pages=False, private=False):
             return rows
     elif not pages and isinstance(data, dict):
         return data
-    raise ValueError("%s unreadable response; retry" % path)
+    raise ValueError("%s unreadable response%s" % (path, RETRY))
 
 
 def read_confirmed_checks(path, branch, private):
@@ -44,16 +50,16 @@ def read_confirmed_checks(path, branch, private):
     response = read(record_path, private=private)
     content = response.get("content")
     if response.get("encoding") != "base64" or not isinstance(content, str):
-        raise ValueError("%s unreadable response; retry" % record_path)
+        raise ValueError("%s unreadable response%s" % (record_path, RETRY))
     try:
         data = base64.b64decode("".join(content.split()), validate=True)
     except ValueError:
-        raise ValueError("%s unreadable response; retry" % record_path) from None
+        raise ValueError("%s unreadable response%s" % (record_path, RETRY)) from None
     try:
         return parse_record(data)["confirmed"]["required_checks"]
     except ValueError as error:
-        raise ValueError("%s invalid governance record; repair it on the default branch: %s"
-                         % (record_path, error)) from None
+        raise ValueError("%s invalid governance record (%s)%srepair it on the default branch"
+                         % (record_path, error, REMEDY)) from None
 
 
 def report_scope(path, label, private):
@@ -63,9 +69,9 @@ def report_scope(path, label, private):
         scope = conditions.get("ref_name") if isinstance(conditions, dict) else None
         if (not isinstance(scope, dict) or not isinstance(scope.get("include"), list)
                 or not isinstance(scope.get("exclude"), list)):
-            raise ValueError("%s scope unreadable; check agent access and retry" % label)
-        print("%s scope %s; if it excludes the default branch, correct its scope or rename it before rerunning the owner script"
-              % (label, json.dumps(scope, sort_keys=True)))
+            raise ValueError("%s scope unreadable%s" % (label, RETRY))
+        print("%s scope %s%sif it excludes the default branch, have habit correct its scope or rename it before "
+              "rerunning the owner script" % (label, json.dumps(scope, sort_keys=True), REMEDY))
     except (ValueError, OSError) as error:
         print(error)
 
@@ -78,7 +84,7 @@ def check_required_contexts(rules, label, confirmed_checks):
             params = rule.get("parameters")
             checks = params.get("required_status_checks") if isinstance(params, dict) else None
             if not isinstance(checks, list) or not all(isinstance(check, dict) for check in checks):
-                print("%s: required check details unreadable; retry" % label)
+                print("%s: required check details unreadable%s" % (label, RETRY))
                 return False
             for check in checks:
                 context = check.get("context")
@@ -90,28 +96,28 @@ def check_required_contexts(rules, label, confirmed_checks):
     pinned = bool(publishers) and all(type(p) is int and p == ACTIONS_APP for p in publishers)
     evidence = observed or GATE_CONTEXT + " absent"
     if not pinned:
-        evidence += "; expected %s@%d" % (GATE_CONTEXT, ACTIONS_APP)
+        evidence += "; expected %s@%d%s" % (GATE_CONTEXT, ACTIONS_APP, RERUN)
     print("%s: %s" % (label, evidence))
     missing = [name for name in dict.fromkeys(confirmed_checks) if name not in contexts]
     for name in missing:
-        print("%s missing confirmed required check: %s; rerun the owner script" % (label, name))
+        print("%s missing confirmed required check: %s%s" % (label, name, RERUN))
     return pinned and not missing
 
 
 def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
     name = ruleset["name"]
     if type(ruleset.get("id")) is not int:
-        print("%s ruleset ID unreadable; check agent access and retry" % name)
+        print("%s ruleset ID unreadable%s" % (name, RETRY))
         return False
     label = "%s #%d" % (name, ruleset["id"])
     detail_path = "%s/rulesets/%d" % (path, ruleset["id"])
     if ruleset.get("target") != "branch":
-        print("%s: target %s (expected branch); check the target and rename a conflicting ruleset before rerunning the owner script"
-              % (label, ruleset.get("target", "unknown")))
+        print("%s: target %s (expected branch)%shave habit rename the conflicting tag or push ruleset, then rerun the "
+              "owner script" % (label, ruleset.get("target", "unknown"), REMEDY))
         return False
     if ruleset.get("enforcement") != "active":
         enforcement = ruleset.get("enforcement", "unknown")
-        print("%s: enforcement %s (expected active); verify enforcement and re-enable a disabled ruleset" % (label, enforcement))
+        print("%s: enforcement %s (expected active)%shave habit re-enable the ruleset" % (label, enforcement, REMEDY))
         report_scope(detail_path, label, private)
         return False
     rules = [rule for rule in effective if type(rule.get("ruleset_id")) is int and rule["ruleset_id"] == ruleset["id"]]
@@ -119,7 +125,7 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
     missing = [kind for kind in types if kind not in present]
     print("%s active: %s" % (label, ", ".join(present) or "no effective rules"))
     if missing:
-        print("%s missing %s" % (label, ", ".join(missing)))
+        print("%s missing %s%s" % (label, ", ".join(missing), RERUN))
     if not rules:
         report_scope(detail_path, label, private)
     if name == "Merge" or "required_status_checks" not in present:
@@ -139,8 +145,7 @@ def check_bypass(name, ruleset_id, path, private, hidden_membership):
 
     decision = detail.get("current_user_can_bypass")
     if decision != "never":
-        print("%s: current_user_can_bypass %r (expected 'never'); check agent access and ruleset bypass settings"
-              % (label, decision))
+        print("%s: current_user_can_bypass %r (expected 'never')%s" % (label, decision, BYPASS))
 
     actors = detail.get("bypass_actors")
     actors_match = True
@@ -153,15 +158,14 @@ def check_bypass(name, ruleset_id, path, private, hidden_membership):
     else:
         actors_match = False
     if not actors_match:
-        print("%s: bypass_actors %r (expected %r); rerun the owner script"
-              % (label, actors, EXPECTED_BYPASS_ACTORS[name]))
+        print("%s: bypass_actors %r (expected %r)%s" % (label, actors, EXPECTED_BYPASS_ACTORS[name], BYPASS))
     return decision == "never" and actors_match
 
 
 def check_ruleset(name, types, listed, effective, path, private, hidden_membership, confirmed_checks=()):
     named = [item for item in listed if item.get("name") == name]
     if not named:
-        print("%s ruleset missing; rerun the owner script" % name)
+        print("%s ruleset missing%s" % (name, RERUN))
         return False
     effective_ids = {r["ruleset_id"] for r in effective if type(r.get("ruleset_id")) is int}
     applying = [item for item in named if item.get("target") == "branch" and item.get("enforcement") == "active"
@@ -172,8 +176,8 @@ def check_ruleset(name, types, listed, effective, path, private, hidden_membersh
         bypass_ok = check_bypass(name, candidate["id"], path, private, hidden_membership)
         return rules_ok and bypass_ok
     if len(applying) > 1:
-        print("%s attribution ambiguous across effective IDs %s; inspect each ruleset before restoring the target"
-              % (name, ", ".join(str(item["id"]) for item in applying)))
+        print("%s attribution ambiguous across effective IDs %s%shave habit rename the extra same-name ruleset, "
+              "then rerun the owner script" % (name, ", ".join(str(item["id"]) for item in applying), REMEDY))
     for candidate in applying or named:
         check_candidate(candidate, types, effective, path, private, confirmed_checks)
     return False
@@ -183,9 +187,9 @@ def main():
     repo = read("repos/{owner}/{repo}")
     name, branch, visibility = repo.get("full_name"), repo.get("default_branch"), repo.get("visibility")
     if not isinstance(name, str) or not name:
-        raise ValueError("repository name unreadable; check agent access and retry")
+        raise ValueError("repository name unreadable" + RETRY)
     if not isinstance(branch, str) or not branch or visibility not in ("private", "public"):
-        raise ValueError("current default branch or visibility unreadable; check agent access and retry")
+        raise ValueError("current default branch or visibility unreadable" + RETRY)
     print("%s (%s), default branch %s" % (name, visibility, branch))
     path = "repos/" + name
     private = visibility == "private"
