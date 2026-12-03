@@ -161,26 +161,27 @@ This is Builder execution work, separate from the Planner's wayfinder tickets.
 
 ## Whole-spec delivery
 
-A spec habit approved for whole-spec delivery (`planner.md`, Delivery shape) is one
-delivery. Use the canonical whole-spec start instruction in `AGENTS.md`, How to start.
-
-The Steps above apply to it as to a ticket, with these differences:
+With habit's approval (`planner.md`, Delivery shape), this section overrides `implement-spec`.
+Use the canonical whole-spec start instruction in `AGENTS.md`, How to start.
 
 - **Claim** under `issue-tracker.md`, Tickets.
-- **Build** with `implement-spec`: subagents build the tickets, each in its own worktree, in
-  the Builder's role, which its task names. Their work merges onto one integration branch,
-  the Builder's own branch from step 3, and only that branch is pushed.
-- **One PR**: apply [Closing a spec](issue-tracker.md#closing-a-spec). Its tier is the
-  highest tier any part reaches.
+- Builder subagents build the tickets, each in its own worktree. Name the role in each task.
+  Their work merges onto one integration branch (the Builder's), and only that branch is pushed.
+- **Antigravity app**: from the integration worktree, run
+  `git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket.
+  Give a fresh no-history `self` its worktree, exclusive files/resources and focused tests.
+  Use `Workspace="inherit"`, default `Model="inherit"`. Serialize dependencies
+  and tickets sharing files or exclusive resources. Use the main Builder's vendor throughout.
+  For this delivery's workers only, the main Builder merges each branch, removes its worktree,
+  then runs `git branch -d <ticket>`. No native `share` or `branch` workspaces.
 - Each subagent runs only its ticket's focused tests. On each committed integration head,
   run the union of all tickets' Verification commands, each distinct command once.
-  Self-verification, the evidence comment and every review cover that one PR. Use the
-  scope in [Closing a spec](issue-tracker.md#closing-a-spec).
-- The PR opens at step 7, after self-verification, never earlier as a draft. Where
-  `implement-spec` says otherwise, this section wins.
-- For each ticket, follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
-  Anything the dispatch plan didn't foresee, such as a ticket that should split off, goes back to the Planner
-  (`handoff.md`).
+- **One PR**: apply [Closing a spec](issue-tracker.md#closing-a-spec) for scope and closure.
+  Self-verification, the evidence comment and every review cover that one PR. Highest tier wins.
+  Open no PR, even a draft, before self-verification.
+  See [Reviewer Start](reviewer.md#start) if required.
+- Follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
+  Take dispatch changes to the Planner (`handoff.md`).
 
 ## Takeover
 

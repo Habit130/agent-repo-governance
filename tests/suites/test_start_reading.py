@@ -41,6 +41,7 @@ COMMON_ROUTES = (
     "Then read `docs/agents/planner.md`, `docs/agents/builder.md` or `docs/agents/reviewer.md`.",
     "No role: read-only; habit's change request makes it a Builder (`builder.md`, A direct request).",
     "only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).",
+    "With habit's whole-spec approval, use [`implement-spec`](docs/agents/builder.md#whole-spec-delivery).",
 )
 
 

@@ -55,15 +55,15 @@ Observations cover only the tested prefixed messages.
   repository trusted; run no cloud tasks. Each poll waits at most 5 minutes. For a Codex Desktop Local Builder or Reviewer waiting on a PR, use the installed
   `wait-on-pr` skill when available; if unavailable, poll within that limit or stop and say
   what the session is waiting for.
-- **Antigravity app**: a conversation in a two-folder project: the checkout and its
-  persistent sibling worktree directory, named for the checkout, in Local Checkout mode under
-  habit's Auto preset; never New Worktree mode or remote projects. Builders' worktrees and
-  Reviewers' temporary ones go there. Send the start block first. Typing `/` then pasting
-  once is verified in a fresh chat. No-history subagents are `research`,
-  or `self` when one must run commands. No whole-spec delivery, teamwork, swarm or remote
-  agents; the generator never runs there; the Antigravity CLI is unsupported. Waiting is
-  unverified: stop and say what you wait for. Without machine rules against `ghm` or
-  Actions-secret writes, those limits rest on instructions.
+- **Antigravity app**: Local Checkout, habit's Auto preset, two folders: the checkout and its
+  persistent sibling worktree directory, named for the checkout. Builder and temporary Reviewer
+  worktrees go there. No New Worktree mode or remote projects.
+  Send the start block first. Typing `/` then pasting
+  once is verified in a fresh chat. With habit's whole-spec approval, use
+  [`implement-spec`](docs/agents/builder.md#whole-spec-delivery).
+  No-history subagents: `research`, or `self` for commands. No generator, Antigravity CLI,
+  Dynamic Workflows, Swarm, Teamwork or remote agents. Waiting is unverified: stop and say
+  what you wait for. Without machine rules, instructions alone limit `ghm` and Actions-secret writes.
 
 ## Flow at a glance
 
