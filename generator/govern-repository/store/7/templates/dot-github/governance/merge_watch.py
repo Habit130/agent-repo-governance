@@ -931,6 +931,20 @@ def parse_reviews(line, tier, *, require_minimum=True):
     return states
 
 
+def _security_decision(lines):
+    line = lines[2].rstrip(" \t") if len(lines) > 2 else ""
+    return line if line in ("Security review applies: yes", "Security review applies: no") else None
+
+
+def _summary_signature(lines, tier, version):
+    """The declarations this historical policy consumes, including an absent or malformed summary."""
+    if version < REVIEW_BOTS_VERSION:
+        return (bool(lines and len(lines) > 1 and lines[1].startswith(SUMMARY_REVIEWS)),)
+    reviews = _summary_reviews(lines, tier, version)
+    decision = _security_decision(lines) if version >= 5 and tier == "high" and reviews is not None else None
+    return reviews, decision
+
+
 def _summary_lines(pull, agent_account, tier, version):
     """The lines of the agent account's newest Merge summary titled for the tier and the head, or None."""
     head = pull.head if version >= 5 else pull.head[:7]
@@ -942,15 +956,15 @@ def _summary_lines(pull, agent_account, tier, version):
         lines = body.text.replace("\r\n", "\n").split("\n")
         if lines[0].rstrip(" \t") != title:
             continue
-        # Only these lines control the audit. A boundary comment's existence can
-        # matter only if it would change the most recent matching declaration.
-        declaration = lines[:3] if tier == "high" else lines[:2]
+        if body.present is True and possible is None:
+            return lines
+        declaration = _summary_signature(lines, tier, version)
         if possible is not None and declaration != possible:
             return UNKNOWN
         if body.present is True:
             return lines
         possible = declaration
-    return None if possible is None else UNKNOWN
+    return None if possible is None or possible == _summary_signature(None, tier, version) else UNKNOWN
 
 
 def _summary_reviews(lines, tier, version):
@@ -987,7 +1001,7 @@ def earlier_version_missing(pull, agent_account, owner, tier, version):
             if pull.required(evidence, "reviewer") is False:
                 missing.append("reviewer")
     lines = pull.required(_summary_lines(pull, agent_account, tier, version), MERGE_SUMMARY)
-    if lines is not UNKNOWN and not (lines and len(lines) > 1 and lines[1].startswith(SUMMARY_REVIEWS)):
+    if lines is not UNKNOWN and not _summary_signature(lines, tier, version)[0]:
         missing.append(MERGE_SUMMARY)
     return missing
 
@@ -1093,7 +1107,7 @@ def missing_reviews(pull, agent_account, owner, tier, bots, version):
     minimum = REQUIRED[tier]
     missing = set()
     if version >= 5 and isinstance(summary, dict):
-        decision = lines[2].rstrip(" \t") if len(lines) > 2 else ""
+        decision = _security_decision(lines)
         missing.update(_declared_missing(pull, summary, bots, tier, agent_account, waivers,
                                          version, decision == "Security review applies: yes"))
         minimum = set(minimum).difference(summary)

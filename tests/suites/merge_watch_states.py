@@ -198,6 +198,42 @@ class ReviewGrammarCases:
                 self.assertEqual(watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems), [])
                 self.assertTrue(problems)
 
+    def test_equal_time_equivalent_summaries_keep_proved_misses_under_each_base_policy(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for base in (3, 4, 7):
+                with self.subTest(template=version, base=base):
+                    case = ReviewCase(base, "high")
+                    case.declare(items(watch, "high"), decision="yes",
+                                 title_head=case.head if base >= 5 else case.head[:7])
+                    case.statuses.clear()
+                    missing = ("reviewer",) if base < 5 else ("reviewer", "security", "merge-summary")
+                    case.check(self, watch, missing=missing)
+                    header, reviews, decision = case.summary["body"].splitlines()
+                    if base < 4:
+                        reviews = "Required reviews: historical provider"
+                    if base < 5:
+                        decision = "This legacy base does not read this line."
+                    text = "\n".join((header + "\t", reviews + "  ", decision + "\t", "Other details."))
+                    row = case.comment(case.summary["user"]["login"], text)
+                    time = case.pr["merged_at"]
+                    row.update(created_at=time, updated_at=time, node_id="IC_format")
+                    case.api[f"repos/{case.repo}/issues/comments/IC_format/edit-history"] = {
+                        "data": {"node": {"id": "IC_format", "body": text, "createdAt": time, "lastEditedAt": None,
+                                          "repository": {"nameWithOwner": case.repo},
+                                          "userContentEdits": {"totalCount": 0}}}}
+                    problems = []
+                    case.check(self, watch, missing=missing)
+                    if base >= 5:
+                        # Changing applicability really could remove the security miss.
+                        row["body"] = text.replace("Security review applies: yes", "Security review applies: no")
+                        history = case.api[f"repos/{case.repo}/issues/comments/IC_format/edit-history"]["data"]["node"]
+                        history["body"] = row["body"]
+                        records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+                        self.assertTrue(problems)
+                        self.assertNotIn("security", str(records))
+
     def test_title_and_required_kinds(self):
         for version, watch in self.versions():
             self.assertEqual(watch.KINDS, tuple(CLEAR))
