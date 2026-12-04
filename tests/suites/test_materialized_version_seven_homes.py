@@ -177,11 +177,16 @@ class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
                 "[`implement-spec`](docs/agents/builder.md#whole-spec-delivery).",
                 "No-history subagents: `research`, or `self` for commands.",
                 "No generator, Antigravity CLI, Dynamic Workflows, Swarm, Teamwork or remote agents.",
+                "Builder or Reviewer waiting on a PR: use the installed `wait-on-pr` skill if available. "
+                "Otherwise stop and tell habit what the session is waiting for.",
             ),
         }.items():
             for clause in clauses:
                 with self.subTest(harness=harness, clause=clause):
                     self.assertIn(clause, rows[harness])
+        for harness in ("OpenCode", "deepseekharness"):
+            with self.subTest(harness=harness):
+                self.assertNotIn("wait-on-pr", rows[harness])
         self.assertIn("If the refresh changed an instruction file, reread it.", start)
 
     def test_pure_revert_keeps_builder_actions_and_points_to_the_gate(self):
