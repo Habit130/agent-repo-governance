@@ -22,14 +22,6 @@ import re
 from machinelib import AGENT, CODEX_APP, GENERATOR, antigravity, home as homes, rules, skills, state as states
 
 CODEX_ITEMS = ("Codex rules", "Codex skill list")
-ITEMS = CODEX_ITEMS + (
-    "Codex user-only key",
-    "名称冲突",
-    "deny entries",
-    "links",
-    "managed skills",
-    "identity",
-)
 
 _ENTRY = re.compile(r"^- ([^:\s][^:]*):(.*)\(file: ([^)]*)\)\s*$")
 

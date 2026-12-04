@@ -1,6 +1,6 @@
 """Manage the desktop hook independently of the machine/ directory swapped on each install."""
 
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 import fcntl
 import hashlib
 import io
@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shlex
 from tempfile import TemporaryDirectory
+from typing import NamedTuple, Tuple
 from zipfile import ZipFile, ZipInfo
 
 from machinelib import MachineError, rules
@@ -100,14 +101,41 @@ def save_groups(path, before, groups, remove_empty=False):
         updated.replace(path)
 
 
+def digest(content):
+    return hashlib.sha256(content).hexdigest().encode("ascii")
+
+
+def group_digest(group_data):
+    return digest(json.dumps(group_data, sort_keys=True, separators=(",", ":")).encode())
+
+
+class Receipt(NamedTuple):
+    initial: bytes
+    archive_hash: bytes
+    group_hashes: Tuple[bytes, ...]
+
+    def encode(self):
+        return b" ".join((self.initial, self.archive_hash, *self.group_hashes))
+
+
 def installation_record(receipt):
     raw = read_optional(receipt)
     if raw is None:
         return None
-    match = re.fullmatch(rb"(absent|present) ([0-9a-f]{64})", raw)
-    if not match:
+    fields = raw.split(b" ")
+    if (len(fields) not in (3, 4) or fields[0] not in (b"absent", b"present")
+            or not all(re.fullmatch(rb"[0-9a-f]{64}", value) for value in fields[1:])):
         raise MachineError("Antigravity hook 恢复记录损坏；请按外部终端手动恢复步骤核对配置")
-    return match.groups()
+    return Receipt(fields[0], fields[1], tuple(fields[2:]))
+
+
+def registered_hash(data, record):
+    if GROUP not in data:
+        return None
+    actual = group_digest(data[GROUP])
+    if record is None or actual not in record.group_hashes:
+        raise MachineError("无法确认 Antigravity 同名组的归属；请在外部终端保留该组，核对归属后重试")
+    return actual
 
 
 @contextmanager
@@ -138,9 +166,13 @@ def edit(home, installing=False):
     guard, hooks = paths(home)
     try:
         if installing:
-            guard.parent.mkdir(parents=True, exist_ok=True)
-            hooks.parent.mkdir(parents=True, exist_ok=True)
-        with locked(guard.parent) if guard.parent.is_dir() else nullcontext():
+            Path(home.root).mkdir(parents=True, exist_ok=True)
+        # The home exists before the first managed directory. Both operations take
+        # this same lock before observing or publishing any registration state.
+        with locked(home.root):
+            if installing:
+                guard.parent.mkdir(parents=True, exist_ok=True)
+                hooks.parent.mkdir(parents=True, exist_ok=True)
             yield guard, hooks
     except OSError:
         raise MachineError("Antigravity hook 文件操作失败；请在外部终端检查目录、访问权限并重试") from None
@@ -153,21 +185,26 @@ def install(home, content):
         receipt = guard.with_name("initial-hooks")
         record = installation_record(receipt)
         current = read_optional(guard)
-        if record is None and (GROUP in data or current is not None):
+        prior_hash = registered_hash(data, record)
+        expected = group(guard)
+        if record is None and current is not None:
             raise MachineError("Antigravity hook 名称或脚本路径已被占用；请在外部终端核对归属后重试")
         with staged(guard, content) as candidate:
             validate(home, candidate)
             if candidate.read_bytes() != content:
                 raise MachineError("Antigravity guard 自检后内容已改变；请检查安装源码后重试")
-            initial = record[0] if record else (b"absent" if before is None else b"present")
-            digest = hashlib.sha256(content).hexdigest().encode("ascii")
-            if record != (initial, digest):
-                with staged(receipt, initial + b" " + digest) as updated:
+            initial = record.initial if record else (b"absent" if before is None else b"present")
+            expected_hash = group_digest(expected)
+            # Both registrations are ours across an interrupted schema update.
+            hashes = (expected_hash, prior_hash) if prior_hash and prior_hash != expected_hash else (expected_hash,)
+            next_record = Receipt(initial, digest(content), hashes)
+            if record != next_record:
+                with staged(receipt, next_record.encode()) as updated:
                     updated.replace(receipt)
             if current != content:
                 candidate.replace(guard)
-        if data.get(GROUP) != group(guard):
-            data[GROUP] = group(guard)
+        if prior_hash != expected_hash:
+            data[GROUP] = expected
             save_groups(hooks, before, data)
 
 
@@ -177,11 +214,9 @@ def recover(home):
         record = installation_record(receipt)
         before = read_optional(hooks)
         data = parse_groups(before)
-        if GROUP in data:
-            if record is None:
-                raise MachineError("Antigravity hook 缺少恢复记录；请按外部终端手动恢复步骤核对配置")
+        if registered_hash(data, record) is not None:
             del data[GROUP]
-            save_groups(hooks, before, data, remove_empty=record[0] == b"absent")
+            save_groups(hooks, before, data, remove_empty=record.initial == b"absent")
         if record is not None:
             guard.unlink(missing_ok=True)
             receipt.unlink()
@@ -195,18 +230,20 @@ def problems(home):
     failures = []
     record = None
     try:
-        if parse_groups(read_optional(hooks)).get(GROUP) != group(guard):
-            failures.append("Antigravity hook 登记缺失或已更改；请重新安装")
+        data = parse_groups(read_optional(hooks))
         record = installation_record(guard.with_name("initial-hooks"))
         if record is None:
             failures.append("缺少恢复记录；请按外部终端手动恢复步骤核对配置")
+        if GROUP not in data or group_digest(data[GROUP]) != group_digest(group(guard)):
+            failures.append("Antigravity hook 登记缺失或已更改；请在外部终端核对归属后重新安装")
+        registered_hash(data, record)
     except MachineError as error:
         failures.append(str(error))
     except OSError:
         failures.append("无法读取登记或恢复记录；请检查访问权限并重新安装")
     try:
         installed = read_optional(guard)
-        if installed is None or (record and hashlib.sha256(installed).hexdigest().encode("ascii") != record[1]):
+        if installed is None or (record and digest(installed) != record.archive_hash):
             failures.append("Antigravity guard 脚本缺失或内容已改变；请重新安装")
     except (OSError, MachineError):
         failures.append("无法读取 Antigravity guard 脚本；请检查访问权限并重新安装")

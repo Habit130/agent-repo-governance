@@ -168,12 +168,15 @@ own hook changes. Other programs can write the same file independently. [Hook co
 
 The registered command uses the absolute system Python and a self-contained Python archive in
 `~/.agents/governance/hooks/`, outside the directory replaced when the machine tools are
-updated. The archive includes the shared output redactor. Its arguments carry the same forbidden command prefixes as the machine rules.
+updated. The archive includes the shared output redactor. Its arguments carry the machine
+rules’ forbidden command prefixes.
 Install stages the candidate and feeds it inert denied and ordinary inputs before it
 atomically replaces the active script. It records whether the hooks file originally
 existed before publishing the group. Existing groups survive installation and repair.
 A linked path, ambiguous JSON or an unowned name collision needs attention in the external
-terminal. Correct the indicated conflict and repeat install.
+terminal. Install and recovery compare the current group with the recorded managed
+registration before replacing or removing it. If a personal group now uses that name,
+keep it and resolve the collision before retrying.
 
 **What is matched.** For `run_command`, the script inspects `CommandLine`. For
 `manage_task` with `Action=send_input`, it treats each `Input` as an independent text
@@ -209,12 +212,11 @@ Repair Command Line Tools if system Python is unavailable.
 
 **Evidence.** Machine check reads the registration and recovery record, compares the guard’s
 SHA-256 digest to the installation record and checks the configured Python runtime. It cannot establish
-that a running desktop session loaded the group. On desktop 2.38.0 the temporary E-2
-hook preserved the approval prompt with the Default and Request Review presets. The separate Auto
-matrix covered ordinary and research children, background and daemon launches, and
-interactive input. Missing scripts and non-zero exits blocked matched operations.
-Group precedence, UI rewriting and shell interpretation remain outside this runtime
-evidence. [E-2 observations](https://github.com/Habit130/agent-repo-governance/issues/420#issuecomment-7405428799)
+that a running desktop session loaded the group. E-2 qualifies a temporary hook. Its
+approval-prompt evidence applies to the Default and Request Review presets. Its execution
+matrix for children, background tasks and interactive input applies to Auto. Group
+precedence, UI rewriting and command interpretation remain unqualified for the managed
+guard. [E-2 evidence and limits](https://github.com/Habit130/agent-repo-governance/issues/420#issuecomment-7405428799)
 
 When habit installs, record the installed commit, desktop version, presets and execution
 surfaces tested, benign deny and approval-control outcomes, and recovery result on

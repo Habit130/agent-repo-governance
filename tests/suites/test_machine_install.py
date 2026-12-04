@@ -1,10 +1,12 @@
 """Seam C, the install (#44 §8, Testing Decisions): every install fixture, the ready command and the machine rules."""
 
+import fcntl
 import json
 import os
 import shlex
 import signal
 import subprocess
+import sys
 import unittest
 
 import credential_plants as plants
@@ -545,6 +547,41 @@ class AppGlobalFiles(InstallCase):
         self.recover()
         self.assertEqual(json.loads(self.read(self.HOOKS)), {"personal": {"enabled": False}, "later": {"Stop": []}})
         self.assertEqual(os.stat(self.h(self.HOOKS)).st_mode & 0o777, 0o640)
+
+    def test_an_old_receipt_cannot_claim_a_replacement_group(self):
+        self.assertEqual(self.install()[0], 0)
+        original = json.dumps({self.GROUP: {"Stop": []}, "personal": {"enabled": False}})
+        self.write({self.HOOKS: original})
+        for command in (["install", "--source", self.source], ["recover-antigravity"]):
+            with self.subTest(command=command[0]):
+                before = ms.snapshot(self.home)
+                code, out, err = ms.run_machine(command + ["--home", self.home], self.env())
+                self.assertNotEqual(code, 0, out)
+                self.assertEqual(err, "")
+                self.assertIn("归属", out)
+                self.assertEqual(ms.snapshot(self.home), before)
+
+    def test_recovery_waits_while_the_first_install_has_yet_to_create_its_hook_directory(self):
+        # Hold the install lock at the earliest point in a fresh home. While the
+        # recovery CLI is waiting, make an unowned group visible as a control.
+        lock = os.open(self.home, os.O_RDONLY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            env = self.env()
+            with subprocess.Popen([sys.executable, ms.ENTRY, "recover-antigravity", "--home", self.home],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env) as recovering:
+                try:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        recovering.wait(timeout=1)
+                    self.write({self.HOOKS: json.dumps({self.GROUP: {"Stop": []}})})
+                finally:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+                out, err = recovering.communicate(timeout=10)
+                self.assertNotEqual(recovering.returncode, 0, out)
+                self.assertEqual(err, "")
+                self.assertIn("归属", out)
+        finally:
+            os.close(lock)
 
     def test_unsafe_existing_hooks_are_preserved(self):
         for raw in ("{", "[]", '{"personal": {}, "personal": {}}',
