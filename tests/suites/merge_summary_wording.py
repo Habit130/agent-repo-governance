@@ -1,5 +1,36 @@
 """Rendered v7 wording for the named Merge summary conditions that changed in ticket #408."""
 
+HIGH_ANSWERS = (
+    "2. At high read the Builder's actual GitHub answer to every finding, including Nits. A status, "
+    "resolved thread or report mention cannot answer one. A reasoned same-head answer to keep behavior can "
+    "settle a Nit without a push. Hold the report and pinned command for any missing answer. [Wait as the "
+    "harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head "
+    "changed, follow [Rounds](review.md#rounds). When all answers and other merge requirements pass, "
+    "publish and link each disposition to the Builder's answer."
+)
+REVIEW_KINDS = (
+    "List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: "
+    "`self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each listed slot. See "
+    "[`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines."
+)
+HIGH_SECURITY = (
+    "At high, apply [Security review](review.md#security-review). Write `Security review applies: yes` when "
+    "applicable and include `security=clear` or `security=waived` on line two. A security waiver needs "
+    "habit's exact-head comment for `security`. For `Security review applies: no`, list `security=clear` "
+    "only if one ran, else omit security. Record optional Codex security review separately in the evidence "
+    "comment."
+)
+MEDIUM_SUBSTITUTION = (
+    "| Medium substitution only | Include `reviewer=clear`. For `bot-1` use `unavailable(<last enabled "
+    "bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a "
+    "known list initially empty or fully exhausted. Verify actual requests and unavailability. |"
+)
+MEDIUM_REPORT = (
+    "For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an "
+    "independent session reviewed. A Builder writing the medium summary must name the bot that reviewed or "
+    "its exact-head waiver."
+)
+
 SUMMARY_WORDING = {
     ("Checks first", "Required and additional reviews; medium substitution and head-bound waivers"):
         "For every required or listed extra review, verify completion on this head, substitution at medium "
@@ -9,18 +40,17 @@ SUMMARY_WORDING = {
     ("Checks first", "Waiver eligibility, item and exact head"):
         "Declare a waiver only for an eligible required review named in habit's exact-head comment.",
     ("Checks first", "Match every high finding and Nit to the actual answer"):
-        "2. At high read the Builder's actual GitHub answer to every finding, including Nits.",
+        HIGH_ANSWERS,
     ("Checks first", "Status, resolved thread and report cannot stand in for an answer"):
-        "A status, resolved thread or report mention cannot answer one.",
+        HIGH_ANSWERS,
     ("Checks first", "Reason to keep a Nit on the same head"):
-        "A reasoned same-head answer to keep behavior can settle a Nit without a push.",
+        HIGH_ANSWERS,
     ("Checks first", "Missing answer holds report and command"):
-        "Hold the report and pinned command for any missing answer.",
+        HIGH_ANSWERS,
     ("Checks first", "Harness-bounded wait and reread"):
-        "[Wait as the harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers.",
+        HIGH_ANSWERS,
     ("Checks first", "Publish and link answers when eligible"):
-        "When all answers and other merge requirements pass, publish and link each disposition to the "
-        "Builder's answer.",
+        HIGH_ANSWERS,
     ("Checks first", "Default branch, active IDs and effective rule types"):
         "Cite the verified default branch, active Gate and Merge IDs, and effective rule types for each.",
     ("Checks first", "Chinese report of missing, mismatched or unreadable facts"):
@@ -33,23 +63,19 @@ SUMMARY_WORDING = {
     ("On the PR", "First v5 PR uses full head"):
         "Use `low`, `medium` or `high` and all 40 lowercase hex digits of the PR head.",
     ("On the PR", "High security applicability"):
-        "At high, apply [Security review](review.md#security-review).",
+        HIGH_SECURITY,
     ("On the PR", "Exact security decision line"):
-        (
-            "Write `Security review applies: yes` when applicable",
-            "For `Security review applies: no`, list `security=clear` only if one ran, else omit security.",
-        ),
+        HIGH_SECURITY,
     ("On the PR", "Applicable review declarations"):
-        "include `security=clear` or `security=waived` on line two.",
+        HIGH_SECURITY,
     ("On the PR", "Security waiver comment"):
-        "A security waiver needs habit's exact-head comment for `security`.",
+        HIGH_SECURITY,
     ("On the PR", "Inapplicable security row, including voluntary review"):
-        "For `Security review applies: no`, list `security=clear` only if one ran, else omit security.",
+        HIGH_SECURITY,
     ("On the PR", "Optional Codex security review in evidence"):
-        "Record optional Codex security review separately in the evidence comment.",
+        HIGH_SECURITY,
     ("On the PR", "Kinds, tier minimum, extras and order"):
-        "List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: "
-        "`self-verification`, `bot-1`, `reviewer`, `security`.",
+        REVIEW_KINDS,
     ("On the PR", "Allowed self-verification, Reviewer and security states"):
         "Self-verification, Reviewer and security take `clear` or `waived`.",
     ("On the PR", "First provider and medium/high fallback"):
@@ -63,24 +89,19 @@ SUMMARY_WORDING = {
     ("On the PR", "Unused low slot"):
         "| Low, optional slot unused | Omit the slot. |",
     ("On the PR", "Unavailable and no-provider reserved states"):
-        "| Medium substitution only | Include `reviewer=clear`. For `bot-1` use `unavailable(<last enabled "
-        "bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a "
-        "known list initially empty or fully exhausted.",
+        MEDIUM_SUBSTITUTION,
     ("On the PR", "Required kinds and provider of each listed slot"):
-        "List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: "
-        "`self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each listed slot.",
+        REVIEW_KINDS,
     ("On the PR", "Parser for an incomplete line"):
-        "See [`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines.",
+        REVIEW_KINDS,
     ("On the PR", "Substituting Reviewer and last enabled provider"):
-        "| Medium substitution only | Include `reviewer=clear`. For `bot-1` use `unavailable(<last enabled "
-        "bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a "
-        "known list initially empty or fully exhausted.",
+        MEDIUM_SUBSTITUTION,
     ("On the PR", "Earlier unavailable provider is ineligible"):
-        "`unavailable(<last enabled bot>)` only for the last provider in the base record's ordered list",
+        MEDIUM_SUBSTITUTION,
     ("On the PR", "Empty list or all providers unavailable under known policy"):
-        "`no-provider(none)` for a known list initially empty or fully exhausted.",
+        MEDIUM_SUBSTITUTION,
     ("On the PR", "Verify actual requests and unavailability"):
-        "Verify actual requests and unavailability.",
+        MEDIUM_SUBSTITUTION,
     ("On the PR", "High privacy example and fixed lines"):
         (
             "At high, write all three on consecutive lines.",
@@ -90,9 +111,7 @@ SUMMARY_WORDING = {
     ("On the PR", "Medium outside-instructions fallback example and fixed lines"):
         "| Later enabled provider completed at medium or high | `fallback(<bot>)` |",
     ("On the PR", "Medium exhausted or empty list substitution example and fixed lines"):
-        "| Medium substitution only | Include `reviewer=clear`. For `bot-1` use `unavailable(<last enabled "
-        "bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a "
-        "known list initially empty or fully exhausted.",
+        MEDIUM_SUBSTITUTION,
     ("On the PR", "English first line and seven items, high additions"):
         "Continue in English with the terminal first line, seven items and any high-risk additions.",
     ("In the terminal", "Chinese terminal copy"):
@@ -129,10 +148,9 @@ SUMMARY_WORDING = {
         "In item 4 of both copies, name every Builder vendor and the Reviewer vendor in one plain sentence. "
         "For a waived Reviewer follow [Waivers](review.md#waivers).",
     ("In the terminal", "Builder at low/medium uses checkable evidence and discloses independent review"):
-        "For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an "
-        "independent session reviewed.",
+        MEDIUM_REPORT,
     ("In the terminal", "Medium bot or exact-head waiver"):
-        "At medium name the bot that reviewed or its exact-head waiver.",
+        MEDIUM_REPORT,
     ("In the terminal", "Code references excluded in both copies"):
         "Neither copy includes paths, line numbers, diffs or snippets.",
     ("The merge handoff", "PR kept open across Upgrade or policy change"):

@@ -1,6 +1,7 @@
 """Rendered fixed Markdown and role startup budgets, set from the version 7 tally render."""
 
 import re
+import unittest
 
 import support
 from draft_counterparts import draft_version
@@ -30,7 +31,7 @@ REVIEWER_ORDER = (
 )
 # Literal caps allow 5% growth over the landed tally render.
 LIMITS = {"Planner": 20687, "Builder": 34616, "Reviewer": 27144}
-FIXED_MARKDOWN_LIMIT = 87845
+FIXED_MARKDOWN_LIMIT = 87947
 
 
 LATER_READING = ("Before exploring the project, read `domain.md`. "
@@ -133,8 +134,8 @@ def check_limit(role, read):
     check_size(role, start_size(role, read), LIMITS[role])
 
 
-class StartReadingLimits(VersionThreeRendered):
-    VERSION = draft_version() or 7
+class VersionSevenBudgetChecks:
+    """Run the v7 ceilings on both its permanent render and the current draft."""
 
     def test_required_reading_fits(self):
         for role in LISTS:
@@ -190,6 +191,11 @@ class StartReadingLimits(VersionThreeRendered):
 
         extended = templates + [{"path": "docs/agents/new-topic.md", "class": "fixed"}]
         self.assertEqual(fixed_markdown_size(extended, planted) - actual, 8)
+
+
+@unittest.skipIf(draft_version() is None, "store has no draft")
+class StartReadingLimits(VersionSevenBudgetChecks, VersionThreeRendered):
+    VERSION = draft_version()
 
     def test_each_list_rejects_an_uncounted_required_topic(self):
         for role in LISTS:

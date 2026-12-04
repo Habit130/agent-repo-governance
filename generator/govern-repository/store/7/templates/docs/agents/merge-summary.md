@@ -53,7 +53,7 @@ Write in Chinese. First line: tier, verdict and counts of Important, Nit and Pre
 
 At high add why high, rehearsal result and each step awaiting habit's go-ahead, its effect and reversibility. In item 4 of both copies, name every Builder vendor and the Reviewer vendor in one plain sentence. For a waived Reviewer follow [Waivers](review.md#waivers).
 
-For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an independent session reviewed. At medium name the bot that reviewed or its exact-head waiver. Neither copy includes paths, line numbers, diffs or snippets.
+For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an independent session reviewed. A Builder writing the medium summary must name the bot that reviewed or its exact-head waiver. Neither copy includes paths, line numbers, diffs or snippets.
 
 ## The merge handoff
 

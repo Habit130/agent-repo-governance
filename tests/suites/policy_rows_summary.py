@@ -87,9 +87,9 @@ PROCEDURE_POINTERS = {
     "The merge handoff": (
         Clause(topic("review", "## Waivers"), "[The merge handoff](merge-summary.md#the-merge-handoff)"),
         Clause(topic("reviewer", "## Outputs"), "[The merge handoff](merge-summary.md#the-merge-handoff)"),
-        Clause(topic("handoff", "## A final handoff"), "`merge-summary.md`, The merge handoff"),
+        Clause(topic("handoff", "## A final handoff"), "[The merge handoff](merge-summary.md#the-merge-handoff)"),
         Clause(topic("handoff", "## Only the Planner arranges what comes next"), "`merge-summary.md`, The merge handoff, item 3"),
-        Clause(topic("handoff", "## A final handoff"), "`merge-summary.md`, The merge handoff, item 1"),
+        Clause(topic("handoff", "## A final handoff"), "Give habit the pinned command from item 1"),
     ),
 }
 

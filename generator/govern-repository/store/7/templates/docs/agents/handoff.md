@@ -22,7 +22,7 @@ Name sender and target in a mid-session request or final handoff.
 | --- | --- |
 | Planner | Tickets approved and dispatchable, or planning round over. |
 | Builder | Reviewer handoff (vendor choice under `review.md`, Minimum reviews), merge handoff after writing the summary at any tier, after-merge report, or results-comment completion summary. |
-| Reviewer | After the Merge summary. Give habit the command from `merge-summary.md`, The merge handoff, item 1, with the PR number and full reviewed SHA. The session can close. |
+| Reviewer | After the Merge summary, follow [The merge handoff](merge-summary.md#the-merge-handoff) in full. Give habit the pinned command from item 1 with the PR number and full reviewed SHA. The session can close after handoff. |
 | Any role | Cannot continue and needs a takeover. |
 
 1. State the conclusion.

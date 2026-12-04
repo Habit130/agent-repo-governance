@@ -301,8 +301,9 @@ class VersionSevenReferences(VersionThreeRendered):
             "Tickets approved and dispatchable, or planning round over.",
             "Reviewer handoff (vendor choice under `review.md`, Minimum reviews), merge handoff after writing "
             "the summary at any tier, after-merge report, or results-comment completion summary.",
-            "Give habit the command from `merge-summary.md`, The merge handoff, item 1, with the PR number "
-            "and full reviewed SHA. The session can close.",
+            "After the Merge summary, follow [The merge handoff](merge-summary.md#the-merge-handoff) in full. "
+            "Give habit the pinned command from item 1 with the PR number and full reviewed SHA. "
+            "The session can close after handoff.",
             "Cannot continue and needs a takeover.",
             "Omit project progress and the next ticket. Builder gives Reviewer start and bot requests.",
             "For open misses follow `merge-summary.md`, The merge handoff, item 3.",

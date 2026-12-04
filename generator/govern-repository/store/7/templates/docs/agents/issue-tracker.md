@@ -107,7 +107,7 @@ Follow **Read an issue**, including comments.
 
 Record each failure of governance to stop what its rules cover as one `miss` issue in the affected repository. See the role files and `AGENTS.md`, Secrets, for who records it.
 
-1. List open records with `gh issue list --repo @@repository@@ --label miss --state open --json number,title,body`. Comment on a matching record. An open `red-default-branch` means the branch is still red. Never open a second such record.
+1. List open records with `gh issue list --repo @@repository@@ --label miss --state open --json number,title,body`. Comment on a matching record. While a `red-default-branch` record is open, count the branch as red and do not open another such record.
 2. Otherwise use `gh issue create --repo @@repository@@ --label miss --title "..." --body-file <file>`, with `miss` as its only label. Miss records never take triage labels. Triage skips them for retro. Link each bug's separate issue, which follows ordinary triage.
 3. **Close it** only after its `retro`, quoting habit's decision in `gh issue close <n> --repo @@repository@@ --comment "..."`.
 4. For an exposed credential, follow `AGENTS.md`, Secrets, in the title, body and every comment.

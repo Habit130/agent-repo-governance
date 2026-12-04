@@ -9,10 +9,11 @@ import support
 from condition_table import condition_failures
 from materialized_version_support import VersionThreeRendered, flat, label_mismatches, triage_role_failures
 from policy_text import Section
+from test_start_reading import VersionSevenBudgetChecks
 from test_materialized_version_six_antigravity import REPOSITORY_README
 
 
-class VersionSevenRuleHomes(VersionThreeRendered):
+class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
     VERSION = 7
 
     def section(self, file, title):
@@ -357,7 +358,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             ("AGENTS.md", "| Merge summary | `docs/agents/merge-summary.md` |"),
             ("docs/agents/builder.md", "merge-summary.md#on-the-pr"),
             ("docs/agents/issue-tracker.md", "merge-summary.md"),
-            ("docs/agents/handoff.md", "`merge-summary.md`, The merge handoff, item 1"),
+            ("docs/agents/handoff.md", "[The merge handoff](merge-summary.md#the-merge-handoff)"),
             (".github/PULL_REQUEST_TEMPLATE.md", "../docs/agents/merge-summary.md#on-the-pr"),
         ):
             with self.subTest(source=source):
@@ -386,6 +387,18 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             self.assertNotIn(internal, checks)
         summary = self.section("merge-summary", "## On the PR")
         self.assertNotRegex(summary, r"v4-to-v5|seven digits|first PR governed by v5")
+
+    def test_new_head_reviews_cannot_be_narrowed_to_syncs(self):
+        path = "docs/agents/review.md"
+
+        def narrowed(name):
+            text = self.text(name)
+            if name == path:
+                return text.replace("Get the applicable bot-slot review", "Only on a sync: Get the applicable bot-slot review")
+            return text
+
+        failures = condition_failures(self.VERSION, narrowed)
+        self.assertTrue(any("row 41," in failure and path in failure for failure in failures), failures)
 
     def test_qualified_condition_cannot_be_repeated_outside_its_home(self):
         moved = ("On the head the summary names, perform the history and issue checks in "
