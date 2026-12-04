@@ -25,23 +25,22 @@ MEDIUM_SUBSTITUTION = (
     "bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a "
     "known list initially empty or fully exhausted. Verify actual requests and unavailability. |"
 )
-MEDIUM_REPORT = (
-    "For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an "
-    "independent session reviewed. A Builder writing the medium summary must name the bot that reviewed or "
-    "its exact-head waiver."
-)
-
-TERMINAL_ITEMS = (
-    "Include all seven items in order. "
-    "1. Tier and reason. "
-    "2. Changes in three to five bullets. "
-    "3. Each acceptance criterion and whether met. "
-    "4. Plain evidence. List each waiver's item, reason and link, and each fallback. Reviewer citing CI links "
-    "each run with its head SHA and covered commands, alongside local rerun results. "
-    "5. Each finding and its answer in one sentence. "
-    "6. What the checks leave uncovered. "
-    "7. How to revert."
-)
+# Each branch has its own witness. Join the seven items only for the ordering check.
+TERMINAL_TIER = "1. Tier and reason."
+TERMINAL_CHANGES = "2. Changes in three to five bullets."
+TERMINAL_ACCEPTANCE = "3. Each acceptance criterion and whether met."
+TERMINAL_EVIDENCE = "4. Plain evidence."
+TERMINAL_WAIVERS = "List each waiver's item, reason and link, and each fallback."
+REVIEWER_CI = "When citing CI, the Reviewer links each run with its head SHA and the commands it covers."
+LOCAL_RERUNS = "The Reviewer reports local rerun results alongside the cited runs."
+TERMINAL_FINDINGS = "5. Each finding and its answer in one sentence."
+TERMINAL_GAPS = "6. What the checks leave uncovered."
+TERMINAL_REVERT = "7. How to revert."
+TERMINAL_ITEMS = " ".join((
+    "Include all seven items in order.", TERMINAL_TIER, TERMINAL_CHANGES, TERMINAL_ACCEPTANCE,
+    TERMINAL_EVIDENCE, TERMINAL_WAIVERS, REVIEWER_CI, LOCAL_RERUNS, TERMINAL_FINDINGS, TERMINAL_GAPS,
+    TERMINAL_REVERT,
+))
 
 SUMMARY_WORDING = {
     ("Checks first", "Required and additional reviews; medium substitution and head-bound waivers"):
@@ -131,26 +130,27 @@ SUMMARY_WORDING = {
     ("In the terminal", "Tier, verdict and three finding counts"):
         "First line: tier, verdict and counts of Important, Nit and Pre-existing findings.",
     ("In the terminal", "Seven required items"): TERMINAL_ITEMS,
-    ("In the terminal", "Tier and reason"): TERMINAL_ITEMS,
-    ("In the terminal", "Three to five change bullets"): TERMINAL_ITEMS,
-    ("In the terminal", "Each acceptance criterion"): TERMINAL_ITEMS,
-    ("In the terminal", "Evidence in plain words"): TERMINAL_ITEMS,
-    ("In the terminal", "Finding and answer in one sentence"): TERMINAL_ITEMS,
-    ("In the terminal", "Uncovered behavior"): TERMINAL_ITEMS,
-    ("In the terminal", "Revert"): TERMINAL_ITEMS,
-    ("In the terminal", "Waiver item, reason and link; each fallback"): TERMINAL_ITEMS,
-    ("In the terminal", "Reviewer CI run, SHA and covered commands"): TERMINAL_ITEMS,
-    ("In the terminal", "Local reruns alongside CI"): TERMINAL_ITEMS,
+    ("In the terminal", "Tier and reason"): TERMINAL_TIER,
+    ("In the terminal", "Three to five change bullets"): TERMINAL_CHANGES,
+    ("In the terminal", "Each acceptance criterion"): TERMINAL_ACCEPTANCE,
+    ("In the terminal", "Evidence in plain words"): TERMINAL_EVIDENCE,
+    ("In the terminal", "Finding and answer in one sentence"): TERMINAL_FINDINGS,
+    ("In the terminal", "Uncovered behavior"): TERMINAL_GAPS,
+    ("In the terminal", "Revert"): TERMINAL_REVERT,
+    ("In the terminal", "Waiver item, reason and link; each fallback"): TERMINAL_WAIVERS,
+    ("In the terminal", "Reviewer CI run, SHA and covered commands"): REVIEWER_CI,
+    ("In the terminal", "Local reruns alongside CI"): LOCAL_RERUNS,
     ("In the terminal", "High risk, rehearsal and pending approvals with impact and reversibility"):
-        "At high add why high, rehearsal result and each step awaiting habit's go-ahead, its effect and "
-        "reversibility.",
+        "| High | Explain why high, the rehearsal result, and each step awaiting habit's go-ahead, its effect "
+        "and reversibility. |",
     ("In the terminal", "Both copies identify Builder and Reviewer vendors; waived Reviewer"):
-        "In item 4 of both copies, name every Builder vendor and the Reviewer vendor in one plain sentence. "
-        "For a waived Reviewer follow [Waivers](review.md#waivers).",
+        "| High, item 4 in both copies | Name every Builder vendor and the Reviewer vendor in one plain "
+        "sentence. For a waived Reviewer follow [Waivers](review.md#waivers). |",
     ("In the terminal", "Builder at low/medium uses checkable evidence and discloses independent review"):
-        MEDIUM_REPORT,
+        "| Builder at low or medium | Give checkable facts in items 4 and 5 and say whether an independent "
+        "session reviewed. |",
     ("In the terminal", "Medium bot or exact-head waiver"):
-        MEDIUM_REPORT,
+        "| Builder at medium | Name the bot that reviewed or its exact-head waiver. |",
     ("In the terminal", "Code references excluded in both copies"):
         "Neither copy includes paths, line numbers, diffs or snippets.",
     ("The merge handoff", "PR kept open across Upgrade or policy change"):

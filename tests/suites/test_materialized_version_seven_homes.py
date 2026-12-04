@@ -402,6 +402,7 @@ class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
             with self.subTest(changed=changed):
                 failures = condition_failures(self.VERSION, altered)
                 self.assertTrue(any("389/In the terminal, Seven required items" in f for f in failures), failures)
+                self.assertFalse(any("389/In the terminal, Tier and reason" in f for f in failures), failures)
 
     def test_new_head_reviews_cannot_be_narrowed_to_syncs(self):
         path = "docs/agents/review.md"

@@ -48,14 +48,19 @@ Include all seven items in order.
 1. Tier and reason.
 2. Changes in three to five bullets.
 3. Each acceptance criterion and whether met.
-4. Plain evidence. List each waiver's item, reason and link, and each fallback. Reviewer citing CI links each run with its head SHA and covered commands, alongside local rerun results.
+4. Plain evidence. List each waiver's item, reason and link, and each fallback. When citing CI, the Reviewer links each run with its head SHA and the commands it covers. The Reviewer reports local rerun results alongside the cited runs.
 5. Each finding and its answer in one sentence.
 6. What the checks leave uncovered.
 7. How to revert.
 
-At high add why high, rehearsal result and each step awaiting habit's go-ahead, its effect and reversibility. In item 4 of both copies, name every Builder vendor and the Reviewer vendor in one plain sentence. For a waived Reviewer follow [Waivers](review.md#waivers).
+| Report | Required details |
+| --- | --- |
+| High | Explain why high, the rehearsal result, and each step awaiting habit's go-ahead, its effect and reversibility. |
+| High, item 4 in both copies | Name every Builder vendor and the Reviewer vendor in one plain sentence. For a waived Reviewer follow [Waivers](review.md#waivers). |
+| Builder at low or medium | Give checkable facts in items 4 and 5 and say whether an independent session reviewed. |
+| Builder at medium | Name the bot that reviewed or its exact-head waiver. |
 
-For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an independent session reviewed. A Builder writing the medium summary must name the bot that reviewed or its exact-head waiver. Neither copy includes paths, line numbers, diffs or snippets.
+Neither copy includes paths, line numbers, diffs or snippets.
 
 ## The merge handoff
 
