@@ -7,6 +7,7 @@ one pre-v7 sentence splits into a default baseline plus a harness-table row. Eve
 be applied at least once, so a stale mapping fails instead of silently weakening a row.
 """
 
+from policy_rows_v7_topics import TOPIC_CLAUSES
 from policy_text import Clause, Section
 
 _BASELINE_DEFAULT = (
@@ -15,6 +16,7 @@ _BASELINE_DEFAULT = (
 )
 
 SLIMMED = {
+    **TOPIC_CLAUSES,
     # AGENTS.md
     "Highest tier in the change wins.": "Highest tier in change wins.",
     "**Sensitive paths**: `.github/governance/record.yml`; defaults medium, confirmed medium/high. "
@@ -387,10 +389,20 @@ SLIMMED_BY_SECTION = {
 }
 
 
-def slimmed_clauses(clause, version, used):
+HANDOFF_FILE = Section("docs/agents/handoff.md")
+HANDOFF_EXAMPLES = Section(HANDOFF_FILE.path, "## Examples")
+FINAL_HANDOFF = Section(HANDOFF_FILE.path, "## A final handoff")
+
+
+def slimmed_clauses(clause, version, used, *, red=False):
     if version < 7:
         return (clause,)
     by_section = (clause.section, clause.text)
+    if clause.section == HANDOFF_EXAMPLES:
+        # Its rules moved to the final handoff. Forbid duplicate instructions throughout the file.
+        clause = clause._replace(section=HANDOFF_FILE if red else FINAL_HANDOFF)
+    if red:
+        return (clause,)
     if by_section in SLIMMED_BY_SECTION:
         used.add(by_section)
         mapped = SLIMMED_BY_SECTION[by_section]

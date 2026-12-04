@@ -2,194 +2,122 @@
 
 # Issue tracker: GitHub
 
-This repository's tickets, specs, wayfinder maps and miss records are GitHub issues in
-`@@repository@@`. Pass `--repo @@repository@@` on every `gh` call. For the GitHub identity,
-see `AGENTS.md`, How to start.
+Tickets, specs, wayfinder maps and miss records are GitHub issues. Pass `--repo @@repository@@` on every `gh` call. For the GitHub identity, see `AGENTS.md`, How to start.
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --repo @@repository@@ --title "..." --body-file <file>`,
-  with `--label "..."` for each label.
-- **Read an issue**: `gh issue view <n> --repo @@repository@@ --comments`; add
-  `--json number,title,body,labels,assignees,comments` for fields.
-- **List issues**: `gh issue list --repo @@repository@@ --state open --label <label> --json number,title,labels,assignees`
-- **Comment on an issue**: `gh issue comment <n> --repo @@repository@@ --body-file <file>`
-- **Apply or remove a label**: `gh issue edit <n> --repo @@repository@@ --add-label "..."`, or
-  `--remove-label "..."`.
-- **Close an issue**: `gh issue close <n> --repo @@repository@@ --comment "..."`
+Append the repository option above to each command.
+
+| Operation | Command |
+| --- | --- |
+| Create an issue | `gh issue create --title "..." --body-file <file>` with one `--label "..."` per label |
+| Read an issue, including comments | `gh issue view <n> --comments` or `gh issue view <n> --json number,title,body,labels,assignees,comments` |
+| List open issues | `gh issue list --state open --label <label> --json number,title,labels,assignees` |
+| Comment | `gh issue comment <n> --body-file <file>` |
+| Add or remove a label | `gh issue edit <n> --add-label "..."` or `--remove-label "..."` |
+| Close | `gh issue close <n> --comment "..."` |
 
 ## Issue and PR references
 
-GitHub shares one number space between issues and PRs. This section covers GitHub issue and
-PR numbers, including those in other repositories, in terminal messages, on GitHub and in
-repository documents. Numbering inside a text isn't covered, such as items, finding labels,
-rounds and section numbers. Existing comments, issues, PRs and commits aren't rewritten.
-Other documents and code comments follow this section when the relevant text is next edited.
+GitHub issues and PRs share a number space. Apply these rules on GitHub, in terminal messages and repository documents, including cross-repository references. Exclude internal item, finding, round and section numbers. Leave existing comments, issues, PRs and commits intact. Apply on the next relevant edit to other documents and code comments.
 
-- **Type words.** Write "PR" for a PR. For an issue, write the most specific of "ticket",
-  "spec", "map" and "miss record". If none fits or you aren't sure, write "issue". Add no
-  symbols, prefixes or abbreviations.
-- **Where they go.** Put the type word before a number's first mention in each text. A title,
-  list item or table row counts as a separate text. Later mentions may omit the word.
-  Consecutive numbers of one type may share a word, as in `ticket #41, #42`. Different types
-  each need their own.
-- **What it is.** In terminal messages to habit, the first mention also says what the item is
-  in a few words, without copying a long title. Commands and start instructions meant for
-  pasting are exempt.
-- **Other repositories.** Every mention names the repository, later ones included.
-  - On GitHub and in repository documents, put the type word before the full
-    `owner/repository#n` form, or use a full link whose visible text names the repository.
-    On GitHub, a description with a bare number isn't enough: the number still links to the
-    repository it is posted in.
-  - In the terminal, give the repository name, type and number.
-- **Exact quotes.** A quote from another repository with a bare number keeps its exact
-  characters, goes in code formatting, which GitHub doesn't link, and has its source
-  repository named beside it.
+| Where | How to write the number |
+| --- | --- |
+| First mention per text | Prefix with PR or the most specific issue type (ticket, spec, map, miss record). Use issue if unsure or none fits. Add no symbols or abbreviations or other prefixes. Treat each title, list item and table row as a separate text. Later mentions may omit the type. |
+| Consecutive numbers | Same type may share a word. Give each different type its own word. |
+| Terminal | Add a few words describing the item at first mention. Avoid long titles. Exempt pasteable commands and start instructions. |
+| Another repository | Name it on every mention. On GitHub or in documents, use type + `owner/repository#n` or a full link with the repository visible. A description plus a bare number links to the wrong repository. In the terminal give repository, type and number. |
+| Exact foreign quote with a bare number | Preserve every character in code formatting and name the source repository beside it. |
 
-These formats stay exactly as they are:
+Preserve these exact formats:
 
-- issue-closing lines;
-- the `Risk:` and `Reverts:` lines;
-- miss record titles, field names and field order, and the values of their `Merged PR` and
-  `Bug issue` fields;
-- start instructions, whose labels already give the type;
-- skill arguments, where the skill determines the type.
+- Issue-closing lines.
+- `Risk:` and `Reverts:` lines.
+- Miss record titles, field names and order, and values of `Merged PR` and `Bug issue`.
+- Start instructions (type in label) and skill arguments (type set by skill).
 
-`Observed` text that a person or session writes follows this section. Text copied from Merge
-watch stays exact, because Merge watch compares whole observations to avoid duplicate
-records.
+Apply reference rules to human- or session-written `Observed` text. Copy Merge watch observations exactly for whole-observation deduplication.
 
-**Look up a bare number.** First establish which repository the text means. Then run one
-query, `gh issue view <n> --repo <owner/repository> --json url`: the URL contains `/pull/`
-for a PR and `/issues/` for an issue. This finds only the type; reading a PR's reviews still
-needs a PR read.
+For a bare number, establish the intended repository first. Run one type query, `gh issue view <n> --repo <owner/repository> --json url`. The URL contains `/pull/` for PRs, `/issues/` for issues. Read the PR separately for reviews.
 
 ## Sub-issues and blocking
 
-- **Make a sub-issue**: `gh issue create --repo @@repository@@ --parent <parent> ...` creates
-  one; `gh issue edit <parent> --repo @@repository@@ --add-sub-issue <child>,<child>` adds
-  existing issues. A spec's tickets are its sub-issues.
-- **Blocking** is GitHub's native issue dependencies: `--blocked-by <n>,<n>` on
-  `gh issue create`, or `gh issue edit <n> --repo @@repository@@ --add-blocked-by <blocker>`
-  (`--remove-blocked-by` to undo) on an existing issue.
-- **Read both**: `gh issue view <n> --repo @@repository@@ --json parent,subIssues,blockedBy,blocking`.
-  For blocker completion, see [Completion and blockers](#completion-and-blockers).
+- Spec tickets are sub-issues. Use `gh issue create --parent <parent> ...` or attach existing issues with `gh issue edit <parent> --add-sub-issue <child>,<child>`.
+- Use native dependencies. On create, add `--blocked-by <n>,<n>`. On edit, use `--add-blocked-by <blocker>` or `--remove-blocked-by <blocker>`.
+- Read both with `gh issue view <n> --repo @@repository@@ --json parent,subIssues,blockedBy,blocking`. See [Completion and blockers](#completion-and-blockers).
 
 ## Tickets
 
-- **Dispatch**: `triage-labels.md`, `ready-for-agent`. For the dispatch unit, see `planner.md`, Specs.
-  For spec labels, see [State roles](triage-labels.md#state-roles).
-- **Claim**: `gh issue edit <n> --repo @@repository@@ --add-assignee @me`. It is the Builder's
-  first write, and it posts no comment. An assigned ticket is claimed. A Builder on a
-  whole-spec delivery claims the spec and each of its tickets.
+- Dispatch follows `triage-labels.md`, `ready-for-agent`. For the dispatch unit, see `planner.md`, Specs. For spec labels, see [State roles](triage-labels.md#state-roles).
+- Claim with `gh issue edit <n> --repo @@repository@@ --add-assignee @me`. It is the Builder's first write, and it posts no comment. An assigned ticket is claimed. A Builder on a whole-spec delivery claims the spec and each of its tickets.
 
 ## Ticket and spec rules
 
 ### Changing a published ticket
 
-A published ticket is frozen. Propose the change on the ticket, and edit it only after
-habit's agreement is recorded there. A ticket carries no digests or contract versions, since
-GitHub keeps the body's edit history. Evidence and records go in comments.
+A published ticket is frozen. Propose the change on the ticket and edit it only after habit's agreement is recorded there. Use GitHub's body history. Omit digests and contract versions. Put evidence and records in comments.
 
 ### Results-comment delivery
 
-A ticket whose body carries the exact line `Delivery: results comment, no PR` is a
-results-comment ticket. habit approves this delivery by approving the ticket; there is no
-separate label or approval record. A ticket without the line follows the PR path.
-A Builder cannot choose this delivery: adding the line to a frozen ticket requires habit's
-recorded agreement (see [Changing a published ticket](#changing-a-published-ticket)).
-Direct requests use the PR path.
-
-The work changes no tracked repository file, creates no branch and pushes nothing. Working
-files stay in ignored local paths or on the tracker. If a repository change becomes
-necessary, stop and escalate as "the ticket must change"; habit decides on a separate
-PR-delivered ticket. No tier, review, evidence comment, Merge summary or after-merge step
-applies to a results-comment ticket.
-
-Completion requires passing Verification and every acceptance criterion met. Otherwise,
-leave the ticket open and stop for habit's decision. The Builder carries out and records
-the result under [Results-comment tickets](builder.md#results-comment-tickets).
+| Condition | Rule |
+| --- | --- |
+| Exact body line `Delivery: results comment, no PR` | habit's ticket approval authorizes this delivery without another label or record. Builder cannot choose it. Adding the line requires [habit's recorded agreement](#changing-a-published-ticket). |
+| Line absent | Use a PR. Direct requests use the PR path. |
+| Work | Use ignored local paths or the tracker. No tracked changes, branch or push. No tier, review, evidence comment, Merge summary or after-merge step. |
+| Repository change needed | Stop and escalate “the ticket must change”. habit decides on a separate PR-delivered ticket. |
+| Complete | Require passing Verification and every acceptance criterion met. Follow [Results-comment tickets](builder.md#results-comment-tickets) to execute and record. Otherwise leave open and stop for habit's decision. |
 
 ### Completion and blockers
 
-A delivering PR's `Closes #<n>` lines close the named issues, including its ticket,
-when habit merges it into the default branch. That merge is the completion record.
-
-A ticket is unblocked once every blocker under `blockedBy` is done. For a PR-delivered
-blocker, check the closing merge and apply [Product smoke](after-merge.md#product-smoke).
-For a results-comment blocker, check [Results-comment delivery](#results-comment-delivery)
-and the Builder's completion comment and closure. A wayfinder ticket is unblocked once
-every blocker is closed.
+- A delivering PR's `Closes #<n>` lines close its ticket and other named issues when habit merges into the default branch. That merge records completion.
+- A ticket is unblocked once every blocker under `blockedBy` is done. For a PR-delivered blocker, check the closing merge and apply [Product smoke](after-merge.md#product-smoke). For results, check [Results-comment delivery](#results-comment-delivery) and the Builder's completion comment and closure.
+- A wayfinder ticket is unblocked once every blocker is closed.
 
 ### Closing a spec
 
-- After the Builder closes a results-comment ticket, it closes the spec if that ticket was its last
-  open sub-issue.
-- A whole-spec PR covers the spec and every ticket. It closes the spec and its tickets,
-  with a `Closes` line for each.
-- For an individual ticket PR, the Builder adds `Closes #<spec>` only if the ticket is its spec's
-  last open sub-issue.
-- If a spec remains open once all its tickets are done, the Planner closes it.
+| Delivery | Closure |
+| --- | --- |
+| Whole spec | One PR covers and closes the spec and every ticket with one `Closes` line each. |
+| Individual PR | Builder adds `Closes #<spec>` only for the last open sub-issue. |
+| Results comment | Builder closes the spec after closing its last open sub-issue. |
+| All tickets done, spec still open | Planner closes it. |
 
 There is no spec-level acceptance.
 
 ## Pull requests as a triage surface
 
-**PRs as a request surface: no.** `triage` reads this flag and handles issues only.
-Identify outside PRs under `AGENTS.md`, Risk tiers. For re-landing, follow `builder.md`,
-Outside PRs.
+**PRs as a request surface: no.** `triage` reads this flag and handles issues only. Identify outside PRs under `AGENTS.md`, Risk tiers. For re-landing, follow `builder.md`, Outside PRs.
 
 ## When a skill says "publish to the issue tracker"
 
-Create a GitHub issue, as in **Create an issue**.
+Follow **Create an issue**.
 
 ## When a skill says "fetch the relevant ticket"
 
-Read it as in **Read an issue**, comments included.
+Follow **Read an issue**, including comments.
 
 ## Wayfinding operations
 
-Used by `wayfinder`. The **map** is one issue, and its **child** issues are its tickets.
-
-- **Map**: an issue labelled `wayfinder:map`.
-- **Child ticket**: a sub-issue of the map labelled `wayfinder:<type>`, where type is
-  `research`, `prototype`, `grilling` or `task`.
-- **Blocking**: native issue dependencies, as in **Sub-issues and blocking**.
-- **Frontier**: the map's open children with no open blocker and no assignee. List them with
-  `gh issue view <map> --repo @@repository@@ --json subIssues`, then read each open child's
-  `blockedBy` and `assignees`. First in map order wins.
-- **Claim**: `gh issue edit <n> --repo @@repository@@ --add-assignee @me`, the session's first
-  write.
-- **Resolve**: comment the answer, close the ticket, then add a one-line gist and link to the
-  map's Decisions so far.
+- **Map**: one issue labelled `wayfinder:map`. Its child tickets are sub-issues labelled `wayfinder:<type>` (research, prototype, grilling or task). Use native blocking above.
+- **Frontier**: the map's open children with no open blocker and no assignee. List with `gh issue view <map> --repo @@repository@@ --json subIssues`, then read each open child's `blockedBy` and `assignees`. First in map order wins.
+- **Claim** as the session's first write with `gh issue edit <n> --repo @@repository@@ --add-assignee @me`.
+- **Resolve**: comment the answer, close the ticket, then add a one-line gist and link to the map's Decisions so far.
 
 ## Miss records
 
-A miss is governance letting through something its rules should have stopped. Each one gets
-one issue labelled `miss`, in the repository where it happened. Who records which miss is in
-the role files and `AGENTS.md`, Secrets; this section is how.
+Record each failure of governance to stop what its rules cover as one `miss` issue in the affected repository. See the role files and `AGENTS.md`, Secrets, for who records it.
 
-- **Open one.** First list the open records:
-  `gh issue list --repo @@repository@@ --label miss --state open --json number,title,body`.
-  When one already covers the miss, comment there instead. While a `red-default-branch`
-  record is open, the default branch counts as still red, and no second one opens. Otherwise
-  `gh issue create --repo @@repository@@ --label miss --title "..." --body-file <file>`, in
-  the format below, with `miss` as its only label.
-- **Skip triage.** A miss record never takes a triage label, and `triage` leaves `miss` issues
-  to their `retro`. A bug keeps its own issue, which goes through triage as usual and which
-  the record links.
-- **Close it** only after its `retro`, quoting habit's decision:
-  `gh issue close <n> --repo @@repository@@ --comment "..."`.
-- For an exposed credential, follow `AGENTS.md`, Secrets, in the title, body and every comment.
+1. List open records with `gh issue list --repo @@repository@@ --label miss --state open --json number,title,body`. Comment on a matching record. While a `red-default-branch` record is open, count the branch as red and do not open another such record.
+2. Otherwise use `gh issue create --repo @@repository@@ --label miss --title "..." --body-file <file>`, with `miss` as its only label. Miss records never take triage labels. Triage skips them for retro. Link each bug's separate issue, which follows ordinary triage.
+3. **Close it** only after its `retro`, quoting habit's decision in `gh issue close <n> --repo @@repository@@ --comment "..."`.
+4. For an exposed credential, follow `AGENTS.md`, Secrets, in the title, body and every comment.
 
 ### Format
 
 The title is `Miss: <kind>, <category>`, followed by ` in #<n>` when the record names a
 merged PR.
 
-The body opens with these six field lines, in this order, each starting with its name, so a
-script can fill and read them. Free detail may follow after a blank line. Put a skill's required opening
-line, such as `triage`'s disclaimer, in the free detail after the six field lines.
+Begin with these six named lines in order. After a blank line, add any free detail, including a skill's required opening line (such as the triage disclaimer).
 
 ```text
 Merged PR: <#n | none>
@@ -200,56 +128,17 @@ Found by: <Merge watch | Planner | Builder | Reviewer | habit>
 Bug issue: <#n | none>
 ```
 
-- **Merged PR**: the merged PR the miss is about; for a revert, the reverted PR. `none` when
-  no merged PR is involved.
-- **Kind**: `escape`, a problem that got past governance; or `process miss`, a governance
-  rule that wasn't followed, with nothing catching it before the merge.
-- **Category**: one of the table's.
-- **Found by**: Merge watch; the role of the session that found it; or habit, when habit
-  noticed it and told a session.
-- **Bug issue**: for `bug`, the bug's own issue; otherwise `none`.
+- **Merged PR** names the affected merged PR (the reverted PR for a revert), else `none`.
+- **Kind** is `escape` for a problem that got through governance, `process miss` for a rule broken and still uncaught at merge. Choose **Category** from the table.
+- **Found by** names Merge watch, the discovering role, or habit when habit noticed and told a session.
+- **Bug issue** names the bug's own issue for `bug`, else `none`.
 
 | Category | Kind | Observed names |
 | --- | --- | --- |
-| `red-default-branch` | escape | the push-triggered workflow run on the default branch concluding `failure`, `cancelled`, `timed_out` or `startup_failure`: its workflow, run link and commit |
-| `revert` | escape | the PR that reverted the merged PR, and whether its body had a `Reverts:` line |
-| `missing-review` | process miss | the declared tier, the merged head, and each missing review by its [Merge summary kind](merge-summary.md#on-the-pr), or `merge-summary` |
-| `push-without-pr` | process miss | the commit pushed to the default branch with no merged PR |
-| `bug` | escape | the bug traced to the merged PR |
-| `exposed-credential` | escape | the credential's type and location |
-| `other` | either | anything else, such as an outside change that broke a governance run |
-
-### Examples
-
-A process miss Merge watch records, titled `Miss: process miss, missing-review in #42`:
-
-```text
-Merged PR: #42
-Kind: process miss
-Category: missing-review
-Observed: Merged head 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b, declared medium, lacks: bot-1, merge-summary.
-Found by: Merge watch
-Bug issue: none
-```
-
-An escape a Planner records at triage, titled `Miss: escape, bug in #37`:
-
-```text
-Merged PR: #37
-Kind: escape
-Category: bug
-Observed: issue #51 reports exports dropping entries logged after midnight; triage traced it to PR #37's date handling.
-Found by: Planner
-Bug issue: #51
-```
-
-An escape with no merged PR, titled `Miss: escape, exposed-credential`:
-
-```text
-Merged PR: none
-Kind: escape
-Category: exposed-credential
-Observed: An API token for the sync service, in a review comment on the open PR #58.
-Found by: Builder
-Bug issue: none
-```
+| `red-default-branch` | escape | Default-branch push workflow concluding `failure`, `cancelled`, `timed_out` or `startup_failure`: workflow, run link and commit |
+| `revert` | escape | Reverting PR and whether its body had a `Reverts:` line |
+| `missing-review` | process miss | Declared tier, merged head, each missing [Merge summary kind](merge-summary.md#on-the-pr) or `merge-summary` |
+| `push-without-pr` | process miss | Default-branch commit with no merged PR |
+| `bug` | escape | Bug traced to the merged PR |
+| `exposed-credential` | escape | Credential type and location |
+| `other` | either | Other observation, including an outside change that broke a governance run |

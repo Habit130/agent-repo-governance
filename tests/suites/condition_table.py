@@ -29,8 +29,7 @@ def condition_failures(version, read):
     for row in rows:
         for role, clauses in (("home", row.home), ("pointer", row.pointers), ("red", row.red), *row.branches):
             for raw_clause in clauses:
-                targets = (raw_clause,) if role == "red" else slimmed_clauses(raw_clause, version, used)
-                for clause in targets:
+                for clause in slimmed_clauses(raw_clause, version, used, red=role == "red"):
                     section = clause.section
                     where = f"row {row.number}, {role}, {section.path}, {section.heading or 'whole file'}"
                     try:

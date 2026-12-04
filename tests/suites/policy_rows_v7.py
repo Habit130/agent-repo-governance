@@ -3,6 +3,7 @@
 import re
 
 from policy_rows_summary import summary_relocations
+from policy_rows_v7_topics import RETRO_WORDING
 from policy_text import Clause, PolicyRow, Section
 
 
@@ -30,15 +31,16 @@ CLOSE_LINK = "[Closing a spec](issue-tracker.md#closing-a-spec)"
 CHANGE_LINK = "[Changing a published ticket](issue-tracker.md#changing-a-published-ticket)"
 RESULT_LINK = "[Results-comment delivery](issue-tracker.md#results-comment-delivery)"
 COVERAGE = "For the set of tickets this PR covers, follow " + CLOSE_LINK + "."
-PR_COMPLETION = ("A delivering PR's `Closes #<n>` lines close the named issues, including its ticket, "
-                 "when habit merges it into the default branch. That merge is the completion record.")
+PR_COMPLETION = ("A delivering PR's `Closes #<n>` lines close its ticket and other named issues when habit "
+                 "merges into the default branch. That merge records completion.")
 
 
 # Rows 12–15 change the division between shared conditions and each role's steps.
 TICKET_ROWS = {
     "12": PolicyRow(
         "12",
-        home=(Clause(CLOSURE, "A whole-spec PR covers the spec and every ticket."),),
+        home=(Clause(CLOSURE, "| Whole spec | One PR covers and closes the spec and every ticket with one "
+                              "`Closes` line each. |"),),
         pointers=(Clause(REVIEW_START, COVERAGE), Clause(REVIEW_STEPS, COVERAGE),
                   Clause(WHOLE, "**One PR**: apply " + CLOSE_LINK + " for scope and closure. "
                                 "Self-verification, the evidence comment and every review cover that one PR.")),
@@ -51,7 +53,8 @@ TICKET_ROWS = {
                 Clause(WHOLE, "Each subagent runs only its ticket's focused tests."),
                 Clause(WHOLE, "On each committed integration head, run the union of all tickets' "
                               "Verification commands, each distinct command once."),
-                Clause(CLOSURE, "It closes the spec and its tickets, with a `Closes` line for each."),
+                Clause(CLOSURE, "One PR covers and closes the spec and every ticket with one `Closes` line "
+                                "each."),
                 Clause(WHOLE, "Their work merges onto one integration branch"),
                 Clause(WHOLE, "and only that branch is pushed."),
             )),
@@ -60,18 +63,17 @@ TICKET_ROWS = {
     ),
     "13": PolicyRow(
         "13",
-        home=(Clause(DELIVERY, "A ticket whose body carries the exact line `Delivery: results comment, no PR` "
-                              "is a results-comment ticket."),
-              Clause(DELIVERY, "habit approves this delivery by approving the ticket; "
-                               "there is no separate label or approval record."),
-              Clause(DELIVERY, "A Builder cannot choose this delivery: adding the line to a frozen ticket "
-                               "requires habit's recorded agreement"),
-              Clause(DELIVERY, "Completion requires passing Verification and every acceptance criterion met."),
-              Clause(DELIVERY, "The work changes no tracked repository file, creates no branch and pushes nothing."),
-              Clause(DELIVERY, "Working files stay in ignored local paths or on the tracker."),
-              Clause(DELIVERY, 'If a repository change becomes necessary, stop and escalate as "the ticket must change"; '
-                               'habit decides on a separate PR-delivered ticket.'),
-              Clause(DELIVERY, "No tier, review, evidence comment, Merge summary or after-merge step applies"),
+        home=(Clause(DELIVERY, "Exact body line `Delivery: results comment, no PR`"),
+              Clause(DELIVERY, "habit's ticket approval authorizes this delivery without another label or "
+                               "record."),
+              Clause(DELIVERY, "Builder cannot choose it. Adding the line requires [habit's recorded "
+                               "agreement](#changing-a-published-ticket)."),
+              Clause(DELIVERY, "Require passing Verification and every acceptance criterion met."),
+              Clause(DELIVERY, "No tracked changes, branch or push."),
+              Clause(DELIVERY, "Use ignored local paths or the tracker."),
+              Clause(DELIVERY, "| Repository change needed | Stop and escalate “the ticket must change”. habit "
+                               "decides on a separate PR-delivered ticket. |"),
+              Clause(DELIVERY, "No tier, review, evidence comment, Merge summary or after-merge step."),
               Clause(RESULTS, "On completion, post one English results comment answering each acceptance criterion"),
               Clause(RESULTS, "Then close the ticket as completed")),
         pointers=(Clause(BLOCKING, "[Completion and blockers](#completion-and-blockers)"),
@@ -86,7 +88,7 @@ TICKET_ROWS = {
         search=r"results.comment|no PR|PR-delivered",
         branches=(
             ("absent declaration and direct request", (
-                Clause(DELIVERY, "A ticket without the line follows the PR path."),
+                Clause(DELIVERY, "| Line absent | Use a PR."),
                 Clause(DELIVERY, "Direct requests use the PR path."),
                 Clause(topic("builder", "## A direct request"), "Build it as your ticket."),
                 Clause(COMPLETION, PR_COMPLETION),
@@ -102,7 +104,7 @@ TICKET_ROWS = {
             )),
             ("PR closed without merge", (Clause(AFTER, "For a PR closed without merge, an unrelated event "
                                                        "or a mismatched identity, report the discrepancy and stop."),)),
-            ("incomplete results", (Clause(DELIVERY, "Otherwise, leave the ticket open and stop for habit's decision."),
+            ("incomplete results", (Clause(DELIVERY, "Otherwise leave open and stop for habit's decision."),
                                     Clause(RESULTS, "If it cannot complete, follow Escalations."))),
             ("wayfinder closure", (Clause(COMPLETION, "A wayfinder ticket is unblocked once every blocker is closed."),)),
         ),
@@ -117,13 +119,13 @@ TICKET_ROWS = {
              Clause(RESULTS, r"last open sub-issue"), Clause(topic("builder"), r"There is no spec-level acceptance")),
         search=r"last open sub-issue|all its tickets are done|closes the spec",
         branches=(
-            ("last results-comment ticket", (Clause(CLOSURE, "After the Builder closes a results-comment ticket, "
-                                                    "it closes the spec if that ticket was its last open sub-issue."),)),
-            ("whole-spec PR", (Clause(CLOSURE, "It closes the spec and its tickets, with a `Closes` line for each."),)),
-            ("last individual PR", (Clause(CLOSURE, "For an individual ticket PR, the Builder adds `Closes #<spec>` "
-                                            "only if the ticket is its spec's last open sub-issue."),)),
-            ("spec still open after all tickets", (Clause(CLOSURE, "If a spec remains open once all its tickets "
-                                                          "are done, the Planner closes it."),)),
+            ("last results-comment ticket", (Clause(CLOSURE, "| Results comment | Builder closes the spec after closing its "
+                                            "last open sub-issue. |"),)),
+            ("whole-spec PR", (Clause(CLOSURE, "One PR covers and closes the spec and every ticket with one "
+                                            "`Closes` line each."),)),
+            ("last individual PR", (Clause(CLOSURE, "| Individual PR | Builder adds `Closes #<spec>` only for the last "
+                                            "open sub-issue. |"),)),
+            ("spec still open after all tickets", (Clause(CLOSURE, "| All tickets done, spec still open | Planner closes it. |"),)),
         ),
     ),
     "15": PolicyRow(
@@ -211,7 +213,9 @@ RETRO_ITEMS = (
 
 def moved_procedure(row, home, former_file, pointers, items):
     branches = tuple((name, (Clause(home, text),)) for name, text in items)
-    old_statements = tuple(Clause(former_file, re.escape(text)) for _, text in items)
+    # Reject both the previous and current forms of relocated retro rules in the role file.
+    old_statements = tuple(Clause(former_file, re.escape(form))
+                           for _, text in items for form in dict.fromkeys((text, RETRO_WORDING.get(text, text))))
     return row._replace(home=row.home + (Clause(home, items[0][1]),),
                         pointers=row.pointers + pointers, red=row.red + old_statements,
                         branches=row.branches + branches)
@@ -224,7 +228,7 @@ READY = topic("triage-labels", "## `ready-for-agent`")
 
 def spec_labels(row):
     return row._replace(
-        home=row.home + (Clause(STATE, "The following issues carry only a category label:"),),
+        home=row.home + (Clause(STATE, "Category only:"),),
         pointers=(Clause(READY, "For spec labels, see [State roles](#state-roles). "
                                 "For the dispatch unit, see `planner.md`, Specs."),
                   Clause(topic("issue-tracker", "## Tickets"), "For the dispatch unit, see `planner.md`, Specs. "
@@ -233,14 +237,12 @@ def spec_labels(row):
         red=row.red + (Clause(PLANNER_SPECS, r"remove `ready-for-agent`|it keeps the label"),
                        Clause(topic("triage-labels"), r"Every triaged issue carries exactly")),
         branches=(
-            ("separate tickets", (Clause(STATE, "Specs split into tickets lose `ready-for-agent`."),
+            ("separate tickets", (Clause(STATE, "Drop `ready-for-agent` from a split spec."),
                                   Clause(PLANNER_SPECS, "After `to-tickets`, dispatch only the tickets."))),
-            ("approved whole spec", (Clause(STATE, "A spec approved for whole-spec delivery keeps `ready-for-agent`; "
-                                            "its tickets never take it."),
+            ("approved whole spec", (Clause(STATE, "An approved whole spec keeps it and its tickets never take it."),
                                      Clause(PLANNER_SPECS, "Dispatch a spec approved for whole-spec delivery as one entry."))),
-            ("planning and observation", (Clause(STATE, "Planning issues and issues waiting for an observation."),)),
-            ("parked", (Clause(STATE, "Parked tickets: remove `ready-for-agent` and leave a comment "
-                               "stating what would resume them."),)),
+            ("planning and observation", (Clause(STATE, "Planning issues and issues awaiting observation."),)),
+            ("parked", (Clause(STATE, "Parked tickets: remove `ready-for-agent` and comment what resumes them."),)),
             ("other triaged issues", (Clause(STATE, "Every other triaged issue carries exactly one category role "
                                              "and one state role."),)),
         ),
@@ -256,8 +258,8 @@ def from_version_seven(original):
             return spec_labels(original)
         if original.number == "70":
             return original._replace(home=tuple(
-                Clause(READY, "It marks a ticket or whole spec that habit approved for dispatch. "
-                              "It authorizes nothing by itself.") if item.section == READY else item
+                Clause(READY, "Marks habit’s dispatch approval for a ticket or whole spec. The label alone "
+                              "grants no authority.") if item.section == READY else item
                 for item in original.home
             ))
         if original.number in TICKET_ROWS:

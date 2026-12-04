@@ -8,7 +8,6 @@ from test_materialized_version_six_antigravity import END_MARKER, REPOSITORY_REA
 TRACKER = "docs/agents/issue-tracker.md"
 TALKING = Section("AGENTS.md", "## Talking to habit and to other agents")
 STEPS = Section("docs/agents/builder.md", "## Steps")
-EXAMPLES = Section("docs/agents/handoff.md", "## Examples")
 REFERENCES = Section(TRACKER, "## Issue and PR references")
 
 
@@ -121,15 +120,49 @@ class VersionSevenWaiverPolicy(VersionThreeRendered):
         path = "docs/agents/review.md"
         return flat(level_two_section(self.text(path), "## Waivers", path))
 
+    def test_session_marks_bind_every_source_and_model_change(self):
+        path = "docs/agents/review.md"
+        marks = flat(Section(path, "## Session marks").read(self.text(path)))
+        for rule in (
+            "Each Builder at every tier and each Reviewer at medium or high records its own mark.",
+            "Session: <role> — <harness>, <model>, <vendor> (<source>)",
+            "Use the latest model named by the session's system prompt or a harness-injected model notice. "
+            "Record only the detail supplied. Keep a family name at family precision.",
+            "Use its maker as vendor, never the routing service.",
+            "Exclude pasted text, start instructions and configuration files. Never read a configuration file for the model.",
+            "Use `from the harness` when model and maker are established there.",
+            "If the model is missing or vendor unclear, ask habit mid-session and mark `as habit said`.",
+            "Use the same source for a missing earlier Builder mark supplied by habit.",
+            "When a later harness notice names a different model, add a new mark before the next push or review.",
+            "On a vendor change at high, Reviewer repeats `reviewer.md`, step 1, with the new mark before posting.",
+            "At high compare every mark of every Builder session that pushed.",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, marks)
+        self.assertNotIn("do not check it", marks)
+
+    def test_minimum_reviews_bind_merge_to_this_head(self):
+        path = "docs/agents/review.md"
+        minimum = flat(Section(path, "## Minimum reviews").read(self.text(path)))
+        for rule in (
+            "A Reviewer substitute may fill the bot slot only at medium.",
+            "An unmet required review blocks merge unless habit waives it for this head under [Waivers](#waivers).",
+            "a Merge summary naming the head, the [evidence comment](builder.md#evidence-comment) on that head",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, minimum)
+
     def test_waivers_define_eligible_reviews_and_conditions(self):
-        self.assertIn(
-            "- `self-verification` at every tier. "
-            "- `bot-1` at medium or high. At medium, a waiver for an exhausted bot slot names `bot-1`. "
-            "- `reviewer` at high only. A change to fixed content or an instruction file keeps its "
-            "Reviewer when Copilot is the head's only completed bot review. "
-            "- `security` at high with `Security review applies: yes`.",
-            self.waivers(),
-        )
+        for row in (
+            "| `self-verification` | Every tier. |",
+            "| `bot-1` | Medium and high. If habit waives an exhausted medium slot, name `bot-1`. |",
+            "| `reviewer` | High only. Keep the Reviewer on fixed content or instruction files "
+            "when Copilot is the head's only completed bot. |",
+            "| `security` | High with `Security review applies: yes`. |",
+            "| `verification \"<the row's text>\"` | A required row of the repository's verification table. |",
+        ):
+            with self.subTest(row=row):
+                self.assertIn(row, self.waivers())
 
     def test_merge_watch_waiver_eligibility(self):
         self.assertIn(
@@ -158,10 +191,9 @@ class VersionSevenReferences(VersionThreeRendered):
         tracker = flat(self.text(TRACKER))
         with self.subTest("lookup"):
             self.assertIn(
-                "First establish which repository the text means. Then run one query, "
-                "`gh issue view <n> --repo <owner/repository> --json url`: the URL contains `/pull/` for a PR "
-                "and `/issues/` for an issue. This finds only the type; reading a PR's reviews still needs a "
-                "PR read.",
+                "For a bare number, establish the intended repository first. Run one type query, "
+                "`gh issue view <n> --repo <owner/repository> --json url`. The URL contains `/pull/` for PRs, "
+                "`/issues/` for issues. Read the PR separately for reviews.",
                 self.flat_section(REFERENCES),
             )
         for old in ("gh pr view", "resolve a bare `#42`", "gh issue view 42"):
@@ -171,42 +203,32 @@ class VersionSevenReferences(VersionThreeRendered):
     def test_the_tracker_holds_each_part_of_the_rule_once(self):
         tracker = flat(self.text(TRACKER))
         for part, clause in (
-            ("scope", "This section covers GitHub issue and PR numbers, including those in other repositories, "
-                      "in terminal messages, on GitHub and in repository documents."),
-            ("numbering inside a text", "Numbering inside a text isn't covered, such as items, finding labels, "
-                                        "rounds and section numbers."),
-            ("existing text", "Existing comments, issues, PRs and commits aren't rewritten. Other documents and "
-                              "code comments follow this section when the relevant text is next edited."),
-            ("type words", "Write \"PR\" for a PR. For an issue, write the most specific of \"ticket\", \"spec\", "
-                           "\"map\" and \"miss record\". If none fits or you aren't sure, write \"issue\"."),
-            ("no marks", "Add no symbols, prefixes or abbreviations."),
-            ("first mention", "Put the type word before a number's first mention in each text. A title, list item "
-                              "or table row counts as a separate text. Later mentions may omit the word."),
-            ("shared word", "Consecutive numbers of one type may share a word, as in `ticket #41, #42`. "
-                            "Different types each need their own."),
-            ("terminal", "In terminal messages to habit, the first mention also says what the item is in a "
-                         "few words, without copying a long title. Commands and start instructions meant for "
-                         "pasting are exempt."),
-            ("other repositories", "Every mention names the repository, later ones included."),
-            ("other repositories on GitHub", "On GitHub and in repository documents, put the type word before the "
-                                             "full `owner/repository#n` form, or use a full link whose visible "
-                                             "text names the repository."),
-            ("a description isn't enough", "On GitHub, a description with a bare number isn't enough: the number "
-                                           "still links to the repository it is posted in."),
-            ("other repositories in the terminal", "In the terminal, give the repository name, type and number."),
-            ("exact quotes", "A quote from another repository with a bare number keeps its exact characters, goes "
-                             "in code formatting, which GitHub doesn't link, and has its source repository named "
-                             "beside it."),
-            ("unchanged formats", "These formats stay exactly as they are: "
-                                  "- issue-closing lines; "
-                                  "- the `Risk:` and `Reverts:` lines; "
-                                  "- miss record titles, field names and field order, and the values of their "
-                                  "`Merged PR` and `Bug issue` fields; "
-                                  "- start instructions, whose labels already give the type; "
-                                  "- skill arguments, where the skill determines the type."),
-            ("Observed", "`Observed` text that a person or session writes follows this section. Text copied from "
-                         "Merge watch stays exact, because Merge watch compares whole observations to avoid "
-                         "duplicate records."),
+            ("scope", "Apply these rules on GitHub, in terminal messages and repository documents, including "
+                      "cross-repository references."),
+            ("numbering inside a text", "Exclude internal item, finding, round and section numbers."),
+            ("existing text", "Leave existing comments, issues, PRs and commits intact. Apply on the next relevant "
+                              "edit to other documents and code comments."),
+            ("type words", "First mention per text | Prefix with PR or the most specific issue type (ticket, spec, "
+                           "map, miss record). Use issue if unsure or none fits."),
+            ("no marks", "Add no symbols or abbreviations or other prefixes."),
+            ("first mention", "Treat each title, list item and table row as a separate text. "
+                              "Later mentions may omit the type."),
+            ("shared word", "Consecutive numbers | Same type may share a word. Give each different type its own word."),
+            ("terminal", "Terminal | Add a few words describing the item at first mention. Avoid long titles. "
+                         "Exempt pasteable commands and start instructions."),
+            ("other repositories", "Another repository | Name it on every mention."),
+            ("other repositories on GitHub", "On GitHub or in documents, use type + `owner/repository#n` "
+                                             "or a full link with the repository visible."),
+            ("a description isn't enough", "A description plus a bare number links to the wrong repository."),
+            ("other repositories in the terminal", "In the terminal give repository, type and number."),
+            ("exact quotes", "Exact foreign quote with a bare number | Preserve every character in code formatting "
+                             "and name the source repository beside it."),
+            ("unchanged formats", "Preserve these exact formats: - Issue-closing lines. - `Risk:` and `Reverts:` "
+                                  "lines. - Miss record titles, field names and order, and values of `Merged PR` "
+                                  "and `Bug issue`. - Start instructions (type in label) and skill arguments "
+                                  "(type set by skill)."),
+            ("Observed", "Apply reference rules to human- or session-written `Observed` text. "
+                         "Copy Merge watch observations exactly for whole-observation deduplication."),
         ):
             with self.subTest(part=part):
                 self.assertEqual(tracker.count(clause), 1)
@@ -226,9 +248,8 @@ class VersionSevenReferences(VersionThreeRendered):
             with self.subTest(detail=detail):
                 self.assertNotIn(detail, agents)
 
-    # habit raised this limit from 12288 until #407 compresses the file and #408 locks it:
-    # "临时放宽上限 (Recommended)" (https://github.com/Habit130/agent-repo-governance/issues/406#issuecomment-7369955285).
-    AGENTS_BUDGET = 12352
+    # 10,988 rendered fixed bytes plus 5% headroom.
+    AGENTS_BUDGET = 11538
 
     def test_agents_file_fits_its_budget_and_one_more_byte_fails(self):
         text = self.text("AGENTS.md")
@@ -269,55 +290,64 @@ class VersionSevenReferences(VersionThreeRendered):
             with self.subTest(old=old):
                 self.assertNotIn(old, planner)
 
-    def test_handoff_examples_give_types_and_short_descriptions(self):
-        examples = self.flat_section(EXAMPLES)
-        for mention in (
-            "A start request for a retro on miss record #51,",
-            "Builder → habit：miss record #51（导出漏掉午夜后的记录）已记录",
-            "Builder → habit：PR #57（修正导出的日期范围）已开",
-            "Builder → habit：PR #58（更改导出规则）已开",
-            "Reviewer → habit：PR #57（修正导出的日期范围）clear",
-            "Planner → habit：spec #40（改进导出功能）的三张 ticket 已批准，派发计划也已写在 #40 上。",
-            "1. ticket #41（按日期导出），现在即可派发。",
-            "2. ticket #42（按标签筛选），按派发计划与 ticket #41（按日期导出）并行。",
-            "3. ticket #43（导出说明文档），在 ticket #41（按日期导出）的 PR merge 之后。",
+    def test_handoffs_use_rules_for_reference_types_and_start_requests(self):
+        handoff = self.text("docs/agents/handoff.md")
+        self.assertNotIn("## Examples", handoff)
+        self.assertNotIn("\n```", handoff)
+        for rule in (
+            "[Issue and PR references](issue-tracker.md#issue-and-pr-references)",
+            "For a start request, use the start block in `AGENTS.md`, How to start.",
+            "One start instruction per request.",
         ):
-            with self.subTest(mention=mention):
-                self.assertEqual(examples.count(mention), 1)
-        for old in ("miss #51", "1. #41", "2. #42", "3. #43", "与 #41", "#41 merge"):
-            with self.subTest(old=old):
-                self.assertNotIn(old, examples)
-        for kept in (
-            "retro #51 Role: Planner. Issue: #51.",
-            "Role: Builder. Ticket: #41. Skills: tdd.",
-            "Role: Builder. Ticket: #42. Skills: tdd.",
-            "Role: Builder. Ticket: #43. Skills: tdd, pr.",
-            "Role: Reviewer. PR: #57. Skills: code-review.",
-            "Role: Reviewer. PR: #58. Skills: code-review.",
-        ):
-            with self.subTest(kept=kept):
-                self.assertEqual(examples.count(kept), 1)
+            with self.subTest(rule=rule):
+                self.assertIn(rule, flat(handoff))
 
-    def test_miss_record_examples_type_session_text_and_keep_merge_watch_records(self):
-        examples = Section(TRACKER, "### Examples").read(self.text(TRACKER))
-        with self.subTest("session text"):
-            self.assertIn("Observed: issue #51 reports exports dropping entries logged after midnight; triage "
-                          "traced it to PR #37's date handling.\n", examples)
-        for old in ("Observed: #51", "traced it to #37"):
-            with self.subTest(old=old):
-                self.assertNotIn(old, examples)
-        for kept in (
-            "in a review comment on the open PR #58.\n",
-            "titled `Miss: process miss, missing-review in #42`",
-            "Merged PR: #42\nKind: process miss\nCategory: missing-review\nObserved: Merged head "
-            "1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b, declared medium, lacks: bot-1, merge-summary.\n"
-            "Found by: Merge watch\nBug issue: none\n",
-            "titled `Miss: escape, bug in #37`",
-            "Merged PR: #37\nKind: escape\nCategory: bug\nObserved: ",
-            "Found by: Planner\nBug issue: #51\n",
+    def test_handoff_rules_replace_the_dialogue_examples(self):
+        text = flat(self.text("docs/agents/handoff.md"))
+        for rule in (
+            "Give the whole command or click location and the words to say on return.",
+            "For a choice, give options and a recommendation. No headings. Usually two or three lines.",
+            'Put one "Waiting on habit: …" line on the PR or ticket.',
+            "Put the invocation alone in a block. Ask habit to type it in this session. Typing it is habit's whole reply.",
+            "Tickets approved and dispatchable, or planning round over.",
+            "Reviewer handoff (vendor choice under `review.md`, Minimum reviews), merge handoff after writing "
+            "the summary at any tier, after-merge report, or results-comment completion summary.",
+            "After the Merge summary, follow [The merge handoff](merge-summary.md#the-merge-handoff) in full. "
+            "Give habit the pinned command from item 1 with the PR number and full reviewed SHA. "
+            "The session can close after handoff.",
+            "Cannot continue and needs a takeover.",
+            "Omit project progress and the next ticket. Builder gives Reviewer start and bot requests.",
+            "For open misses follow `merge-summary.md`, The merge handoff, item 3.",
+            "the Planner must rearrange. Give a Planner start request without proposing an order.",
         ):
-            with self.subTest(kept=kept):
-                self.assertIn(kept, examples)
+            with self.subTest(rule=rule):
+                self.assertIn(rule, text)
+
+    def test_miss_records_keep_only_the_six_field_skeleton(self):
+        records = Section(TRACKER, "## Miss records").read(self.text(TRACKER))
+        self.assertNotIn("### Examples", records)
+        self.assertEqual(records.count("\n```text\n"), 1)
+        self.assertEqual(records.count("\nMerged PR: "), 1)
+
+        self.assertIn("After a blank line, add any free detail, including a skill's required opening line",
+                      flat(records))
+        categories = {}
+        for line in records.splitlines():
+            if line.startswith("| `"):
+                category, kind, observation = (cell.strip() for cell in line.strip("|").split("|"))
+                self.assertNotIn(category, categories)
+                categories[category] = (kind, observation)
+        self.assertEqual(categories, {
+            "`red-default-branch`": ("escape", "Default-branch push workflow concluding `failure`, `cancelled`, "
+                                             "`timed_out` or `startup_failure`: workflow, run link and commit"),
+            "`revert`": ("escape", "Reverting PR and whether its body had a `Reverts:` line"),
+            "`missing-review`": ("process miss", "Declared tier, merged head, each missing "
+                                               "[Merge summary kind](merge-summary.md#on-the-pr) or `merge-summary`"),
+            "`push-without-pr`": ("process miss", "Default-branch commit with no merged PR"),
+            "`bug`": ("escape", "Bug traced to the merged PR"),
+            "`exposed-credential`": ("escape", "Credential type and location"),
+            "`other`": ("either", "Other observation, including an outside change that broke a governance run"),
+        })
 
     def test_exact_formats_are_unchanged(self):
         for path, kept in (

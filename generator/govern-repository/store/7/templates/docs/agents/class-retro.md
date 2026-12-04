@@ -2,87 +2,43 @@
 
 # Class retro
 
-Read this file first for every retro. Apply the disciplines and report limit in
-[Running retro](#running-retro). For a miss record, follow its four steps.
-For a class retro, follow [Class retro steps](#class-retro-steps), which uses the shared
-pick step in Running retro. The seven class steps apply only to class retros.
+Read this file first for every retro. Apply [Running retro](#running-retro). For a class retro, follow [Class retro steps](#class-retro-steps).
 
 ## Running retro
 
-Every retro applies these disciplines.
+| For every candidate | Requirement |
+| --- | --- |
+| Level | Use the highest level that works. First remove the cause structurally. Next try a mechanical check (gate, Merge watch, CI or test). Propose text only with reasons both higher levels fail. |
+| Proof of a new check | Name a past instance it must reject. Require that failure in the ticket, demonstrated outside the suite if the committed suite cannot run it. |
+| Recurrence | If the class recurs after its fix merged, propose the next level up. |
+| Deletion | Propose deleting text whose mistake a check now prevents. |
+| Cost | State added CI time, files and fixtures, policy text added or removed, and whether fixed content changes. |
+| Limit | Recommend at most three new tickets per retro. List each remaining candidate as not recommended, with its reason. |
 
-- **Level.** Propose each lesson at the highest level that works. First structure, which
-  removes the cause, such as stating a condition once or generating cases from one source.
-  Then a mechanical check: the gate, Merge watch, CI or a test. Text comes last and says why
-  neither higher level works.
-- **Proof.** A candidate that adds a check names the past instance the check must fail on,
-  and its ticket asks the delivery to show that failure. If the check cannot run on that
-  instance in the committed suite, demonstrate the failure outside the suite.
-- **Recurrence.** A bug class that recurs after its fix merged has a failed fix: propose
-  the next level up.
-- **Deletion.** Propose deleting text whose mistake a check now prevents.
-- **Cost.** Each candidate states the CI time, files and fixtures it adds, the policy text
-  it adds or removes, and whether it changes fixed content.
-- **Cap.** Recommend at most three new tickets per retro, and list the other candidates as
-  not recommended, each with its reason.
+A retro reports events, never rates. Use steps 1 to 4 for a miss record. Step 3 also applies to a class retro.
 
-A retro reports events, never rates.
-
-Use steps 1 to 4 for a miss record. Step 3 also applies to a class retro.
-
-1. Read the record, the merged PR with its review threads, its evidence comment and Merge
-   summary, and its ticket. Read session logs only when habit names them.
-2. Give habit the candidate lessons in Chinese, by severity, and post the English detail as
-   a comment on the record. A confirmed process miss for a review kind makes moving that
-   check into the governance gate the default candidate.
+1. Read the record, merged PR and review threads, evidence comment, Merge summary and ticket. Read session logs only when habit names them.
+2. Give habit candidate lessons in Chinese by severity. Comment the English detail on the record. For a confirmed process miss for a review kind, propose moving that check into the governance gate by default.
 3. habit picks. Ticket each pick into one home:
-   - a mechanical rule decidable from the PR: a governance gate check, or the repository's
-     own CI;
-   - a review judgment: `AGENTS.md`'s Code Review Rules, with `review.md` saying how it
-     applies;
-   - a role's behavior: that role file;
-   - something repository-specific: `AGENTS.md`'s repository section or `build.md`, through
-     a medium ticket here.
 
-   The first three are fixed content. Each such pick becomes an incoming issue in
-   `Habit130/agent-repo-governance`, quoting habit's decision. For a retro on a miss record,
-   link that record. For a class retro, link its class retro issue.
+   | Pick | Home |
+   | --- | --- |
+   | Mechanical rule decidable from the PR | Governance gate or repository CI |
+   | Review judgment | `AGENTS.md` Code Review Rules, application in `review.md` |
+   | Role behavior | That role's file |
+   | Repository-specific | Repository section of `AGENTS.md` or `build.md`, via a medium ticket here |
+
+   The first three change fixed content. For each, open an incoming issue in `Habit130/agent-repo-governance` quoting habit's decision. Link the source miss record or class retro issue.
 4. Close the record, quoting habit's decision.
 
 ## Class retro steps
 
-A class retro looks for bug classes that repeat across PRs, before one escapes.
-Before step 1, follow [Planner → Tickets](planner.md#tickets), The dispatch plan,
-to establish this run's issue.
+Use these seven steps only for class retros. Establish this run's issue under [Planner → Tickets](planner.md#tickets), The dispatch plan, before step 1.
 
-1. **Window.** Take every PR merged after the last one the previous class retro covered.
-   For the first class retro, take every PR merged since the repository's Initialize.
-   Done when the window's first and last PR are named.
-2. **Occurrences.** Read each PR's inline review comments, Comment review bodies and bot
-   findings, with the Builder's answers. An occurrence is a confirmed Important-level
-   finding: a Reviewer's Important, a review bot's P0 or P1 or its stated equivalent, a
-   security review's HIGH or MEDIUM, or an escape. A finding rejected with evidence is
-   none, and a Nit only supports a class that qualifies. Done when every PR in the window
-   is listed with its occurrences, or with none.
-3. **Classes.** Give each occurrence one primary bug class: the class whose fix would
-   have caught it. A class qualifies once it has occurrences in two different PRs,
-   counting earlier class retros' baselines. Done when every occurrence has its class.
-4. **Enforcement.** For each qualifying class, name the rule text that addresses it and
-   what checks it today: the gate, Merge watch, CI, a repository test or review judgment
-   only. Read it from the code and tests at the window's last commit, and keep no standing
-   copy. Done when every qualifying class has its row.
-5. **Evidence binding.** For each PR in the window, check that its final evidence comment
-   names the PR's final head by full SHA. A merged PR without one is a process miss: open
-   a miss record of category `other` (`issue-tracker.md`, Miss records). Done when every
-   PR in the window is checked.
-6. **Recurrence.** For each class in the previous class retro's baseline, compare its last
-   occurrence with the fix in force. Done when each has a status: held, recurred or too
-   early. On the first class retro, there is no previous baseline to compare.
-7. **Report.** Post one comment on this class retro's issue with the window, the
-   occurrences by class, the enforcement view, the evidence-binding result, each class's
-   recurrence status and the candidates under [Running retro](#running-retro). Set a new
-   baseline, the first if this is the first class retro. Give each class's last
-   occurrence, the fix in force and what the next class retro checks. Then give habit
-   the candidates in Chinese, by severity. Follow [Running retro](#running-retro), step 3,
-   for habit's picks. Record habit's decision on the issue and follow
-   [Planner → Tickets](planner.md#tickets), The dispatch plan, to close it.
+1. **Window.** Include every PR merged since the last PR the previous retro covered (since Initialize on the first run). Name the first and last PR.
+2. **Occurrences.** Read each PR's inline comments, Comment reviews, bot findings and Builder answers. List every PR, including zero occurrences. Count confirmed Important-level findings (Reviewer Important, bot P0/P1 or stated equivalent, security HIGH/MEDIUM) and escapes. Exclude evidence-backed rejections. A Nit only supports a qualifying class.
+3. **Classes.** Assign each occurrence one primary class whose fix would have caught it. Require occurrences in two different PRs to qualify, counting prior baselines.
+4. **Enforcement.** For every qualifying class give the rule text and current enforcement (gate, Merge watch, CI, repository test or review judgment alone). Read code and tests at the last commit in the window. Keep no standing copy.
+5. **Evidence binding.** Check every PR's final evidence comment for its full final-head SHA. For a merged PR missing that evidence, open a process miss of category `other` (`issue-tracker.md`, Miss records).
+6. **Recurrence.** For every prior baseline class compare the last occurrence to the fix in force. Mark held, recurred or too early. Skip comparison on the first run.
+7. **Report.** Post one comment on this run's issue with the window, occurrences by class, enforcement, evidence binding, recurrence statuses and candidates. Set the new baseline (including on the first run) with each class's last occurrence, fix in force and next check. Give habit candidates in Chinese by severity. Follow [Running retro](#running-retro), step 3. Record habit's decision on the issue and close under [Planner → Tickets](planner.md#tickets), The dispatch plan.

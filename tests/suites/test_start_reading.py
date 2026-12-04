@@ -1,33 +1,39 @@
-"""Byte limits for the fixed text each role reads at startup, on the current draft."""
+"""Rendered fixed Markdown and role startup budgets, set from the version 7 tally render."""
 
 import re
 import unittest
 
+import support
 from draft_counterparts import draft_version
+from govlib import store
 from materialized_version_support import VersionThreeRendered, flat
 from policy_text import Section
 from test_materialized_version_six_antigravity import budgeted_bytes
 
 
+TRACKER_PATH = "docs/agents/issue-tracker.md"
+TICKET_RULES = Section(TRACKER_PATH, "## Ticket and spec rules")
+CLOSING_A_SPEC = Section(TRACKER_PATH, "### Closing a spec")
 TRACKER = "[Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules)"
 REVIEW = "all of `review.md`"
 BUILD = "`docs/agents/build.md`"
 TICKET = "the ticket and its spec if it has one"
 
-# Each value is the complete list in the role's opening or numbered Read step.
-# The parts are also the inputs to the byte count. A list edit must change both together.
+# The main Read list is checked verbatim and measured. The later Reviewer scope instruction
+# adds one fixed tracker subsection below. A list edit must change the measurement too.
 LISTS = {
     "Planner": (("`AGENTS.md`", "this file", TRACKER), " and "),
     "Builder": (("`AGENTS.md`", "this file", REVIEW, TRACKER, BUILD, TICKET), ", "),
     "Reviewer": (("`AGENTS.md`", "this file", REVIEW), " and "),
 }
-# These later steps are still part of the Reviewer's start order. Their non-file inputs
-# add no fixed bytes. A change here must be checked for new required reading too.
+# PR data in these later steps adds no fixed bytes. The following ticket-scope pointer does.
 REVIEWER_ORDER = (
     "Before reading the diff, check the PR's declared tier and evidence comment as step 1 says. "
     "After that check, read the diff, ticket and spec, and the review bots' findings with the Builder's answers."
 )
-LIMITS = {"Planner": 24576, "Builder": 51200, "Reviewer": 36864}
+# Literal caps allow 5% growth over the landed tally render.
+LIMITS = {"Planner": 20687, "Builder": 34803, "Reviewer": 27771}
+FIXED_MARKDOWN_LIMIT = 88630
 
 
 LATER_READING = ("Before exploring the project, read `domain.md`. "
@@ -52,6 +58,8 @@ def check_start_scope(role, body, listed, agents):
         raise AssertionError(f"{role} start list changed: later reading must be conditional")
     remaining = region.replace(listed, "", 1).replace(LATER_READING, "", 1)
     if role == "Reviewer":
+        if remaining.count(REVIEWER_SCOPE) != 1:
+            raise AssertionError("Reviewer start list changed: expected one Closing a spec instruction")
         remaining = remaining.replace(REVIEWER_SCOPE, "", 1)
         # Step 1 reads the PR comment itself. Its pointer identifies the format.
         remaining = remaining.replace("Read the Builder marks in the [evidence comment](builder.md#evidence-comment)", "", 1)
@@ -82,6 +90,10 @@ def start_list(role, body):
     return reading.removesuffix(" " + REVIEWER_ORDER).removeprefix("Read ")
 
 
+def section_bytes(section, read):
+    return len((section.read(read(section.path)) + "\n").encode("utf-8"))
+
+
 def start_size(role, read):
     parts, conjunction = LISTS[role]
     body = read("docs/agents/" + role.lower() + ".md")
@@ -91,7 +103,7 @@ def start_size(role, read):
         raise AssertionError(f"{role} start list changed: {actual!r}; measured list: {expected!r}")
     agents = read("AGENTS.md")
     check_start_scope(role, body, expected, agents)
-    size = 0
+    size = section_bytes(CLOSING_A_SPEC, read) if role == "Reviewer" else 0
     for part in parts:
         if part == "`AGENTS.md`":
             size += budgeted_bytes(agents)
@@ -100,26 +112,36 @@ def start_size(role, read):
         elif part == REVIEW:
             size += len(read("docs/agents/review.md").encode("utf-8"))
         elif part == TRACKER:
-            path = "docs/agents/issue-tracker.md"
-            section = Section(path, "## Ticket and spec rules").read(read(path))
-            size += len((section + "\n").encode("utf-8"))
+            size += section_bytes(TICKET_RULES, read)
         elif part not in (BUILD, TICKET):
             raise AssertionError(f"{role}: unmeasured start-list item {part!r}")
     return size
 
 
-def check_limit(role, read):
-    size = start_size(role, read)
-    limit = LIMITS[role]
+def fixed_markdown_size(templates, read):
+    """Count generated Markdown, including the build skeleton. Exclude repository-owned tails."""
+    total = 0
+    for entry in templates:
+        path = entry["path"]
+        if path.endswith(".md"):
+            body = read(path)
+            total += budgeted_bytes(body) if entry["class"] == "fixed part" else len(body.encode("utf-8"))
+    return total
+
+
+def check_size(name, size, limit):
     if size > limit:
-        raise AssertionError(f"{role}: {size} bytes exceeds the {limit}-byte limit. Delete as much as was added, "
+        raise AssertionError(f"{name}: {size} bytes exceeds the {limit}-byte limit. Delete as much as was added, "
                              "or raise the limit in this PR with habit's approval quoted. "
                              "Never drop a necessary condition.")
 
 
-@unittest.skipIf(draft_version() is None, "store has no draft")
-class StartReadingLimits(VersionThreeRendered):
-    VERSION = draft_version()
+def check_limit(role, read):
+    check_size(role, start_size(role, read), LIMITS[role])
+
+
+class VersionSevenBudgetChecks:
+    """Run the v7 ceilings on both its permanent render and the current draft."""
 
     def test_required_reading_fits(self):
         for role in LISTS:
@@ -143,6 +165,43 @@ class StartReadingLimits(VersionThreeRendered):
                                  f"{role}: {limit + 1} bytes exceeds the {limit}-byte limit. Delete as much as was "
                                  "added, or raise the limit in this PR with habit's approval quoted. "
                                  "Never drop a necessary condition.")
+
+    def test_fixed_markdown_fits_and_one_extra_byte_fails(self):
+        templates = store.Store(support.REAL_STORE).manifest(self.VERSION)["templates"]
+        size = fixed_markdown_size(templates, self.text)
+        check_size("Fixed Markdown", size, FIXED_MARKDOWN_LIMIT)
+        padding = "x" * (FIXED_MARKDOWN_LIMIT - size)
+
+        def padded(path):
+            text = self.text(path)
+            return text + padding if path == "docs/agents/handoff.md" else text
+
+        self.assertEqual(fixed_markdown_size(templates, padded), FIXED_MARKDOWN_LIMIT)
+        padding += "x"
+        with self.assertRaisesRegex(AssertionError, f"Fixed Markdown: {FIXED_MARKDOWN_LIMIT + 1} bytes exceeds"):
+            check_size("Fixed Markdown", fixed_markdown_size(templates, padded), FIXED_MARKDOWN_LIMIT)
+
+    def test_total_counts_new_topics_skeleton_and_only_fixed_parts_of_mixed_files(self):
+        templates = store.Store(support.REAL_STORE).manifest(self.VERSION)["templates"]
+        actual = fixed_markdown_size(templates, self.text)
+
+        def planted(path):
+            if path == "docs/agents/new-topic.md":
+                return "é"
+            text = self.text(path)
+            if path in ("AGENTS.md", ".claude/CLAUDE.md"):
+                return text.replace("<!-- governance:end -->", "é<!-- governance:end -->") + "owned"
+            if path == "docs/agents/build.md":
+                return text + "é"
+            return text
+
+        extended = templates + [{"path": "docs/agents/new-topic.md", "class": "fixed"}]
+        self.assertEqual(fixed_markdown_size(extended, planted) - actual, 8)
+
+
+@unittest.skipIf(draft_version() is None, "store has no draft")
+class StartReadingLimits(VersionSevenBudgetChecks, VersionThreeRendered):
+    VERSION = draft_version()
 
     def test_each_list_rejects_an_uncounted_required_topic(self):
         for role in LISTS:
@@ -178,6 +237,16 @@ class StartReadingLimits(VersionThreeRendered):
         for role in LISTS:
             with self.subTest(role=role), self.assertRaisesRegex(AssertionError, role + " start list changed"):
                 start_size(role, planted)
+
+    def test_reviewer_counts_the_referenced_closure_section_once(self):
+        path = "docs/agents/issue-tracker.md"
+        for marker, expected in (("### Closing a spec", 1), ("### Results-comment delivery", 0)):
+            def planted(name):
+                text = self.text(name)
+                return text.replace(marker + "\n", marker + "\nx", 1) if name == path else text
+
+            with self.subTest(section=marker):
+                self.assertEqual(start_size("Reviewer", planted) - start_size("Reviewer", self.text), expected)
 
     def test_only_required_fixed_bytes_count(self):
         def plant(path):
