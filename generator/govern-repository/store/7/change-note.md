@@ -1,7 +1,7 @@
 urgency: urgent
 must-act: yes
 
-v7 修复了两类会影响合并判断的问题。v6 可能把允许绕过的保护规则报成合格，也可能把不适用于该 PR 的 review waiver 算作已完成。建议各仓库在下一次交付前 Upgrade。
+v7 修复了两类会影响合并判断的问题。v6 可能把允许绕过的保护规则报成合格，也可能把不适用于该 PR 的 review waiver 算作已完成。按 urgent 版本的采用规则，各仓库须在下一次交付前 Upgrade。
 
 ## habit 何时安装和采用
 
