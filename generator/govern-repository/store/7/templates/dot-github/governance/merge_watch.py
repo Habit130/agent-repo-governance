@@ -936,35 +936,27 @@ def _security_decision(lines):
     return line if line in ("Security review applies: yes", "Security review applies: no") else None
 
 
-def _summary_signature(lines, tier, version):
-    """The declarations this historical policy consumes, including an absent or malformed summary."""
-    if version < REVIEW_BOTS_VERSION:
-        return (bool(lines and len(lines) > 1 and lines[1].startswith(SUMMARY_REVIEWS)),)
-    reviews = _summary_reviews(lines, tier, version)
-    decision = _security_decision(lines) if version >= 5 and tier == "high" and reviews is not None else None
-    return reviews, decision
-
-
 def _summary_lines(pull, agent_account, tier, version):
-    """The lines of the agent account's newest Merge summary titled for the tier and the head, or None."""
+    """Yield each possible newest declaration, stopping at the first definitely present matching summary."""
     head = pull.head if version >= 5 else pull.head[:7]
     title = f"## Merge summary: {tier} at {head}"
-    possible = None
+    seen = set()
     for body in pull.at_merge("comment_body", agent_account, True):
         if body is UNKNOWN:
-            return UNKNOWN
+            yield pull.required(UNKNOWN, MERGE_SUMMARY)
+            return
         lines = body.text.replace("\r\n", "\n").split("\n")
         if lines[0].rstrip(" \t") != title:
             continue
-        if body.present is True and possible is None:
-            return lines
-        declaration = _summary_signature(lines, tier, version)
-        if possible is not None and declaration != possible:
-            return UNKNOWN
+        # The policy consumes at most three lines. Deduplicate exact candidates;
+        # only the historical judgment below determines whether a difference matters.
+        declaration = tuple(line.rstrip(" \t") for line in lines[:3])
+        if declaration not in seen:
+            seen.add(declaration)
+            yield declaration
         if body.present is True:
-            return lines
-        possible = declaration
-    return None if possible is None or possible == _summary_signature(None, tier, version) else UNKNOWN
+            return
+    yield None
 
 
 def _summary_reviews(lines, tier, version):
@@ -992,7 +984,7 @@ def waived(pull, owner):
     return evidence
 
 
-def earlier_version_missing(pull, agent_account, owner, tier, version):
+def earlier_version_missing(pull, agent_account, owner, tier, version, lines):
     missing = []
     if tier != "low":
         waiver = waived(pull, owner)["reviewer"] if version == 3 else False
@@ -1000,8 +992,7 @@ def earlier_version_missing(pull, agent_account, owner, tier, version):
             evidence = any_evidence((waiver, pull.at_merge("reviewer_status", agent_account)))
             if pull.required(evidence, "reviewer") is False:
                 missing.append("reviewer")
-    lines = pull.required(_summary_lines(pull, agent_account, tier, version), MERGE_SUMMARY)
-    if lines is not UNKNOWN and not _summary_signature(lines, tier, version)[0]:
+    if lines is not UNKNOWN and not (lines and len(lines) > 1 and lines[1].startswith(SUMMARY_REVIEWS)):
         missing.append(MERGE_SUMMARY)
     return missing
 
@@ -1099,9 +1090,8 @@ def _companion_missing(pull, bots, summary, agent, version):
         yield "reviewer"
 
 
-def missing_reviews(pull, agent_account, owner, tier, bots, version):
+def missing_reviews(pull, agent_account, owner, tier, bots, version, lines):
     """Establish ordinary misses first and defer any additional companion reads."""
-    lines = pull.required(_summary_lines(pull, agent_account, tier, version), MERGE_SUMMARY)
     summary = _summary_reviews(lines, tier, version)
     waivers = waived(pull, owner)
     minimum = REQUIRED[tier]
@@ -1181,24 +1171,33 @@ def _judge_pull(facts, merge):
     if version < REVIEW_BOTS_VERSION:
         facts.notes.append("#%d merged onto a base whose record is at version %d; its review bots follow that version's "
                      "rules, which this script doesn't judge." % (number, version))
-    judgments = []
+    # At a tied creation time any corroborated matching summary can be newest.
+    # Apply the actual historical rules to each. A miss shared by every possible
+    # declaration and tier remains provable, even if another kind is indeterminate.
+    by_tier = []
     tiers = REQUIRED if risk is UNKNOWN else (risk if risk in REQUIRED else "high",)
-    for tier in REQUIRED:
-        if tier not in tiers:
-            continue
-        if version < REVIEW_BOTS_VERSION:
-            judgments.append((set(earlier_version_missing(pull, agent, owner, tier, version)), ()))
-        else:
-            judgments.append(missing_reviews(pull, agent, owner, tier, bots, version))
-    # A terminal quota stop ends the push after this PR's proved record has been
-    # offered for posting. Unvisited alternatives keep their ordinary misses.
+    for tier in tiers:
+        choices = []
+        for lines in _summary_lines(pull, agent, tier, version):
+            if version < REVIEW_BOTS_VERSION:
+                missing = earlier_version_missing(pull, agent, owner, tier, version, lines)
+                choices.append((set(missing), ()))
+            else:
+                choices.append(missing_reviews(pull, agent, owner, tier, bots, version, lines))
+        by_tier.append(choices)
+    # A terminal quota stop leaves the ordinary misses of unvisited companions
+    # intact. Offer the already proved common record before reporting that stop.
     interruption = None
     try:
-        for missing, companion in judgments:
-            missing.update(companion)
+        for choices in by_tier:
+            for missing, companion in choices:
+                missing.update(companion)
     except PushIncomplete as error:
         interruption = error
-    common = set.intersection(*(missing for missing, _ in judgments))
+    for choices in by_tier:
+        if any(missing != choices[0][0] for missing, _ in choices[1:]):
+            pull.unknown(MERGE_SUMMARY, "same-time declarations have different review outcomes")
+    common = set.intersection(*(missing for choices in by_tier for missing, _ in choices))
     if common:
         kinds = [kind for kind in KINDS + (MERGE_SUMMARY,) if kind in common]
         yield record(number, "process miss", "missing-review",

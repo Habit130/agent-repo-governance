@@ -60,6 +60,16 @@ class ReviewCase:
         self.comments.append(row)
         return row
 
+    def unedited_boundary_comment(self, author, body):
+        node = "IC_boundary" + str(len(self.comments))
+        time = self.pr["merged_at"]
+        row = self.comment(author, body)
+        row.update(created_at=time, updated_at=time, node_id=node)
+        history = {"id": node, "body": body, "createdAt": time, "lastEditedAt": None,
+                   "repository": {"nameWithOwner": self.repo}, "userContentEdits": {"totalCount": 0}}
+        self.api[f"repos/{self.repo}/issues/comments/{node}/edit-history"] = {"data": {"node": history}}
+        return row, history
+
     def waiver(self, item):
         return self.comment(self.owner, f"Waiver: {item} at {self.head} — fixture approval")
 
@@ -179,21 +189,12 @@ class ReviewGrammarCases:
                 case = ReviewCase(version, "high")
                 case.declare(items(watch, "high", {"reviewer": "waived"}))
                 case.statuses.clear()
-                for index, (actor, text) in enumerate(((case.summary["user"]["login"], "Deployment notes"),
-                                                       (case.owner, "Waiver: reviewer at " + "f" * 40 + " — other PR"))):
-                    row = case.comment(actor, text)
-                    node = "IC_fixture" + str(index)
-                    time = case.pr["merged_at"]
-                    row.update(created_at=time, updated_at=time, node_id=node)
-                    case.api[f"repos/{case.repo}/issues/comments/{node}/edit-history"] = {
-                        "data": {"node": {"id": node, "body": text, "createdAt": time, "lastEditedAt": None,
-                                          "repository": {"nameWithOwner": case.repo},
-                                          "userContentEdits": {"totalCount": 0}}}}
+                case.unedited_boundary_comment(case.summary["user"]["login"], "Deployment notes")
+                _, history = case.unedited_boundary_comment(case.owner, "Waiver: reviewer at " + "f" * 40 + " — other PR")
                 case.check(self, watch, missing=("reviewer",))
                 # If the owner edited the text in the merge second, the former
                 # body could have waived this head. Current text cannot settle it.
-                history = case.api[f"repos/{case.repo}/issues/comments/{node}/edit-history"]["data"]["node"]
-                history.update(lastEditedAt=time, userContentEdits={"totalCount": 1})
+                history.update(lastEditedAt=case.pr["merged_at"], userContentEdits={"totalCount": 1})
                 problems = []
                 self.assertEqual(watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems), [])
                 self.assertTrue(problems)
@@ -216,23 +217,38 @@ class ReviewGrammarCases:
                     if base < 5:
                         decision = "This legacy base does not read this line."
                     text = "\n".join((header + "\t", reviews + "  ", decision + "\t", "Other details."))
-                    row = case.comment(case.summary["user"]["login"], text)
-                    time = case.pr["merged_at"]
-                    row.update(created_at=time, updated_at=time, node_id="IC_format")
-                    case.api[f"repos/{case.repo}/issues/comments/IC_format/edit-history"] = {
-                        "data": {"node": {"id": "IC_format", "body": text, "createdAt": time, "lastEditedAt": None,
-                                          "repository": {"nameWithOwner": case.repo},
-                                          "userContentEdits": {"totalCount": 0}}}}
+                    row, history = case.unedited_boundary_comment(case.summary["user"]["login"], text)
                     problems = []
                     case.check(self, watch, missing=missing)
                     if base >= 5:
                         # Changing applicability really could remove the security miss.
                         row["body"] = text.replace("Security review applies: yes", "Security review applies: no")
-                        history = case.api[f"repos/{case.repo}/issues/comments/IC_format/edit-history"]["data"]["node"]
                         history["body"] = row["body"]
                         records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
                         self.assertTrue(problems)
                         self.assertNotIn("security", str(records))
+
+    def test_possible_declarations_keep_misses_shared_by_the_actual_historical_judgments(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for base in (4, 5, 7):
+                case = ReviewCase(base, "high")
+                case.declare(items(watch, "high", {"self-verification": "waived"}), decision="no",
+                             title_head=case.head if base >= 5 else case.head[:7])
+                author = case.summary["user"]["login"]
+                header, reviews, security = case.summary["body"].splitlines()
+                row, history = case.unedited_boundary_comment(author, "\n".join((header, reviews + ", security=clear", security)))
+                with self.subTest(template=version, base=base):
+                    case.check(self, watch, missing=("self-verification",))
+                    # A missing owner waiver for security changes only that kind. The
+                    # self-verification miss is proved under either possible summary.
+                    row["body"] = history["body"] = row["body"].replace("security=clear", "security=waived")
+                    problems = []
+                    records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+                    self.assertTrue(problems)
+                    self.assertEqual(len(records), 1)
+                    self.assertIn("lacks: self-verification.", records[0]["body"])
 
     def test_title_and_required_kinds(self):
         for version, watch in self.versions():
