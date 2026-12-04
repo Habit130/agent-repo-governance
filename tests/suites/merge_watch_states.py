@@ -250,6 +250,20 @@ class ReviewGrammarCases:
                     self.assertEqual(len(records), 1)
                     self.assertIn("lacks: self-verification.", records[0]["body"])
 
+    def test_legacy_required_review_prefix_keeps_its_significant_space(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for base in (1, 2, 3):
+                case = ReviewCase(base, "low")
+                if base < 3:
+                    case.order(None)
+                title = f"## Merge summary: low at {case.head[:7]}"
+                # The transition audit for these bases checks the literal prefix only.
+                for reviews, missing in (("Required reviews: ", ()), ("Required reviews:", ("merge-summary",))):
+                    case.summary["body"] = title + "\n" + reviews
+                    case.check(self, watch, missing=missing)
+
     def test_title_and_required_kinds(self):
         for version, watch in self.versions():
             self.assertEqual(watch.KINDS, tuple(CLEAR))

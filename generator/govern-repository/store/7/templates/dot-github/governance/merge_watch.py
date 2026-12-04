@@ -950,7 +950,7 @@ def _summary_lines(pull, agent_account, tier, version):
             continue
         # The policy consumes at most three lines. Deduplicate exact candidates;
         # only the historical judgment below determines whether a difference matters.
-        declaration = tuple(line.rstrip(" \t") for line in lines[:3])
+        declaration = tuple(lines[:3])
         if declaration not in seen:
             seen.add(declaration)
             yield declaration
