@@ -251,7 +251,11 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
   after a same-head body edit, verify the native job, suite and receipt, then inspect the independent
   ruleset result below. Run the rendered Merge summary's read-only judge and confirm commands on that
   probe PR and its final head from a fresh verified clone of the sandbox default branch. Record both
-  outcomes on the cutting PR. The sandbox Initialize itself is the bootstrap and has no gate run.
+  outcomes on the cutting PR. After collecting the probe outcomes, save the passing receipt. Make a
+  benign clarification to that probe PR's body, preserving its Risk declaration and head. The old
+  receipt must hold handoff. Once the replacement run passes, judge and confirm again from a fresh
+  verified clone and record the new receipt and run/attempt. Only the native job may account for
+  the first passing required check in the earlier probe. The sandbox Initialize has no gate run.
 - **Two steps after habit's merge and owner-script run:** habit runs `gate-rulesets`' one
   command, which sets the check up as the agent account and then makes the attempts; then
   `live.py probe --post` judges. No agent step comes between `prepare` and habit's command.

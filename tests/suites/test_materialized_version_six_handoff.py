@@ -54,9 +54,10 @@ class HandoffCase(VersionThreeRendered):
     def native_records(self, number=17):
         prefix = "repos/" + self.repository + "/actions/"
         listing = prefix + "workflows/governance-gate.yml/runs?event=pull_request_target&head_sha=" + self.head + "&per_page=100&page=1"
-        run = {"id": 51, "run_attempt": 1, "run_number": 12, "display_title": f"Gate PR {number}", "path": GATE_WORKFLOW,
+        run = {"id": 51, "run_attempt": 1, "run_number": 12, "check_suite_id": 66, "display_title": f"Gate PR {number}", "path": GATE_WORKFLOW,
                "event": "pull_request_target", "head_sha": self.head, "status": "completed", "conclusion": "success"}
-        job = {"id": 68, "run_id": 51, "run_attempt": 1, "node_id": "CR_native", "head_sha": self.head,
+        job = {"id": 68, "run_id": 51, "run_attempt": 1, "node_id": "WorkflowJob_fixture", "head_sha": self.head,
+               "check_run_url": "https://api.github.com/repos/" + self.repository + "/check-runs/91",
                "name": "governance-gate", "status": "completed", "conclusion": "success"}
 
         def digest(data):
@@ -71,6 +72,10 @@ class HandoffCase(VersionThreeRendered):
              "stdout": json.dumps({"total_count": 1, "jobs": [job]})},
             {"args": ["api", "--allow-escape-sequences", prefix + "jobs/68/logs"],
              "stdout": "2026-12-04T11:46:41.9535930Z Gate receipt " + proof + "\n"},
+            {"args": ["api", "repos/" + self.repository + "/check-runs/91"],
+             "stdout": json.dumps({"id": 91, "node_id": "CR_native", "check_suite": {"id": 66},
+                                   "name": "governance-gate", "status": "completed", "conclusion": "success",
+                                   "head_sha": self.head})},
         ]
 
     def run_helper(self, mode="judge", receipt="", number=17, last_pull=None, check_pages=None, native=None):
@@ -390,7 +395,7 @@ class VersionSevenGateReceipt(HandoffCase):
         receipt = self.run_helper().stdout
         for index, field, value in ((0, "display_title", "Gate PR 18"), (0, "head_sha", self.base),
                                     (0, "path", ".github/workflows/ci.yml"), (0, "event", "pull_request"),
-                                    (1, "node_id", "other-check"), (1, "run_id", 52), (1, "run_attempt", 2),
+                                    (1, "check_run_url", "https://api.github.com/repos/another/repo/check-runs/91"), (1, "run_id", 52), (1, "run_attempt", 2),
                                     (1, "head_sha", self.base), (1, "conclusion", "failure")):
             with self.subTest(field=field, value=value):
                 calls = self.native_records()
@@ -398,6 +403,11 @@ class VersionSevenGateReceipt(HandoffCase):
                 data["jobs" if index else "workflow_runs"][0][field] = value
                 calls[index]["stdout"] = json.dumps(data)
                 self.assertNotEqual(self.run_helper("confirm", receipt, native=calls).returncode, 0)
+        for field, value in (("id", 23), ("node_id", "other"), ("check_suite", {"id": 77}),
+                             ("head_sha", self.base)):
+            calls = self.native_records()
+            calls[3]["stdout"] = json.dumps(dict(json.loads(calls[3]["stdout"]), **{field: value}))
+            self.assertNotEqual(self.run_helper("confirm", receipt, native=calls).returncode, 0)
         for log in ("", "duplicate"):
             calls = self.native_records()
             calls[2]["stdout"] = calls[2]["stdout"] * 2 if log else ""

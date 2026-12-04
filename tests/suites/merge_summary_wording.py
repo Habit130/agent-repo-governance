@@ -49,6 +49,9 @@ TERMINAL_ITEMS = " ".join((
 ))
 
 SUMMARY_WORDING = {
+    ("Checks first", "Affected PR receipt"):
+        "Except at Initialize, obtain the receipt under [The merge handoff](#the-merge-handoff) for the "
+        "summary. Then check:",
     ("Checks first", "Required and additional reviews; medium substitution and head-bound waivers"):
         "Verify each required review and each listed extra review is clear on this head. Accept a Reviewer "
         "substitute only for an eligible medium bot slot ([Review bots](review-bots.md)), or habit's waiver "

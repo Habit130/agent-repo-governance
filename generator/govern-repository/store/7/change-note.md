@@ -13,7 +13,7 @@ v7 修复了两类会影响合并判断的问题。v6 可能把允许绕过的�
 
 **合并审计。** 保护审计读取生效的 Gate 和 Merge 规则集，核对 agent 的绕过权限及可见的 bypass 成员。GitHub 隐藏成员名单时，报告说明须由 owner script 核对的部分。Merge watch 按合并前仓库采用的版本、风险级别及 security review 的适用性判断 waiver。Initialize 的合并前提交经核实没有 record 时，改读该 squash commit 新增的 record。无法可靠读取已有的开放 miss record 时，它报告审计不完整，并停止为该事件开新记录，以免重复。Gate、owner script 和交接复核共用 gate 身份定义，交接仍会被同名 commit status 挡住。审计读不到规则或返回值不完整时，先核对读取权限并重试。只有确认配置偏离目标时才按对应提示修复。保护审计中的跨仓库引用已注明来源。见 spec #362、PR #373、PR #412、PR #424。
 
-**这次 Initialize 发现并修正的三项问题（issue #427）。** 评论的创建或编辑、review 提交、check 完成和 Reviewer 状态若与合并同一时刻，单凭时间戳无法排序。Merge watch 仍记录可独立证实的缺项。某个必要结论依赖同一时刻的证据时，报告 `INCOMPLETE`。合并后才创建的证据不计入；合并后编辑的旧评论，原文仍可能无法还原。
+**这次 Initialize 发现并修正的三项问题（issue #427）。** 评论的创建或编辑、review 提交、check 完成和 Reviewer 状态若与合并同一时刻，单凭时间戳无法排序。Merge watch 仍记录可独立证实的缺项。某个必要结论依赖同一时刻的证据时，报告 `INCOMPLETE`。同秒的无关评论若能核实未编辑，或前后两条 Reviewer 状态都能得出相同结论，仍可判断。合并后才创建的证据不计入；合并后编辑的旧评论，原文仍可能无法还原。
 
 Gate 现在用受信任 workflow 自身的 job 报告 required check，并把判定的风险级别写入 job 日志。job 的只读权限足以完成判断。旧事件遇到已改变的 PR head 或目标分支时失败。每个成功的 job 留下可核验的摘要，绑定本次 run、attempt、PR、head、正文和实际采用的策略。
 

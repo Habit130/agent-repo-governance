@@ -114,6 +114,7 @@ import argparse
 from collections import namedtuple
 from copy import copy
 from datetime import datetime
+from urllib.parse import quote, unquote
 import json
 import os
 import re
@@ -177,6 +178,10 @@ class NotFound(ReadError):
 
 
 UNKNOWN = object()
+AT_CUTOFF = object()
+CommentBody = namedtuple("CommentBody", "text present")
+COMMENT_EDITS = ("query($id: ID!) { node(id: $id) { ... on IssueComment { id body createdAt lastEditedAt "
+                 "repository { nameWithOwner } userContentEdits(first: 1) { totalCount } } } }")
 
 
 def unresolved(problems, message):
@@ -534,7 +539,7 @@ class MergeFacts:
 
     def _unordered(self):
         self.unordered_witness = True
-        return UNKNOWN
+        return AT_CUTOFF
 
     def required(self, evidence, source):
         # Equal-time rows return UNKNOWN silently: another eligible witness may prove the claim.
@@ -603,21 +608,53 @@ class MergeFacts:
             return self.unknown(source, "cannot establish " + field + " at merge")
         return self._unordered() if when == self.cutoff else when < self.cutoff
 
+    def _known_comment_text(self, row):
+        """Read edit history only for a boundary row. REST timestamps alone cannot rule out two edits in one second."""
+        node = row.get("node_id")
+        if not isinstance(node, str) or not node:
+            return False
+        path = "/issues/comments/" + quote(node, safe="") + "/edit-history"
+        if path not in self._cache:
+            # Optional corroboration: a missing history must not fail an independently proved review.
+            self._cache[path] = self.conditional_evidence()._object_at(path)
+        answer = self._cache[path]
+        data = answer.get("data")
+        comment = data.get("node") if isinstance(data, dict) else None
+        if (answer.get("errors") or not isinstance(comment, dict) or comment.get("id") != node
+                or not isinstance(comment.get("repository"), dict)
+                or comment["repository"].get("nameWithOwner") != self.repository
+                or comment.get("body") != row.get("body")
+                or timestamp(comment.get("createdAt")) != timestamp(row.get("created_at"))):
+            return False
+        edited = comment.get("lastEditedAt", UNKNOWN)
+        edits = comment.get("userContentEdits")
+        count = edits.get("totalCount") if isinstance(edits, dict) else None
+        if edited is None:
+            return type(count) is int and count == 0
+        last_edit = timestamp(edited)
+        return last_edit is not None and last_edit < self.cutoff
+
     def _comment_bodies(self, login, newest_first=False):
         rows = self._rows("/issues/%d/comments" % self.number)
         source = "comments by " + login
         for row in (reversed(rows) if newest_first else rows):
-            eligible = self._matches(row, source, {"user.login": login}, by="created_at")
-            if eligible is False:
+            created = self._matches(row, source, {"user.login": login}, by="created_at")
+            if created is False:
                 continue
-            if eligible is UNKNOWN:
+            if created is UNKNOWN:
                 yield UNKNOWN
-            elif (edited := self._by_merge(row, "updated_at", source)) is not True:
-                yield UNKNOWN if edited is UNKNOWN else self.unknown(source, "pre-edit content cannot be established")
+                continue
+            edited = self._by_merge(row, "updated_at", source)
+            if edited is AT_CUTOFF and not self._known_comment_text(row):
+                yield UNKNOWN
+            elif edited is False:
+                yield self.unknown(source, "pre-edit content cannot be established")
+            elif edited is UNKNOWN:
+                yield UNKNOWN
             elif not isinstance(row.get("body"), str):
                 yield self.unknown(source, "malformed comment body")
             else:
-                yield row["body"]
+                yield CommentBody(row["body"], UNKNOWN if created is AT_CUTOFF else True)
 
     def _squash_parent(self):
         commit = self._object_at("/git/commits/" + self.squash)
@@ -695,7 +732,7 @@ class MergeFacts:
             return False
         identity = self._matches(review, source, {"user.login": COPILOT_LOGIN, "commit_id": self.head,
                                                  "is_copilot_code_review": True}, by="submitted_at")
-        if identity is not True:
+        if identity is False or identity is UNKNOWN:
             return identity
         state = review.get("state")
         if not isinstance(state, str):
@@ -705,14 +742,14 @@ class MergeFacts:
         if state not in ("COMMENTED", "APPROVED", "CHANGES_REQUESTED"):
             self.notes.append("#%d Copilot has an unrecognized submitted review state." % self.number)
             return False
-        return True
+        return UNKNOWN if identity is AT_CUTOFF else True
 
 
     def _copilot_check(self, check):
         source = "Copilot check"
         match = self._matches(check, source, {"name": COPILOT_CHECK, "status": "completed", "conclusion": "success",
                                              "head_sha": self.head, "app.slug": "github-actions"}, by="completed_at")
-        if match is not True:
+        if match is False or match is UNKNOWN:
             return match
         # The check links to a job and the job links back to the check. Fetch only same-repo
         # API paths built from their numeric IDs; the shared Actions app identifies no workflow.
@@ -740,12 +777,13 @@ class MergeFacts:
         })
         if producer is False:
             self.notes.append("#%d Copilot check belongs to a different Actions workflow." % self.number)
-        return producer
+        return UNKNOWN if producer is True and match is AT_CUTOFF else producer
 
 
     def _reviewer(self, agent_account):
         """GitHub lists statuses newest first. Ignore later postings, including later failures."""
         source = "Reviewer status"
+        boundary_states = set()
         for row in self._rows("/commits/%s/statuses" % self.head):
             match = self._matches(row, source, {"context": REVIEWER_CONTEXT, "creator.login": agent_account}, by="created_at")
             if match is False:
@@ -754,8 +792,12 @@ class MergeFacts:
                 return UNKNOWN
             if row.get("state") not in ("success", "failure", "error", "pending"):
                 return self.unknown(source, "missing or invalid status state")
-            return row["state"] == "success"
-        return False
+            passed = row["state"] == "success"
+            if match is AT_CUTOFF:
+                boundary_states.add(passed)
+                continue
+            return UNKNOWN if boundary_states - {passed} else passed
+        return UNKNOWN if True in boundary_states else False
 
 
     def _fixed_record_changed(self, base):
@@ -825,13 +867,13 @@ def _codex(pull):
     def completed(body):
         if body is UNKNOWN:
             return UNKNOWN
-        for match in CODEX_MARKER.finditer(body):
+        for match in CODEX_MARKER.finditer(body.text):
             try:
                 review = json.loads(match.group(1)).get("code_review")
             except (ValueError, AttributeError):
                 continue
             if isinstance(review, dict) and review.get("commit_sha") == pull.head and review.get("status") == "completed":
-                return True
+                return body.present
         return False
 
     return any_evidence([completed(body) for body in pull.at_merge("comment_body", CODEX_LOGIN)])
@@ -893,13 +935,22 @@ def _summary_lines(pull, agent_account, tier, version):
     """The lines of the agent account's newest Merge summary titled for the tier and the head, or None."""
     head = pull.head if version >= 5 else pull.head[:7]
     title = f"## Merge summary: {tier} at {head}"
+    possible = None
     for body in pull.at_merge("comment_body", agent_account, True):
         if body is UNKNOWN:
             return UNKNOWN
-        lines = body.replace("\r\n", "\n").split("\n")
-        if lines[0].rstrip(" \t") == title:
+        lines = body.text.replace("\r\n", "\n").split("\n")
+        if lines[0].rstrip(" \t") != title:
+            continue
+        # Only these lines control the audit. A boundary comment's existence can
+        # matter only if it would change the most recent matching declaration.
+        declaration = lines[:3] if tier == "high" else lines[:2]
+        if possible is not None and declaration != possible:
+            return UNKNOWN
+        if body.present is True:
             return lines
-    return None
+        possible = declaration
+    return None if possible is None else UNKNOWN
 
 
 def _summary_reviews(lines, tier, version):
@@ -910,17 +961,21 @@ def _summary_reviews(lines, tier, version):
 
 def waived(pull, owner):
     """A known owner waiver applies only to its named kind. An unreadable one proves nothing."""
-    kinds, uncertain = set(), False
+    kinds, possible, uncertain = set(), set(), False
     for body in pull.at_merge("comment_body", owner):
         if body is UNKNOWN:
             uncertain = True
             continue
-        first = body.replace("\r\n", "\n").split("\n", 1)[0].rstrip(" \t")
+        first = body.text.replace("\r\n", "\n").split("\n", 1)[0].rstrip(" \t")
         match = WAIVER.fullmatch(first)
         if match and match.group(2) == pull.head and match.group(1) in KINDS:
-            kinds.add(match.group(1))
-    absent = UNKNOWN if uncertain else False
-    return {kind: True if kind in kinds else absent for kind in KINDS}
+            if body.present is True:
+                kinds.add(match.group(1))
+            else:
+                possible.add(match.group(1))
+    evidence = {kind: UNKNOWN if uncertain or kind in possible else False for kind in KINDS}
+    evidence.update((kind, True) for kind in kinds)
+    return evidence
 
 
 def earlier_version_missing(pull, agent_account, owner, tier, version):
@@ -1362,6 +1417,9 @@ class GitHub(object):
         if match:
             return self._json("graphql", "-f", "query=" + DESCRIPTION_QUERY, "-f", "owner=" + owner,
                               "-f", "name=" + repository, "-F", "number=" + match[1], partial=True)
+        match = re.fullmatch(r"issues/comments/([^/]+)/edit-history", endpoint)
+        if match:
+            return self._json("graphql", "-f", "query=" + COMMENT_EDITS, "-f", "id=" + unquote(match[1]))
         if endpoint.startswith("contents/"):
             return self._file(path)
         if endpoint.startswith(("git/commits/", "git/ref/", "actions/jobs/", "actions/runs/", "compare/")):

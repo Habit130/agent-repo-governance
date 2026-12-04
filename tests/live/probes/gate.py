@@ -137,6 +137,12 @@ def _read_run(context, run, head):
                                             log) if code == 0 else [])
     listed = context.api("repos/%s/commits/%s/check-runs?check_name=%s&filter=all&per_page=100"
                          % (context.repository, head, CHECK)) or {}
+    if (context.version or 0) >= 7:
+        same_name = listed.get("check_runs", [])
+        observed["all_checks_read"] = listed.get("total_count") == len(same_name)
+        observed["successes"] = [(item["id"], (item.get("check_suite") or {}).get("id")) for item in same_name
+                                 if item.get("name") == CHECK and item.get("conclusion") == "success"
+                                 and (item.get("app") or {}).get("id") == ACTIONS_APP]
     job_run = int(str(job.get("check_run_url", "")).rstrip("/").rsplit("/", 1)[-1] or 0)
     for item in listed.get("check_runs") or []:
         if item["id"] == job_run:
@@ -369,7 +375,10 @@ def _lands(context, run, head, conclusion, pr):
             and run["conclusion"] == conclusion and _from_actions(run["job"], conclusion)):
         return False
     if (context.version or 0) >= 7:
-        return (type(run.get("suite")) is int and run["suite"] == run["job"].get("suite")
+        expected = [[run["job"]["id"], run.get("suite")]] if conclusion == "success" else []
+        successes = [list(pair) for pair in run.get("successes", [])]
+        return (run.get("all_checks_read") is True and successes == expected
+                and type(run.get("suite")) is int and run["suite"] == run["job"].get("suite")
                 and run.get("title") == f"Gate PR {pr}"
                 and len(run.get("receipts", [])) == (1 if conclusion == "success" else 0))
     return _from_actions(run["posted"], conclusion)
@@ -378,7 +387,7 @@ def _lands(context, run, head, conclusion, pr):
 def _landed_detail(run):
     job, posted = run["job"] or {}, run["posted"] or {}
     if "receipts" in run:
-        return f"{_run_detail(run)}; native job check {job.get('id')}, suite {job.get('suite')}, receipts {run['receipts']}"
+        return f"{_run_detail(run)}; native job check {job.get('id')}, suite {job.get('suite')}, same-name successes {run.get('successes')}, receipts {run['receipts']}"
     return "%s; the job's check run %s (%s) and the script's posted check run %s (%s, %r), app %s" % (
         _run_detail(run), job.get("id"), job.get("conclusion"), posted.get("id"), posted.get("conclusion"),
         posted.get("title"), posted.get("app_id"))

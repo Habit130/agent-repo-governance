@@ -5,7 +5,7 @@
 ## Checks first
 
 On the head the summary names, perform the history and issue checks in [Rerun-only passes](review.md#rerun-only-passes)
-and link each cause's open issue in the summary. For an affected PR, obtain the receipt
+and link each cause's open issue in the summary. Except at Initialize, obtain the receipt
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
 1. Verify each required review and each listed extra review is clear on this head. Accept a Reviewer substitute only for an eligible medium bot slot ([Review bots](review-bots.md)), or habit's waiver of an eligible required review for this head ([Waivers](review.md#waivers)). For any bot declared complete, verify the named provider's completion on this head and its position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.

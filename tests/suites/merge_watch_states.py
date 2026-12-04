@@ -159,6 +159,45 @@ class ReviewGrammarCases:
             case.waiver("reviewer")
             case.check(self, watch, missing=("bot-1",))
 
+    def test_equal_time_status_that_cannot_change_the_outcome_is_conclusive(self):
+        for version, watch in self.versions():
+            if version >= 7:
+                for state in ("success", "failure"):
+                    case = ReviewCase(version, "high")
+                    case.declare(items(watch, "high"))
+                    case.statuses[0]["state"] = state
+                    case.statuses.insert(0, dict(case.statuses[0], created_at=case.pr["merged_at"]))
+                    case.check(self, watch, missing=() if state == "success" else ("reviewer",))
+                case.checks[0]["completed_at"] = case.pr["merged_at"]
+                run = next(v for k, v in case.api.items() if "/actions/runs/" in k)
+                run["path"] = "another workflow"
+                case.check(self, watch, missing=("bot-1", "reviewer"))
+
+    def test_proven_unedited_equal_time_comments_are_filtered_by_text_and_head(self):
+        for version, watch in self.versions():
+            if version >= 7:
+                case = ReviewCase(version, "high")
+                case.declare(items(watch, "high", {"reviewer": "waived"}))
+                case.statuses.clear()
+                for index, (actor, text) in enumerate(((case.summary["user"]["login"], "Deployment notes"),
+                                                       (case.owner, "Waiver: reviewer at " + "f" * 40 + " — other PR"))):
+                    row = case.comment(actor, text)
+                    node = "IC_fixture" + str(index)
+                    time = case.pr["merged_at"]
+                    row.update(created_at=time, updated_at=time, node_id=node)
+                    case.api[f"repos/{case.repo}/issues/comments/{node}/edit-history"] = {
+                        "data": {"node": {"id": node, "body": text, "createdAt": time, "lastEditedAt": None,
+                                          "repository": {"nameWithOwner": case.repo},
+                                          "userContentEdits": {"totalCount": 0}}}}
+                case.check(self, watch, missing=("reviewer",))
+                # If the owner edited the text in the merge second, the former
+                # body could have waived this head. Current text cannot settle it.
+                history = case.api[f"repos/{case.repo}/issues/comments/{node}/edit-history"]["data"]["node"]
+                history.update(lastEditedAt=time, userContentEdits={"totalCount": 1})
+                problems = []
+                self.assertEqual(watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems), [])
+                self.assertTrue(problems)
+
     def test_title_and_required_kinds(self):
         for version, watch in self.versions():
             self.assertEqual(watch.KINDS, tuple(CLEAR))

@@ -1020,11 +1020,17 @@ class GateProbes(ProbeCase):
                 run.update(posted=None, suite=run["id"], title=f"Gate PR {pull['number']}",
                            receipts=["a" * 64] if run["conclusion"] == "success" else [])
                 run["job"]["suite"] = run["id"]
+                run["all_checks_read"] = True
+                run["successes"] = [[run["job"]["id"], run["id"]]] if run["conclusion"] == "success" else []
         context = self.gate_context(setup=setup)
         context.version = 7
         for probe in ("gate-trigger", "gate-reruns"):
             self.assertEqual(self.failed(self.results(probe, context)), [])
         fixed = setup["pulls"]["edit"]["stages"][-1]["run"]
+        fixed["successes"].append([999, 1000])
+        context.remember("gate_setup", setup)
+        self.assertTrue(self.failed(self.results("gate-reruns", context)))
+        fixed["successes"].pop()
         fixed["job"]["suite"] += 100
         context.remember("gate_setup", setup)
         self.assertTrue(self.failed(self.results("gate-reruns", context)))

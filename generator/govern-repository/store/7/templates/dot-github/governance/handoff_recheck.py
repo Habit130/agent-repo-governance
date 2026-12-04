@@ -156,12 +156,13 @@ def latest_gate(facts):
         raise ValueError("ambiguous gate run order")
     run = max(matches, key=lambda r: r["run_number"])
     if (run["status"] != "completed" or run["conclusion"] != "success"
-            or type(run["run_attempt"]) is not int or run["run_attempt"] < 1):
+            or type(run["run_attempt"]) is not int or run["run_attempt"] < 1
+            or type(run["check_suite_id"]) is not int or run["check_suite_id"] <= 0):
         raise ValueError("latest gate run or attempt has not completed successfully")
-    return run["id"], run["run_attempt"]
+    return run["id"], run["run_attempt"], run["check_suite_id"]
 
 
-def verify_gate_job(facts, required_check_ids, run_id, attempt):
+def verify_gate_job(facts, required_check_ids, run_id, attempt, suite_id):
     actions = f"repos/{REPOSITORY}/actions"
     jobs = read(f"{actions}/runs/{run_id}/attempts/{attempt}/jobs?per_page=100")
     if jobs["total_count"] != 1 or len(jobs["jobs"]) != 1:
@@ -169,8 +170,20 @@ def verify_gate_job(facts, required_check_ids, run_id, attempt):
     job, = jobs["jobs"]
     if (job["run_id"] != run_id or job["run_attempt"] != attempt or job["head_sha"] != facts["head"]
             or job["name"] != gate.CHECK or job["status"] != "completed" or job["conclusion"] != "success"
-            or not job["node_id"] or job["node_id"] not in required_check_ids or type(job["id"]) is not int):
+            or type(job["id"]) is not int or job["id"] <= 0):
         raise ValueError("required check does not identify the successful native gate job and attempt")
+    # The job and the Checks API own separate identifiers. Follow only this
+    # repository's check-run link, and join the REST CheckRun to GraphQL by node ID.
+    path = f"repos/{REPOSITORY}/check-runs"
+    link = re.fullmatch(re.escape("https://api.github.com/" + path) + r"/([1-9][0-9]*)",
+                        job["check_run_url"], re.IGNORECASE)
+    if not link:
+        raise ValueError("native job does not link to a check in this repository")
+    check = read(path + "/" + link[1])
+    if (check["id"] != int(link[1]) or check["node_id"] not in required_check_ids
+            or check["check_suite"]["id"] != suite_id or check["head_sha"] != facts["head"]
+            or check["name"] != gate.CHECK or check["status"] != "completed" or check["conclusion"] != "success"):
+        raise ValueError("required check differs from the gate job's linked check run")
     log = subprocess.run(["gh", "api", "--allow-escape-sequences", f"{actions}/jobs/{job['id']}/logs"],
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     if log.returncode:
@@ -214,10 +227,10 @@ def run(args):
         if sys.stdin.read().strip() != receipt:
             raise ValueError("recorded passing receipt missing or changed; evaluate again")
         gate_ids = check_required(facts)
-        run_id, attempt = latest_gate(facts)
-        verify_gate_job(facts, gate_ids, run_id, attempt)
+        latest = latest_gate(facts)
+        verify_gate_job(facts, gate_ids, *latest)
         current, _, _, _ = snapshot(args.number, args.reviewed)
-        if current != facts or latest_gate(facts) != (run_id, attempt):
+        if current != facts or latest_gate(facts) != latest:
             raise ValueError("inputs changed during confirmation; evaluate again")
     print(receipt)
 
