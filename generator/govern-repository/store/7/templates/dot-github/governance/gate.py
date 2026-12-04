@@ -3,7 +3,8 @@
 
 The workflow `.github/workflows/governance-gate.yml` runs this script from the default
 branch's checkout. It reads the PR from GitHub when it runs, not from the event, which
-names only the PR: the head, the body and the author login are GitHub's current ones. It
+pins the PR number and event head. A superseded event cannot pass. The native job
+reports the required check and logs a digest of its inputs on success. The gate
 reads the PR head's git objects, and never checks out or runs the PR's tree. The default
 branch's record judges, so a PR can't change how it is judged.
 
@@ -48,6 +49,7 @@ Python 3's standard library at the 3.9 level, plus `git` 2.40 or later, for
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -427,13 +429,17 @@ RANK = {"low": 0, "medium": 1, "high": 2}
 SHOWN = 5
 
 
+def is_gate_workflow(path, event):
+    return path == GATE_WORKFLOW and event == GATE_EVENT
+
+
 def is_designated_gate_run(suite, head):
     """Whether a GitHub check suite comes from the gate workflow on the reviewed head."""
     app = (suite["app"] or {}).get("databaseId")
     run = suite["workflowRun"] or {}
     path = (run.get("file") or {}).get("path")
-    return (app == ACTIONS_APP and run.get("event") == GATE_EVENT
-            and path == GATE_WORKFLOW and (suite.get("commit") or {}).get("oid") == head)
+    return (app == ACTIONS_APP and is_gate_workflow(path, run.get("event"))
+            and (suite.get("commit") or {}).get("oid") == head)
 
 
 class GitError(Exception):
@@ -652,7 +658,7 @@ def _fetch(repo, sha):
 
 
 def _title(result, body):
-    """The check run's title: the tier the gate judged, or that no valid `Risk:` line was found."""
+    """A job-log summary naming the tier or the missing Risk line."""
     count = len(result["failures"])
     declared = parse_body(body)["risk"] if body is not None else None
     if result["passed"]:
@@ -666,28 +672,18 @@ def _title(result, body):
     return "Failed: %s, no valid Risk: line" % rules
 
 
-def _post(repository, head, result, body):
-    """Post the verdict as the check run `governance-gate` on the head; True when GitHub took it."""
-    if result["passed"]:
-        summary = "Every gate rule passed."
-    else:
-        summary = "\n".join("- " + line for line in result["failures"])
-    if "revert_note" in result:
-        summary += "\n" + result["revert_note"]
-    payload = {
-        "name": CHECK,
-        "head_sha": head,
-        "status": "completed",
-        "conclusion": "success" if result["passed"] else "failure",
-        "output": {"title": _title(result, body), "summary": summary},
-    }
-    posted = subprocess.run(
-        ["gh", "api", "--method", "POST", "repos/%s/check-runs" % repository, "--input", "-"],
-        input=json.dumps(payload, sort_keys=True).encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    return posted.returncode == 0
+def metadata_digest(owner, author, body):
+    data = json.dumps([owner, author, body or ""], ensure_ascii=True).encode("ascii")
+    return hashlib.sha256(data).hexdigest()
+
+
+def receipt_digest(repository, number, target, head, metadata, run_id, attempt):
+    # A later, unrelated default-branch commit is allowed. Changes to the judging
+    # code, workflow or record require a new verdict. Handoff rejudges on the live base.
+    policy = subprocess.check_output(["git", "rev-parse", "HEAD:" + GATE_WORKFLOW,
+                                      "HEAD:.github/governance/gate.py", "HEAD:" + RECORD], text=True).splitlines()
+    data = [repository.lower(), number, target, head, metadata, policy, int(run_id), int(attempt)]
+    return hashlib.sha256(json.dumps(data, ensure_ascii=True).encode("ascii")).hexdigest()
 
 
 def _read_pull(repository, number):
@@ -703,7 +699,7 @@ def _read_pull(repository, number):
         pull = json.loads(read.stdout.decode("utf-8"))
         body = pull["body"]
         found = {"head": pull["head"]["sha"], "body": "" if body is None else body,
-                 "author": pull["user"]["login"]}
+                 "author": pull["user"]["login"], "target": pull["base"]["ref"]}
     except (OSError, ValueError, KeyError, TypeError):
         return None
     if not all(isinstance(found[key], str) for key in found) or not found["head"]:
@@ -765,7 +761,7 @@ def _merged_lookup(repository, branch):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="The governance gate's verdict on the PR in GITHUB_EVENT_PATH.")
-    parser.add_argument("--post-check", action="store_true", help="post the verdict as a check run on the head")
+    parser.add_argument("--job-receipt", action="store_true", help="record the native Actions job verdict")
     args = parser.parse_args(argv)
     repo = os.getcwd()
     repository = os.environ["GITHUB_REPOSITORY"]
@@ -781,15 +777,16 @@ def main(argv=None):
     except GitError as error:
         default_head = "an unreadable checkout"
         print("FAIL Git: %s" % error)
-    body = None
+    body = pull["body"] if pull is not None else None
     if pull is None:
         result = {
             "passed": False,
             "failures": ["GitHub: the PR #%s couldn't be read from GitHub. Fix: rerun the gate." % number],
             "pure_revert": False,
         }
+    elif pull["head"] != head or pull["target"] != default_branch:
+        result = {"passed": False, "failures": ["PR head or target changed since this event."], "pure_revert": False}
     else:
-        head, body = pull["head"], pull["body"]
         try:
             judged = default_head != "an unreadable checkout" and (_is_commit(repo, head) or _fetch(repo, head))
         except GitError as error:
@@ -810,9 +807,12 @@ def main(argv=None):
         print("NOTE " + result["revert_note"])
     if result["passed"]:
         print("PASS " + ("a pure revert" if result["pure_revert"] else "every rule"))
-    if args.post_check and not _post(repository, head, result, body):
-        print("FAIL posting the check run %s on %s" % (CHECK, head))
-        return 1
+    print(_title(result, body))
+    if result["passed"] and args.job_receipt:
+        metadata = metadata_digest(owner, pull["author"], body)
+        digest = receipt_digest(repository, number, default_branch, head, metadata,
+                                os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"])
+        print("Gate receipt " + digest)
     return 0 if result["passed"] else 1
 
 

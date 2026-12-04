@@ -1,6 +1,7 @@
 """Run the summary writer's read-only recheck in a rendered repository (#296, #334)."""
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -22,8 +23,7 @@ def check_suite(head, event="pull_request_target", path=GATE_WORKFLOW, app=15368
             "workflowRun": {"event": event, "file": {"path": path}, "workflow": {"id": workflow}}}
 
 
-class VersionSixHandoffRecheck(VersionThreeRendered):
-    VERSION = 6
+class HandoffCase(VersionThreeRendered):
     repository = "Habit130/tally"
     script = ".github/governance/handoff_recheck.py"
 
@@ -51,7 +51,29 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
         self.association = None
         self.tip = {"ref": "refs/heads/main", "object": {"type": "commit", "sha": self.base}}
 
-    def run_helper(self, mode="judge", receipt="", number=17, last_pull=None, check_pages=None):
+    def native_records(self, number=17):
+        prefix = "repos/" + self.repository + "/actions/"
+        listing = prefix + "workflows/governance-gate.yml/runs?event=pull_request_target&head_sha=" + self.head + "&per_page=100&page=1"
+        run = {"id": 51, "run_attempt": 1, "run_number": 12, "display_title": f"Gate PR {number}", "path": GATE_WORKFLOW,
+               "event": "pull_request_target", "head_sha": self.head, "status": "completed", "conclusion": "success"}
+        job = {"id": 68, "run_id": 51, "run_attempt": 1, "node_id": "CR_native", "head_sha": self.head,
+               "name": "governance-gate", "status": "completed", "conclusion": "success"}
+
+        def digest(data):
+            return hashlib.sha256(json.dumps(data).encode("ascii")).hexdigest()
+        policy = support.git(self.dest, "rev-parse", "HEAD:" + GATE_WORKFLOW, "HEAD:.github/governance/gate.py",
+                             "HEAD:.github/governance/record.yml").splitlines()
+        metadata = digest(["Habit130", self.pull["user"]["login"], self.pull["body"] or ""])
+        proof = digest([self.repository.lower(), number, "main", self.head, metadata, policy, 51, 1])
+        return [
+            {"args": ["api", listing], "stdout": json.dumps({"total_count": 1, "workflow_runs": [run]})},
+            {"args": ["api", prefix + "runs/51/attempts/1/jobs?per_page=100"],
+             "stdout": json.dumps({"total_count": 1, "jobs": [job]})},
+            {"args": ["api", "--allow-escape-sequences", prefix + "jobs/68/logs"],
+             "stdout": "2026-12-04T11:46:41.9535930Z Gate receipt " + proof + "\n"},
+        ]
+
+    def run_helper(self, mode="judge", receipt="", number=17, last_pull=None, check_pages=None, native=None):
         prefix = "repos/" + self.repository
         reads = [
             (["api", prefix], self.remote),
@@ -70,7 +92,7 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
             nodes = []
             for row in self.checks:
                 if row["name"] == "governance-gate":
-                    nodes.append(dict(name=row["name"], isRequired=True, status="COMPLETED",
+                    nodes.append(dict(id="CR_native", name=row["name"], isRequired=True, status="COMPLETED",
                                       conclusion=row["state"], completedAt="2026-05-01T00:01:00Z", startedAt="2026-05-01T00:00:00Z",
                                       checkSuite=check_suite(self.head)))
                 else:
@@ -84,6 +106,8 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
         if last_pull is not None:
             calls[2]["once"] = True
             calls.append({"args": reads[2][0], "stdout": json.dumps(last_pull)})
+        if self.VERSION >= 7 and self.pull and self.pull.get("user", {}).get("login"):
+            calls.extend(self.native_records(number) if native is None else native)
         with open(self.recording, "w") as handle:
             json.dump({"tool": "gh", "calls": calls}, handle)
         scratch = tempfile.mkdtemp(dir=self.tmp)
@@ -98,8 +122,12 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
                 self.assertIn("object(oid:$head)", args[-1])
                 self.assertIn("isRequired(pullRequestNumber:$pr)", args[-1])
             else:
-                self.assertIn(args, [args for args, _ in reads])
+                self.assertIn(args, [call["args"] for call in calls if "args" in call])
         return result
+
+
+class VersionSixHandoffRecheck(HandoffCase):
+    VERSION = 6
 
     def test_stable_judgment_identifies_the_remote_pr_and_policy(self):
         result = self.run_helper()
@@ -287,7 +315,7 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
         self.assertNotEqual(self.run_helper("confirm", receipt, check_pages=pages).returncode, 0)
 
     def check_run(self, name, run_id, success, suite):
-        return {"name": name, "isRequired": True, "status": "COMPLETED",
+        return {"id": "CR_native", "name": name, "isRequired": True, "status": "COMPLETED",
                 "conclusion": "SUCCESS" if success else "FAILURE", "startedAt": "2026-05-01T00:00:%02dZ" % run_id,
                 "completedAt": "2026-05-01T00:01:%02dZ" % run_id, "checkSuite": suite}
 
@@ -338,8 +366,95 @@ class VersionSixHandoffRecheck(VersionThreeRendered):
         self.assertNotEqual(held.returncode, 0)
 
 
+class VersionSevenGateReceipt(HandoffCase):
+    VERSION = 7
+
+    def test_only_the_latest_completed_native_job_can_attest_the_current_pr(self):
+        prior = self.native_records()
+        receipt = self.run_helper().stdout
+        passed = self.run_helper("confirm", receipt, native=prior)
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        for state, conclusion in (("queued", None), ("in_progress", None), ("completed", "failure"),
+                                  ("completed", "cancelled")):
+            with self.subTest(state=state, conclusion=conclusion):
+                calls = copy.deepcopy(prior)
+                rows = json.loads(calls[0]["stdout"])["workflow_runs"]
+                rows.append(dict(rows[0], id=52, run_number=13, status=state, conclusion=conclusion))
+                calls[0]["stdout"] = json.dumps({"total_count": 2, "workflow_runs": rows})
+                self.assertNotEqual(self.run_helper("confirm", receipt, native=calls).returncode, 0)
+        self.pull["body"] += "\nA later edit on the same head."
+        current = self.run_helper().stdout
+        self.assertNotEqual(self.run_helper("confirm", current, native=prior).returncode, 0)
+
+    def test_other_pr_attempt_job_and_unreadable_or_ambiguous_proof_hold_handoff(self):
+        receipt = self.run_helper().stdout
+        for index, field, value in ((0, "display_title", "Gate PR 18"), (0, "head_sha", self.base),
+                                    (0, "path", ".github/workflows/ci.yml"), (0, "event", "pull_request"),
+                                    (1, "node_id", "other-check"), (1, "run_id", 52), (1, "run_attempt", 2),
+                                    (1, "head_sha", self.base), (1, "conclusion", "failure")):
+            with self.subTest(field=field, value=value):
+                calls = self.native_records()
+                data = json.loads(calls[index]["stdout"])
+                data["jobs" if index else "workflow_runs"][0][field] = value
+                calls[index]["stdout"] = json.dumps(data)
+                self.assertNotEqual(self.run_helper("confirm", receipt, native=calls).returncode, 0)
+        for log in ("", "duplicate"):
+            calls = self.native_records()
+            calls[2]["stdout"] = calls[2]["stdout"] * 2 if log else ""
+            self.assertNotEqual(self.run_helper("confirm", receipt, native=calls).returncode, 0)
+
+    def test_replacement_arriving_during_confirmation_holds_the_handoff(self):
+        receipt = self.run_helper().stdout
+        calls = self.native_records()
+        calls[0]["once"] = True
+        replacement = json.loads(calls[0]["stdout"])
+        replacement["workflow_runs"][0].update(run_attempt=2, status="in_progress", conclusion=None)
+        calls.append({"args": calls[0]["args"], "stdout": json.dumps(replacement)})
+        held = self.run_helper("confirm", receipt, native=calls)
+        self.assertNotEqual(held.returncode, 0)
+        self.assertIn("latest gate", held.stderr)
+
+    def test_another_pr_on_this_head_cannot_replace_the_named_prs_latest_run(self):
+        receipt = self.run_helper().stdout
+        calls = self.native_records()
+        listing = json.loads(calls[0]["stdout"])
+        row, = listing["workflow_runs"]
+        listing["workflow_runs"].append(dict(row, id=53, run_number=14, display_title="Gate PR 18"))
+        listing["total_count"] = 2
+        calls[0]["stdout"] = json.dumps(listing)
+        self.assertEqual(self.run_helper("confirm", receipt, native=calls).returncode, 0)
+
+    def native_judgment(self, event_head):
+        event = self.path("gate-event.json")
+        Path(event).write_text(json.dumps({"pull_request": {"number": 17, "head": {"sha": event_head}},
+                                           "repository": self.remote}))
+        scratch = tempfile.mkdtemp(dir=self.tmp)
+        Path(self.recording).write_text(json.dumps({"tool": "gh", "calls": [
+            {"args": ["api", "repos/" + self.repository + "/pulls/17"], "stdout": json.dumps(self.pull)}]}))
+        env = environment.environment(scratch, self.recording, base=support.isolated_env())
+        env.update(GITHUB_EVENT_PATH=event, GITHUB_REPOSITORY=self.repository, GITHUB_RUN_ID="51", GITHUB_RUN_ATTEMPT="1")
+        result = subprocess.run([sys.executable, ".github/governance/gate.py", "--job-receipt"], cwd=self.dest, env=env,
+                                capture_output=True, text=True)
+        self.assertTrue(all(row["recorded"] for row in environment.read_log(scratch)))
+        return result
+
+    def test_native_job_receipt_identifies_judged_inputs_and_refuses_a_superseded_event(self):
+        workflow = self.text(GATE_WORKFLOW)
+        self.assertIn('run-name: "Gate PR ${{ github.event.pull_request.number }}"', workflow)
+        self.assertNotIn("checks: write", workflow)
+        self.assertIn("run: python3 .github/governance/gate.py --job-receipt", workflow)
+        passed = self.native_judgment(self.head)
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        self.assertIn(self.native_records()[2]["stdout"].split("Z ")[1], passed.stdout)
+        changed = self.native_judgment(self.base)
+        self.assertNotEqual(changed.returncode, 0)
+        self.assertNotIn("Gate receipt ", changed.stdout)
+
+
 DraftHandoffRecheck = draft_counterparts.draft_class(
     VersionSixHandoffRecheck,
     name="DraftHandoffRecheck",
     exclude=("test_summary_writer_routes_affected_uncertain_unaffected_and_initialize",),
 )
+
+DraftGateReceipt = draft_counterparts.draft_class(VersionSevenGateReceipt, name="DraftGateReceipt")

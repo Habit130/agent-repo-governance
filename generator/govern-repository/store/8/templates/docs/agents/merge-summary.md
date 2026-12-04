@@ -64,7 +64,7 @@ Neither copy includes paths, line numbers, diffs or snippets.
 
 ## The merge handoff
 
-Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an unaffected PR go straight to the ordinary handoff. On Initialize follow [Checks first](#checks-first), item 4. Judge an Upgrade under its base policy.
+Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an ordinary PR also run judge and confirm before handing over the pinned command. On Initialize follow [Checks first](#checks-first), item 4. Judge an Upgrade under its base policy.
 
 Use the PR number and full reviewed SHA in both commands. Verify a fresh temporary default-branch clone against the remote before running its helper. Stop on any failed command.
 
@@ -86,7 +86,7 @@ cd '<clone-path>' &&
   python3 .github/governance/handoff_recheck.py confirm '<pr-number>' '<reviewed-head>' < ../receipt
 ```
 
-Hand over only on successful confirmation matching the recorded receipt. Hold on failure, unreadable evidence or changed input. When eligible repeat from a fresh clone and update the evidence. The receipt records the last observation. The branch or PR can still change.
+Hand over only on successful confirmation matching the recorded receipt. Confirm checks the latest native gate job for this PR, head, inputs and policy. Hold on failure, unreadable evidence or changed input. If the gate evidence predates this policy or its log expired, obtain a fresh gate run on the current PR. When eligible repeat from a fresh clone and update the evidence. The receipt records the last observation. The branch or PR can still change.
 
 After the summary give the writer's final terminal handoff (`handoff.md`). Its first line is the summary verdict.
 

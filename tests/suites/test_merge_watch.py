@@ -891,6 +891,8 @@ class VersionSixHistoricalPolicy(RecordedMerge):
             "conditional_evidence": ["copy", "copy", "isinstance", "self._cache.copy"],
             "unknown": ["unresolved"],
         }
+        if self.VERSION >= 7:
+            context_calls["required"] = ["self.unknown"]
         methods = (ast.FunctionDef, ast.AsyncFunctionDef)
         public_methods = [node for node in accessor.body if isinstance(node, methods) and not node.name.startswith("_")]
         self.assertCountEqual([node.name for node in public_methods], ["at_merge", *context_calls])
@@ -912,6 +914,10 @@ class VersionSixHistoricalPolicy(RecordedMerge):
             "_object_at": ["self._read(self.prefix + endpoint)"],
             "_record_at": ["self._read(path)"],
         }
+        if self.VERSION >= 7:
+            stores["__init__"].append("self.unordered_witness")
+            stores["conditional_evidence"].append("facts.unordered_witness")
+            stores["_unordered"] = ["self.unordered_witness"]
         for node in accessor.body:
             if not isinstance(node, methods):
                 bindings = [name.id for name in ast.walk(node) if isinstance(name, ast.Name)

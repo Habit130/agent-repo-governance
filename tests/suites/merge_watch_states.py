@@ -101,6 +101,64 @@ class ReviewGrammarCases:
             if version >= 5:
                 yield version, self.load_watch(version)
 
+    def test_evidence_before_at_and_after_the_merge_second(self):
+        # Same recording, identity and declaration throughout. Only the witnessed time changes.
+        fixture = json.loads((FIXTURE.parents[1] / "v7/evidence-order.json").read_text())
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for field in ("created_at", "updated_at", "submitted_at", "completed_at", "status"):
+                for example in fixture["cases"]:
+                    with self.subTest(version=version, field=field, time=example["time"]):
+                        case = ReviewCase(version, "high")
+                        case.declare(items(watch, "high"))
+                        witnesses = {"created_at": case.summary, "updated_at": case.summary,
+                                     "submitted_at": case.reviews[0], "completed_at": case.checks[0],
+                                     "status": case.statuses[0]}
+                        key = "created_at" if field == "status" else field
+                        self.assertEqual(case.pr["merged_at"], fixture["merged_at"])
+                        time = example["time"]
+                        witnesses[field][key] = time
+                        if field == "created_at":
+                            case.summary["updated_at"] = time
+                        problems = []
+                        records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+                        expected = example["edit" if field == "updated_at" else "creation"]
+                        if expected == "incomplete":
+                            self.assertTrue(problems)
+                            self.assertEqual(records, [])
+                        elif expected == "present":
+                            self.assertEqual((problems, records), ([], []))
+                        else:
+                            self.assertFalse(problems)
+                            self.assertEqual(len(records), 1)
+
+    def test_equal_time_does_not_displace_independent_bot_evidence(self):
+        for version, watch in self.versions():
+            if version >= 7:
+                case = ReviewCase(version, "high")
+                case.declare(items(watch, "high"))
+                case.reviews.insert(0, dict(case.reviews[0], submitted_at=case.pr["merged_at"]))
+                case.check(self, watch)
+
+    def test_equal_time_waiver_leaves_separately_missing_evidence_provable(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            case = ReviewCase(version, "high")
+            case.declare(items(watch, "high", {"reviewer": "waived"}))
+            case.statuses.clear()
+            case.reviews.clear()
+            waiver = case.waiver("reviewer")
+            waiver.update(created_at=case.pr["merged_at"], updated_at=case.pr["merged_at"])
+            problems = ["earlier audit read was incomplete"]
+            records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+            self.assertTrue(any("#54 reviewer:" in item for item in problems), problems)
+            self.assertEqual(len(records), 1)
+            self.assertIn("lacks: bot-1.", records[0]["body"])
+            case.waiver("reviewer")
+            case.check(self, watch, missing=("bot-1",))
+
     def test_title_and_required_kinds(self):
         for version, watch in self.versions():
             self.assertEqual(watch.KINDS, tuple(CLEAR))
@@ -578,8 +636,10 @@ class ReviewGrammarCases:
                 self.assertIn("fetch-depth: 0", gate)
                 self.assertNotIn("ref:", gate.split("steps:", 1)[1])
                 self.assertEqual(gate.count("permissions:"), 1)
-                self.assertEqual(section(gate, "permissions").splitlines(),
-                                 ["  contents: read", "  pull-requests: read", "  checks: write"])
+                gate_permissions = ["  contents: read", "  pull-requests: read"]
+                if version < 7:
+                    gate_permissions.append("  checks: write")
+                self.assertEqual(section(gate, "permissions").splitlines(), gate_permissions)
                 audit_events = section(audit, "on")
                 self.assertEqual(audit_events, "  push:\n    branches:\n      - @@default_branch@@\n  workflow_run:\n"
                                  "    types: [completed]\n    branches:\n      - @@default_branch@@\n    workflows:\n"

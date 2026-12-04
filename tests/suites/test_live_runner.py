@@ -1011,6 +1011,24 @@ class GateProbes(ProbeCase):
         self.assertIn("event pull_request_target, run 1, posted check run 11",
                       trigger["the gate's pull_request_target run completed on the head under the policy and posted its result there"])
 
+    def test_native_gate_verifies_its_own_suite_and_receipt_after_a_body_edit(self):
+        self.with_github(sandbox_now(self.path("gh.json")))
+        setup = gate_setup()
+        for pull in setup["pulls"].values():
+            for stage in pull["stages"]:
+                run = stage["run"]
+                run.update(posted=None, suite=run["id"], title=f"Gate PR {pull['number']}",
+                           receipts=["a" * 64] if run["conclusion"] == "success" else [])
+                run["job"]["suite"] = run["id"]
+        context = self.gate_context(setup=setup)
+        context.version = 7
+        for probe in ("gate-trigger", "gate-reruns"):
+            self.assertEqual(self.failed(self.results(probe, context)), [])
+        fixed = setup["pulls"]["edit"]["stages"][-1]["run"]
+        fixed["job"]["suite"] += 100
+        context.remember("gate_setup", setup)
+        self.assertTrue(self.failed(self.results("gate-reruns", context)))
+
     def test_an_agent_status_github_counted_fails_the_source_probe(self):
         self.with_github(sandbox_now(self.path("gh.json")))
         counted = gate_attempts(push=("Changes must be made through a pull request.", "Cannot update this protected ref."))

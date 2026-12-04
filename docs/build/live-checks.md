@@ -247,6 +247,11 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
   the check fails with one line advising a rerun, on the event's head. The check's title
   names the declared tier (`Passed: declared <tier>`, `Passed: a pure revert, declared
   <tier>`, `Failed: <n> rule(s), declared <tier>` or `Failed: <n> rule(s), no valid Risk: line`).
+- **From version 7**, the native gate job alone supplies the required check. On the successful replacement
+  after a same-head body edit, verify the native job, suite and receipt, then inspect the independent
+  ruleset result below. Run the rendered Merge summary's read-only judge and confirm commands on that
+  probe PR and its final head from a fresh verified clone of the sandbox default branch. Record both
+  outcomes on the cutting PR. The sandbox Initialize itself is the bootstrap and has no gate run.
 - **Two steps after habit's merge and owner-script run:** habit runs `gate-rulesets`' one
   command, which sets the check up as the agent account and then makes the attempts; then
   `live.py probe --post` judges. No agent step comes between `prepare` and habit's command.

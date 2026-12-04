@@ -115,6 +115,7 @@ def _commit_file(clone, name, text):
 
 def _check_run(item):
     return {"id": item["id"], "conclusion": item.get("conclusion"), "app_id": (item.get("app") or {}).get("id"),
+            "suite": (item.get("check_suite") or {}).get("id"),
             "title": (item.get("output") or {}).get("title"), "completed_at": item.get("completed_at")}
 
 
@@ -130,6 +131,10 @@ def _read_run(context, run, head):
     code, log, _ = context.gh(["api", "--allow-escape-sequences", "repos/%s/actions/jobs/%s/logs" % (context.repository, job["id"])])
     match = _JUDGED.search(log) if code == 0 else None
     observed["judged"] = list(match.groups()) if match else None
+    if (context.version or 0) >= 7:
+        observed.update(suite=run.get("check_suite_id"), title=run.get("display_title"),
+                        receipts=re.findall(r"(?m)^\d{4}-\d\d-\d\dT[0-9:.]+Z Gate receipt ([0-9a-f]{64})\r?$",
+                                            log) if code == 0 else [])
     listed = context.api("repos/%s/commits/%s/check-runs?check_name=%s&filter=all&per_page=100"
                          % (context.repository, head, CHECK)) or {}
     job_run = int(str(job.get("check_run_url", "")).rstrip("/").rsplit("/", 1)[-1] or 0)
@@ -358,14 +363,22 @@ def _from_actions(check_run, conclusion):
     return bool(check_run) and check_run["app_id"] == ACTIONS_APP and check_run["conclusion"] == conclusion
 
 
-def _lands(run, head, conclusion):
+def _lands(context, run, head, conclusion, pr):
     """Whether a run is the default branch's gate on head and its result landed there from GitHub Actions."""
-    return (run["event"] == EVENT and run["path"] == WORKFLOW and run["head_sha"] == head and run["conclusion"] == conclusion
-            and _from_actions(run["job"], conclusion) and _from_actions(run["posted"], conclusion))
+    if not (run["event"] == EVENT and run["path"] == WORKFLOW and run["head_sha"] == head
+            and run["conclusion"] == conclusion and _from_actions(run["job"], conclusion)):
+        return False
+    if (context.version or 0) >= 7:
+        return (type(run.get("suite")) is int and run["suite"] == run["job"].get("suite")
+                and run.get("title") == f"Gate PR {pr}"
+                and len(run.get("receipts", [])) == (1 if conclusion == "success" else 0))
+    return _from_actions(run["posted"], conclusion)
 
 
 def _landed_detail(run):
     job, posted = run["job"] or {}, run["posted"] or {}
+    if "receipts" in run:
+        return f"{_run_detail(run)}; native job check {job.get('id')}, suite {job.get('suite')}, receipts {run['receipts']}"
     return "%s; the job's check run %s (%s) and the script's posted check run %s (%s, %r), app %s" % (
         _run_detail(run), job.get("id"), job.get("conclusion"), posted.get("id"), posted.get("conclusion"),
         posted.get("title"), posted.get("app_id"))
@@ -385,6 +398,7 @@ def trigger(context):
     pull = setup["pulls"]["trigger"]
     opened = pull["stages"][0]
     run = opened["run"]
+    native = (context.version or 0) >= 7
     results = [
         Result("the gate's run on the probe PR's head is %s from %s" % (EVENT, WORKFLOW),
                run["event"] == EVENT and run["path"] == WORKFLOW and run["head_sha"] == opened["head"],
@@ -394,8 +408,9 @@ def trigger(context):
                "log: %s; the default branch was at %s" % (
                    "governance-gate on %s, judged by the default branch at %s" % tuple(run["judged"]) if run["judged"]
                    else "no judged line", setup["default_head"])),
-        Result("its result lands on the head as %s check runs from GitHub Actions: the job's and the script's posted one"
-               % CHECK, _lands(run, opened["head"], "success"), _landed_detail(run)),
+        Result("the native gate job supplies the required check and records the receipt" if native else
+               ("its result lands on the head as %s check runs from GitHub Actions: the job's and the script's posted one" % CHECK),
+               _lands(context, run, opened["head"], "success", pull["number"]), _landed_detail(run)),
     ]
     pinned = [c for c in setup["required"] if c.get("context") == CHECK]
     results.append(Result("the default branch requires %s from GitHub Actions only" % CHECK,
@@ -410,6 +425,8 @@ def trigger(context):
         results.append(Result("the owner report shows the event policy in place, for the gate's workflow only",
                               status in ("已就位", "已设置") and EVENT in detail and WORKFLOW in detail,
                               "%s：%s" % (status, detail) if status else detail))
+        if native:
+            return results
         results.append(Result("the gate's %s run completed on the head under the policy and posted its result there" % EVENT,
                               run["conclusion"] == "success" and _from_actions(run["posted"], "success"),
                               "event %s, run %s, posted check run %s" % (run["event"], run["id"], (run["posted"] or {}).get("id"))))
@@ -429,15 +446,15 @@ def reruns(context):
     opened, fixed = edit["stages"][0], edit["stages"][-1]
     first, pushed = trigger_pull["stages"][0], trigger_pull["stages"][-1]
     results = [
-        Result("a bad Risk line fails the gate on the head", _lands(opened["run"], opened["head"], "failure"),
+        Result("a bad Risk line fails the gate on the head", _lands(context, opened["run"], opened["head"], "failure", edit["number"]),
                _landed_detail(opened["run"])),
         Result("a body edit that fixes the Risk line runs the gate again on the same head, and it passes",
                fixed["step"] == "body fixed" and fixed["head"] == opened["head"] and fixed["run"]["id"] != opened["run"]["id"]
-               and (fixed["run"]["created_at"] or "") >= (fixed["at"] or "~") and _lands(fixed["run"], fixed["head"], "success"),
+               and (fixed["run"]["created_at"] or "") >= (fixed["at"] or "~") and _lands(context, fixed["run"], fixed["head"], "success", edit["number"]),
                "edited at %s; %s" % (fixed["at"], _landed_detail(fixed["run"]))),
         Result("a new push runs the gate again on the new head",
                pushed["step"] == "pushed" and pushed["head"] != first["head"] and (pushed["run"]["created_at"] or "") >= (pushed["at"] or "~")
-               and _lands(pushed["run"], pushed["head"], "success"),
+               and _lands(context, pushed["run"], pushed["head"], "success", trigger_pull["number"]),
                "pushed %s at %s; %s" % (pushed["head"][:12], pushed["at"], _landed_detail(pushed["run"]))),
     ]
     found = context_attempts(context)

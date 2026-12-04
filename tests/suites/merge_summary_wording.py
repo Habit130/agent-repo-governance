@@ -163,7 +163,7 @@ SUMMARY_WORDING = {
     ("The merge handoff", "Uncertain applicability"):
         "Recheck if uncertain.",
     ("The merge handoff", "Unaffected PR"):
-        "For an unaffected PR go straight to the ordinary handoff.",
+        "For an ordinary PR also run judge and confirm before handing over the pinned command.",
     ("The merge handoff", "Initialize bootstrap"):
         "On Initialize follow [Checks first](#checks-first), item 4.",
     ("The merge handoff", "Upgrade itself judged under its base"):
