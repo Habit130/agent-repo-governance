@@ -3,7 +3,8 @@
 The ready command fetches the latest commit of `origin`'s default branch afresh and passes
 that tree and habit's home; suites pass a test-built tree and a throwaway home. The install
 moves forward only: before writing anything it refuses a source commit that the installed
-state's commit isn't an ancestor of. Then it runs §8's steps in order:
+state's commit isn't an ancestor of. It validates and publishes the Antigravity hook before the
+following steps so its script stays available during replacement of the machine tools:
 
 1. machine skills: take over same-name skills (silently when identical, listed when not),
    remove their entries from the `skills` CLI's lock file, restore and list any managed
@@ -24,7 +25,7 @@ import os
 import re
 import shutil
 
-from machinelib import MachineError, check, governed, home as homes, rules, skills, state as states
+from machinelib import MachineError, antigravity, check, governed, home as homes, rules, skills, state as states
 
 PROVENANCE = "skill-copies/provenance.json"
 
@@ -221,6 +222,11 @@ def run(source, home, codex=None):
 
     shown_commit = homes.withhold_url(commit)
     report = homes.Report("install %s" % shown_commit)
+    generator = skill_set[skills.GENERATOR]
+    if antigravity.SCRIPT not in tools or "scripts/govlib/secrets.py" not in generator:
+        raise MachineError("源码缺少 Antigravity guard 脚本；请重新获取安装源码")
+    guard = antigravity.bundle(tools[antigravity.SCRIPT][1], generator["scripts/govlib/secrets.py"][1])
+    antigravity.install(home, guard)
     written = _machine_skills(home, report, skill_set, installed)
     _lock_file(home, report, set(skill_set))
     _machine_rules(home, report, codex)

@@ -1,8 +1,12 @@
 """Seam C, the install (#44 §8, Testing Decisions): every install fixture, the ready command and the machine rules."""
 
+import fcntl
 import json
 import os
+import shlex
+import signal
 import subprocess
+import sys
 import unittest
 
 import credential_plants as plants
@@ -463,6 +467,257 @@ class AppGlobalFiles(InstallCase):
     """The Antigravity app's global instruction link and its conflicting global files (#323)."""
 
     CONFLICTS = (".gemini/GEMINI.md", ".gemini/config/AGENTS.md", ".gemini/config/GEMINI.md")
+
+    HOOKS = ".gemini/config/hooks.json"
+    GROUP = "agent-repo-governance"
+
+    def registered_command(self):
+        group = json.loads(self.read(self.HOOKS))[self.GROUP]
+        handler, = group["PreToolUse"]
+        self.assertEqual(handler["matcher"], "run_command|manage_task")
+        hook, = handler["hooks"]
+        return shlex.split(hook["command"])
+
+    def decision(self, name, args, extra_rules=()):
+        payload = {"hookEventName": "PreToolUse", "toolCall": {"name": name, "args": args}}
+        result = subprocess.run(self.registered_command() + list(extra_rules), input=json.dumps(payload), env=self.env(),
+                                capture_output=True, text=True, check=True, timeout=10)
+        self.assertEqual(result.stderr, "")
+        return json.loads(result.stdout)["decision"]
+
+    def test_registered_guard_classifies_inert_tool_input(self):
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        for line, expected in (("ghm", "deny"), ("gh secret set EXAMPLE", "deny"),
+                               ("gh secret delete EXAMPLE", "deny"), ("gh secret remove EXAMPLE", "deny"),
+                               ("gh secret list", "allow"), ("echo 'gh secret set EXAMPLE'", "allow"),
+                               ("printf '%s' ghm", "allow"),
+                               ("echo harmless && env FLAG=ok gh secret set EXAMPLE", "deny"),
+                               ("printf x | command 'gh' secret remove EXAMPLE", "deny"),
+                               ("pwd\nghm", "deny"), ("ghm; pwd", "deny"),
+                               ("echo ';' ghm", "allow"), ("echo '# ok; ghm'", "allow"),
+                               ("printf x # comment; ghm", "allow"),
+                               ("echo data >& ghm", "allow"), ("echo data &>ghm", "allow"),
+                               ("cat <<'END'\nghm\nEND", "allow")):
+            with self.subTest(line=line):
+                self.assertEqual(self.decision("run_command", {"CommandLine": line}), expected)
+        self.assertEqual(self.decision("manage_task", {"Action": "send_input", "Input": "ghm\n"}), "deny")
+        self.assertEqual(self.decision("manage_task", {"Action": "status"}), "allow")
+
+    def test_continued_words_and_here_strings_in_inert_tool_input(self):
+        self.assertEqual(self.install()[0], 0)
+        rule = ("fixture stamp",)
+        join = "\\\n"
+        cases = (
+            ("unquoted words", "fixture " + join + " stamp", "deny"),
+            ("joined word", "fix" + join + "ture stamp", "deny"),
+            ("after a continued argument", "note one " + join + " two; fixture stamp", "deny"),
+            ("after a continued double quote", 'note "one' + join + 'two"; fixture stamp', "deny"),
+            ("inside a double quote", 'fixture "st' + join + 'amp"', "deny"),
+            ("inside a single quote", "fixture 'st" + join + "amp'", "allow"),
+            ("escaped backslash", "note end\\" + join + "fixture stamp", "deny"),
+            ("comment ends on the physical newline", "note # 'end" + join + "fixture stamp", "deny"),
+            ("after a here-string and semicolon", "note <<< word; fixture stamp", "deny"),
+            ("after a here-string and newline", "note <<< word\nfixture stamp", "deny"),
+            ("descriptor belongs to here-string", "0<<<word fixture stamp", "deny"),
+            ("descriptor between command words", "fixture 0<<<word stamp", "deny"),
+            ("separated number is an argument", "fixture 0 <<<word stamp", "allow"),
+            ("here-string operand is data", "note <<< 'text; fixture stamp'", "allow"),
+            ("incomplete shell quote", 'note "unfinished', "deny"),
+        )
+        for label, line, expected in cases:
+            with self.subTest(label=label):
+                self.assertEqual(self.decision("run_command", {"CommandLine": line}, rule), expected)
+        for text, expected in (("it's fine", "allow"), ('note "unfinished; fixture stamp', "allow"),
+                               ("it's fine\nfixture stamp", "deny")):
+            self.assertEqual(self.decision("manage_task", {"Action": "send_input", "Input": text}, rule), expected)
+
+    def test_deep_json_gets_a_fixed_denial_without_diagnostics(self):
+        self.assertEqual(self.install()[0], 0)
+        raw = "[" * 4000 + "]" * 4000
+        result = subprocess.run(self.registered_command(), input=raw, env=self.env(),
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout), {"decision": "deny", "reason": "Invalid Antigravity tool input."})
+
+    def test_invalid_candidate_update_keeps_the_working_registration_and_script(self):
+        self.assertEqual(self.install()[0], 0)
+        old_hooks = self.read(self.HOOKS)
+        old_command = json.loads(old_hooks)[self.GROUP]["PreToolUse"][0]["hooks"][0]["command"]
+        guard = next(arg for arg in shlex.split(old_command) if arg.endswith(".pyz"))
+        with open(guard, "rb") as handle:
+            old_script = handle.read()
+        support.commit_tree(self.source, {**ms.source_files(), "machine/scripts/antigravity_guard.py":
+                                          'print(\'{"decision":"allow"}\')\n'}, "unusable candidate")
+        code, out = self.install()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("Antigravity", out)
+        self.assertEqual(self.read(self.HOOKS), old_hooks)
+        with open(guard, "rb") as handle:
+            self.assertEqual(handle.read(), old_script)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "ghm"}), "deny")
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+
+    def recover(self):
+        entry = self.h(".agents", "governance", "machine", "scripts", "machine.py")
+        code, out, err = support.run_cli(entry, ["recover-antigravity", "--home", self.home], env=self.env())
+        self.assertEqual((code, err), (0, ""), out)
+
+    def test_external_recovery_restores_absence_and_reinstall_works(self):
+        self.assertEqual(self.install()[0], 0)
+        os.unlink(self.h(".agents/governance/hooks/antigravity_guard.pyz"))
+        self.recover()
+        self.assertFalse(os.path.lexists(self.h(self.HOOKS)))
+        self.recover()
+        self.assertEqual(self.install()[0], 0)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+
+    def test_external_recovery_keeps_groups_edited_after_install(self):
+        self.write({self.HOOKS: json.dumps({"personal": {"enabled": True}})})
+        os.chmod(self.h(self.HOOKS), 0o640)
+        self.assertEqual(self.install()[0], 0)
+        data = json.loads(self.read(self.HOOKS))
+        self.assertEqual(data["personal"], {"enabled": True})
+        data["personal"]["enabled"] = False
+        data["later"] = {"Stop": []}
+        with open(self.h(self.HOOKS), "w") as handle:
+            json.dump(data, handle)
+        self.assertEqual(self.install()[0], 0)
+        self.recover()
+        self.assertEqual(json.loads(self.read(self.HOOKS)), {"personal": {"enabled": False}, "later": {"Stop": []}})
+        self.assertEqual(os.stat(self.h(self.HOOKS)).st_mode & 0o777, 0o640)
+
+    def test_an_old_receipt_cannot_claim_a_replacement_group(self):
+        self.assertEqual(self.install()[0], 0)
+        original = json.dumps({self.GROUP: {"Stop": []}, "personal": {"enabled": False}})
+        self.write({self.HOOKS: original})
+        for command in (["install", "--source", self.source], ["recover-antigravity"]):
+            with self.subTest(command=command[0]):
+                before = ms.snapshot(self.home)
+                code, out, err = ms.run_machine(command + ["--home", self.home], self.env())
+                self.assertNotEqual(code, 0, out)
+                self.assertEqual(err, "")
+                self.assertIn("个人组", out)
+                self.assertIn("手动恢复", out)
+                self.assertEqual(ms.snapshot(self.home), before)
+
+    def test_recovery_waits_while_the_first_install_has_yet_to_create_its_hook_directory(self):
+        # Hold the install lock at the earliest point in a fresh home. While the
+        # recovery CLI is waiting, make an unowned group visible as a control.
+        lock = os.open(self.home, os.O_RDONLY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            env = self.env()
+            with subprocess.Popen([sys.executable, ms.ENTRY, "recover-antigravity", "--home", self.home],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env) as recovering:
+                try:
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        recovering.wait(timeout=1)
+                    self.write({self.HOOKS: json.dumps({self.GROUP: {"Stop": []}})})
+                finally:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+                out, err = recovering.communicate(timeout=10)
+                self.assertNotEqual(recovering.returncode, 0, out)
+                self.assertEqual(err, "")
+                self.assertIn("归属", out)
+        finally:
+            os.close(lock)
+
+    def test_unsafe_existing_hooks_are_preserved(self):
+        for raw in ("{", "[]", '{"personal": {}, "personal": {}}',
+                    json.dumps({self.GROUP: {"Stop": []}})):
+            with self.subTest(raw=raw):
+                self.write({self.HOOKS: raw})
+                code, out = self.install()
+                self.assertNotEqual(code, 0, out)
+                self.assertIn("外部终端", out)
+                self.assertEqual(self.read(self.HOOKS), raw)
+                self.assertFalse(os.path.exists(self.h(".agents/governance/hooks/antigravity_guard.pyz")))
+
+    def test_linked_hooks_directory_is_neither_modified_nor_activated(self):
+        elsewhere = self.path("personal-settings")
+        os.makedirs(elsewhere)
+        os.makedirs(self.h(".gemini"))
+        os.symlink(elsewhere, self.h(".gemini/config"))
+        code, out = self.install()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("外部终端", out)
+        self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_interrupted_registration_change_retries_and_retires_the_old_group(self):
+        self.assertEqual(self.install()[0], 0)
+        old_hooks = self.read(self.HOOKS)
+        command = {"CommandLine": "fixture-stamp"}
+        self.assertEqual(self.decision("run_command", command), "allow")
+
+        # A later release changes both the packaged script and its registered arguments.
+        files = ms.source_files()
+        files["machine/scripts/machinelib/rules.py"]["content"] += '\nFORBIDDEN_COMMANDS += ("fixture-stamp",)\n'
+        files["machine/scripts/antigravity_guard.py"]["content"] += "\n# Second fixture release.\n"
+        support.commit_tree(self.source, files, "change fixture registration")
+        entry = os.path.join(self.source, "machine", "scripts", "machine.py")
+        install = ["install", "--source", self.source, "--home", self.home]
+
+        # Exit the fixture process at the OS rename boundary, after archive and receipt publication.
+        interrupt = """import os, runpy, sys
+hooks, entry = sys.argv[1:3]
+def interrupt_registration(event, args):
+    if event == "os.rename" and args[1] == hooks:
+        os._exit(73)
+sys.addaudithook(interrupt_registration)
+sys.argv = [entry] + sys.argv[3:]
+runpy.run_path(entry, run_name="__main__")
+"""
+        before = ms.snapshot(self.h(".agents/governance/hooks"))
+        result = subprocess.run([sys.executable, "-c", interrupt, self.h(self.HOOKS), entry] + install,
+                                capture_output=True, env=self.env(), timeout=30)
+        self.assertEqual(result.returncode, 73, result.stderr)
+        after = ms.snapshot(self.h(".agents/governance/hooks"))
+        for name in ("initial-hooks", "antigravity_guard.pyz"):
+            self.assertNotEqual(before[name], after[name], name)
+        self.assertEqual(self.read(self.HOOKS), old_hooks)
+        code, out, err = support.run_cli(entry, ["check", "--home", self.home], env=self.env())
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn("版本待更新", out)
+
+        for _ in range(2):
+            code, out, err = support.run_cli(entry, install, env=self.env())
+            self.assertEqual((code, err), (0, ""), out)
+            self.assertEqual(self.decision("run_command", command), "deny")
+        current_hooks = self.read(self.HOOKS)
+        self.write({self.HOOKS: old_hooks})
+        code, out, err = support.run_cli(entry, ["recover-antigravity", "--home", self.home], env=self.env())
+        self.assertEqual((code, err), (2, ""), out)
+        self.assertIn("归属", out)
+        self.assertEqual(self.read(self.HOOKS), old_hooks)
+        self.write({self.HOOKS: current_hooks})
+        self.recover()
+        self.assertFalse(os.path.lexists(self.h(self.HOOKS)))
+
+    def test_interrupted_update_can_be_recovered_from_the_external_terminal(self):
+        self.assertEqual(self.install()[0], 0)
+        # Terminate the disposable installer during candidate validation while its
+        # old group is active. The parent's return code proves the interruption.
+        files = ms.source_files()
+        files["machine/scripts/antigravity_guard.py"] = "import os, signal\nos.kill(os.getppid(), signal.SIGTERM)\n"
+        support.commit_tree(self.source, files, "interrupt candidate validation")
+        code, _ = self.install()
+        self.assertEqual(code, -signal.SIGTERM)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+        self.assertEqual(self.decision("run_command", {"CommandLine": "ghm"}), "deny")
+        self.recover()
+        self.assertFalse(os.path.lexists(self.h(self.HOOKS)))
+        support.commit_tree(self.source, ms.source_files(), "restore working candidate")
+        self.assertEqual(self.install()[0], 0)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+
+    def test_unusable_config_directory_gives_a_recovery_action(self):
+        self.write({".gemini/config": "preserve this file"})
+        code, out = self.install()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("外部终端", out)
+        self.assertEqual(self.read(".gemini/config"), "preserve this file")
 
     def test_the_app_link_is_created_where_absent(self):
         code, out = self.install()

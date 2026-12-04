@@ -4,10 +4,10 @@ Start with [Build and verification](../agents/build.md) for the ordered checks a
 habit-only commands. This reference describes the current state.
 
 `machine/scripts/machine.py` is the one entry for the install, the machine check, the
-governed-repository list and the account wizard (#44 §8, §9). Its subcommands, `install
---source <tree> --home <dir>`, `check`, `list` and `wizard`, print Chinese reports and exit 0
+governed-repository list, desktop hook recovery and the account wizard (#44 §8, §9). Its subcommands, `install
+--source <tree> --home <dir>`, `check`, `list`, `recover-antigravity` and `wizard`, print Chinese reports and exit 0
 when nothing failed, 1 when an item or line failed or the wizard stopped at a step, and 2 on a
-refusal that wrote nothing. `machinelib/__init__.py` names the layout; `install.py`'s and
+refusal. The forward-only check precedes all writes. `machinelib/__init__.py` names the layout; `install.py`'s and
 `wizard.py`'s docstrings give the steps.
 
 - **The ready command**: see [habit-only commands](../agents/build.md#commands-only-habit-runs).
@@ -90,10 +90,9 @@ refusal that wrote nothing. `machinelib/__init__.py` names the layout; `install.
   <https://antigravity.google/docs/plugins>) as a `说明` line that never fails. Its
   permission rules live in its settings UI and no file is documented for them
   (<https://antigravity.google/docs/agent-settings>, <https://antigravity.google/docs/permissions>),
-  so neither the install nor the check manages them and its limits against `ghm` and
-  Actions-secret writes rest on instructions, as deepseekharness's do; the deny entries item
-  names only Claude Code and OpenCode. It finds the machine skill root without configuration,
-  as habit's 2026-11-26 probe on #321 observed.
+  so the install leaves the permission settings to the UI. The separate global hook
+  has its own check and [recovery procedure](#antigravity-desktop-hook). The app finds the
+  machine skill root without configuration, as habit observed on #321.
 - **Personal skills**: a machine skill is a directory in
   `~/.agents/skills` named in the machine skill set; every other skill there and every skill
   in `~/.codex/skills` is personal. The install never writes inside a personal skill, nor
@@ -159,3 +158,73 @@ allowed change, the Codex user-only key appended to a user-invoked skill whose
   lines per file, for the Merge summary; `--from` names another older commit.
 - Only these evidence runs reach GitHub, read-only. Suites pass `--upstream` a local
   repository built at test time instead.
+
+## Antigravity desktop hook
+
+The install adds the `agent-repo-governance` group to `~/.gemini/config/hooks.json`.
+This is an account-wide file also read by the IDE and CLI. Use an exclusive installation
+or recovery window and close customization editors. The machine command serializes its
+own hook changes. Other programs can write the same file independently. [Hook contract](https://antigravity.google/docs/hooks.md)
+
+The registered command uses the absolute system Python and a self-contained Python archive in
+`~/.agents/governance/hooks/`, outside the directory replaced when the machine tools are
+updated. The archive includes the shared output redactor. Its arguments carry the machine
+rules’ forbidden command prefixes.
+Install stages the candidate and feeds it inert denied and ordinary inputs before it
+atomically replaces the active script. It records whether the hooks file originally
+existed before publishing the group. Existing groups survive installation and repair.
+A linked path, ambiguous JSON or an unowned name collision needs attention in the external
+terminal. Install and recovery compare the current group with the recorded managed
+registration before replacing or removing it. If a personal group now uses that name,
+rename the personal group to preserve it, then retry. Editing or disabling a managed
+group also changes its fingerprint. If its ownership is confirmed, follow the manual
+removal procedure below and repeat install.
+
+**What is matched.** For `run_command`, the script inspects `CommandLine`. For
+`manage_task` with `Action=send_input`, it treats each `Input` as an independent text
+fragment. A literal command beginning with `ghm`, or `gh secret` followed by `set`,
+`delete` or `remove`, receives `deny`. Other ordinary operations, including
+`gh secret list`, receive `allow`, leaving the approval decision to the preset.
+The classifier recognizes quoted literal words, leading assignments, option-free
+`env`, `command` and `nohup`, and simple commands separated by a newline, semicolon,
+pipe or ampersand. Arguments containing policy text are ordinary data.
+
+The hook never executes input. Its scope excludes shell expansions, interpreter or
+script contents, aliases, complex shell grammar, options that change the command prefix,
+and commands assembled across interactive fragments. Unescaped backslash-newline pairs
+join continued lines outside single quotes and shell comments. A here-string consumes its adjacent file descriptor, if present, and its
+operand. Scanning then resumes. A here-document ends scanning at its introducer. An
+incomplete shell word denies a command launch. In interactive text, an incomplete word
+ends scanning for the line. Scanning resumes after the next remaining newline. A
+process consuming interactive text may treat it as data. The instruction
+limits still apply to all forms, including API writes.
+
+**External recovery.** From a terminal outside the app, run
+`/usr/bin/python3 ~/.agents/governance/machine/scripts/machine.py recover-antigravity`.
+It removes the managed group from the *current* file before removing the script. Other
+groups and their subsequent edits survive. If the file was originally absent and no
+groups remain, it restores absence. Repeating recovery is safe. Retry an ordinary command
+in the app. Machine check reports the missing registration until install restores it.
+
+If Python, the installed command or its recovery record is unavailable, close editors
+of the hook configuration and open `~/.gemini/config/hooks.json` from an external
+terminal in a text editor. Verify ownership, then remove only the top-level
+`agent-repo-governance` member, keeping valid JSON and all other groups. Remove the empty
+file only if its original absence is known. If JSON is damaged, repair it there first.
+Keep the script in place until the group is gone. If the recovery record itself is lost
+or invalid, move the verified managed files `~/.agents/governance/hooks/initial-hooks`
+and `antigravity_guard.pyz` in that same directory aside before repeating install.
+Repair Command Line Tools if system Python is unavailable.
+
+**Evidence.** Machine check reads the registration and recovery record, compares the guard’s
+SHA-256 digest to the installation record and checks the configured Python runtime. It cannot establish
+that a running desktop session loaded the group. E-2 qualifies a temporary hook. Its
+approval-prompt evidence applies to the Default and Request Review presets. Its execution
+matrix for children, background tasks and interactive input applies to Auto. Group
+precedence, UI rewriting and command interpretation remain unqualified for the managed
+guard. [E-2 evidence and limits](https://github.com/Habit130/agent-repo-governance/issues/420#issuecomment-7405428799)
+
+When habit installs, record the installed commit, desktop version, presets and execution
+surfaces tested, benign deny and approval-control outcomes, and recovery result on
+[#390](https://github.com/Habit130/agent-repo-governance/issues/390) before updating
+an ADR or governance claim about enforcement.
