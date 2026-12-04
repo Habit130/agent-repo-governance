@@ -1188,7 +1188,7 @@ class VersionFivePush(PushAndOpenRecords, support.TempDirCase):
     watch = watch_v5
 
 
-class VersionSevenOpenRecords(OpenRecordFailures, support.TempDirCase):
+class OpenRecordsFromVersionSeven(OpenRecordFailures, support.TempDirCase):
     def test_unknown_open_records_suppress_all_writes(self):
         for version in store.Store(support.REAL_STORE).versions():
             if version >= 7:
