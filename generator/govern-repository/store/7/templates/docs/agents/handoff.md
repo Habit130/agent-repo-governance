@@ -11,7 +11,7 @@ Name sender and target in a mid-session request or final handoff.
 | Message | What to give habit |
 | --- | --- |
 | Ordinary conversation | Discussion, answers, progress. No form. |
-| Mid-session request | One thing needed to continue. Give the whole command or click location and the words to say on return. For a choice, give options and a recommendation. Usually two or three lines without headings. |
+| Mid-session request | One thing needed to continue. Give the whole command or click location and the words to say on return. For a choice, give options and a recommendation. No headings. Usually two or three lines. |
 | Escalation | Give the full question and options in the mid-session request. Put one "Waiting on habit: …" line on the PR or ticket. |
 | Mid-session user-invoked skill | Follow the user-invoked skill rule in `AGENTS.md`. Put the invocation alone in a block. Ask habit to type it in this session. That is the entire reply. |
 | Final handoff | Use when the session has no next step, at the moments below. |
@@ -26,7 +26,7 @@ Name sender and target in a mid-session request or final handoff.
 | Any role | Cannot continue and needs a takeover. |
 
 1. State the conclusion.
-2. Number habit's next actions in order, with each command in full. Follow the user-invoked skill rule in `AGENTS.md`. Use the start block in `AGENTS.md`, How to start.
+2. Number habit's next actions in order, with each command in full. Follow the user-invoked skill rule in `AGENTS.md`. For a start request, use the start block in `AGENTS.md`, How to start.
 3. State whether this session can close. If it stays open, say what it awaits and what habit says on return.
 
 Then add the Planner's dispatch plan if present, and any unfinished work or risk. Before closing, follow `AGENTS.md`, Talking to habit and to other agents, for the GitHub record and terminal language. Under unfinished, name only what the session could not record. Omit empty parts. Use headings only for a dispatch plan or several actions. Keep short handoffs to a few sentences.

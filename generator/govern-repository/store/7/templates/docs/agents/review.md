@@ -63,7 +63,7 @@ Only habit may waive one named required item on one PR at one head.
 | Item | Eligible |
 | --- | --- |
 | `self-verification` | Every tier. |
-| `bot-1` | Medium and high. At medium waive the exhausted slot itself as `bot-1`. |
+| `bot-1` | Medium and high. If habit waives an exhausted medium slot, name `bot-1`. |
 | `reviewer` | High only. Keep the Reviewer on fixed content or instruction files when Copilot is the head's only completed bot. |
 | `security` | High with `Security review applies: yes`. |
 | `verification "<the row's text>"` | A required row of the repository's verification table. |

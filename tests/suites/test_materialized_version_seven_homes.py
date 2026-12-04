@@ -388,6 +388,21 @@ class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
         summary = self.section("merge-summary", "## On the PR")
         self.assertNotRegex(summary, r"v4-to-v5|seven digits|first PR governed by v5")
 
+    def test_all_seven_terminal_items_are_required_in_order(self):
+        path = "docs/agents/merge-summary.md"
+        for original, changed in (
+            ("6. What the checks leave uncovered.\n7. How to revert.",
+             "7. How to revert.\n6. What the checks leave uncovered."),
+            ("4. Plain evidence.", "4. Plain evidence. This item is optional at all tiers."),
+        ):
+            def altered(name):
+                text = self.text(name)
+                return text.replace(original, changed, 1) if name == path else text
+
+            with self.subTest(changed=changed):
+                failures = condition_failures(self.VERSION, altered)
+                self.assertTrue(any("389/In the terminal, Seven required items" in f for f in failures), failures)
+
     def test_new_head_reviews_cannot_be_narrowed_to_syncs(self):
         path = "docs/agents/review.md"
 

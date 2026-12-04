@@ -144,7 +144,7 @@ class VersionSevenWaiverPolicy(VersionThreeRendered):
     def test_waivers_define_eligible_reviews_and_conditions(self):
         for row in (
             "| `self-verification` | Every tier. |",
-            "| `bot-1` | Medium and high. At medium waive the exhausted slot itself as `bot-1`. |",
+            "| `bot-1` | Medium and high. If habit waives an exhausted medium slot, name `bot-1`. |",
             "| `reviewer` | High only. Keep the Reviewer on fixed content or instruction files "
             "when Copilot is the head's only completed bot. |",
             "| `security` | High with `Security review applies: yes`. |",
@@ -285,7 +285,7 @@ class VersionSevenReferences(VersionThreeRendered):
         self.assertNotIn("\n```", handoff)
         for rule in (
             "[Issue and PR references](issue-tracker.md#issue-and-pr-references)",
-            "Use the start block in `AGENTS.md`, How to start.",
+            "For a start request, use the start block in `AGENTS.md`, How to start.",
             "One start instruction per request.",
         ):
             with self.subTest(rule=rule):
@@ -295,7 +295,7 @@ class VersionSevenReferences(VersionThreeRendered):
         text = flat(self.text("docs/agents/handoff.md"))
         for rule in (
             "Give the whole command or click location and the words to say on return.",
-            "For a choice, give options and a recommendation.",
+            "For a choice, give options and a recommendation. No headings. Usually two or three lines.",
             'Put one "Waiting on habit: …" line on the PR or ticket.',
             "Put the invocation alone in a block. Ask habit to type it in this session. That is the entire reply.",
             "Tickets approved and dispatchable, or planning round over.",

@@ -10,7 +10,7 @@ HIGH_ANSWERS = (
 )
 REVIEW_KINDS = (
     "List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: "
-    "`self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each listed slot. See "
+    "`self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each listed bot slot. See "
     "[`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines."
 )
 HIGH_SECURITY = (
@@ -29,6 +29,18 @@ MEDIUM_REPORT = (
     "For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an "
     "independent session reviewed. A Builder writing the medium summary must name the bot that reviewed or "
     "its exact-head waiver."
+)
+
+TERMINAL_ITEMS = (
+    "Include all seven items in order. "
+    "1. Tier and reason. "
+    "2. Changes in three to five bullets. "
+    "3. Each acceptance criterion and whether met. "
+    "4. Plain evidence. List each waiver's item, reason and link, and each fallback. Reviewer citing CI links "
+    "each run with its head SHA and covered commands, alongside local rerun results. "
+    "5. Each finding and its answer in one sentence. "
+    "6. What the checks leave uncovered. "
+    "7. How to revert."
 )
 
 SUMMARY_WORDING = {
@@ -118,29 +130,17 @@ SUMMARY_WORDING = {
         "Write in Chinese. First line: tier, verdict and counts of Important, Nit and Pre-existing findings.",
     ("In the terminal", "Tier, verdict and three finding counts"):
         "First line: tier, verdict and counts of Important, Nit and Pre-existing findings.",
-    ("In the terminal", "Seven required items"):
-        "1. Tier and reason. 2. Changes in three to five bullets. 3. Each acceptance criterion and whether "
-        "met.",
-    ("In the terminal", "Tier and reason"):
-        "1. Tier and reason.",
-    ("In the terminal", "Three to five change bullets"):
-        "2. Changes in three to five bullets.",
-    ("In the terminal", "Each acceptance criterion"):
-        "3. Each acceptance criterion and whether met.",
-    ("In the terminal", "Evidence in plain words"):
-        "4. Plain evidence.",
-    ("In the terminal", "Finding and answer in one sentence"):
-        "5. Each finding and its answer in one sentence.",
-    ("In the terminal", "Uncovered behavior"):
-        "6. What the checks leave uncovered.",
-    ("In the terminal", "Revert"):
-        "7. How to revert.",
-    ("In the terminal", "Waiver item, reason and link; each fallback"):
-        "List each waiver's item, reason and link, and each fallback.",
-    ("In the terminal", "Reviewer CI run, SHA and covered commands"):
-        "Reviewer citing CI links each run with its head SHA and covered commands,",
-    ("In the terminal", "Local reruns alongside CI"):
-        "alongside local rerun results.",
+    ("In the terminal", "Seven required items"): TERMINAL_ITEMS,
+    ("In the terminal", "Tier and reason"): TERMINAL_ITEMS,
+    ("In the terminal", "Three to five change bullets"): TERMINAL_ITEMS,
+    ("In the terminal", "Each acceptance criterion"): TERMINAL_ITEMS,
+    ("In the terminal", "Evidence in plain words"): TERMINAL_ITEMS,
+    ("In the terminal", "Finding and answer in one sentence"): TERMINAL_ITEMS,
+    ("In the terminal", "Uncovered behavior"): TERMINAL_ITEMS,
+    ("In the terminal", "Revert"): TERMINAL_ITEMS,
+    ("In the terminal", "Waiver item, reason and link; each fallback"): TERMINAL_ITEMS,
+    ("In the terminal", "Reviewer CI run, SHA and covered commands"): TERMINAL_ITEMS,
+    ("In the terminal", "Local reruns alongside CI"): TERMINAL_ITEMS,
     ("In the terminal", "High risk, rehearsal and pending approvals with impact and reversibility"):
         "At high add why high, rehearsal result and each step awaiting habit's go-ahead, its effect and "
         "reversibility.",
