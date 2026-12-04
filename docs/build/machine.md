@@ -192,10 +192,10 @@ pipe or ampersand. Arguments containing policy text are ordinary data.
 The hook never executes input. Its scope excludes shell expansions, interpreter or
 script contents, aliases, complex shell grammar, options that change the command prefix,
 and commands assembled across interactive fragments. Unescaped backslash-newline pairs
-join continued lines outside single quotes and shell comments. A here-string consumes its
-operand, and scanning resumes. A here-document ends scanning at its introducer. An
+join continued lines outside single quotes and shell comments. A here-string consumes its adjacent file descriptor, if present, and its
+operand. Scanning then resumes. A here-document ends scanning at its introducer. An
 incomplete shell word denies a command launch. In interactive text, an incomplete word
-ends the segment, and scanning resumes at the next command separator when present. A
+ends scanning for the line. Scanning resumes after the next remaining newline. A
 process consuming interactive text may treat it as data. The instruction
 limits still apply to all forms, including API writes.
 

@@ -519,13 +519,17 @@ class AppGlobalFiles(InstallCase):
             ("comment ends on the physical newline", "note # 'end" + join + "fixture stamp", "deny"),
             ("after a here-string and semicolon", "note <<< word; fixture stamp", "deny"),
             ("after a here-string and newline", "note <<< word\nfixture stamp", "deny"),
+            ("descriptor belongs to here-string", "0<<<word fixture stamp", "deny"),
+            ("descriptor between command words", "fixture 0<<<word stamp", "deny"),
+            ("separated number is an argument", "fixture 0 <<<word stamp", "allow"),
             ("here-string operand is data", "note <<< 'text; fixture stamp'", "allow"),
             ("incomplete shell quote", 'note "unfinished', "deny"),
         )
         for label, line, expected in cases:
             with self.subTest(label=label):
                 self.assertEqual(self.decision("run_command", {"CommandLine": line}, rule), expected)
-        for text, expected in (("it's fine", "allow"), ("it's fine\nfixture stamp", "deny")):
+        for text, expected in (("it's fine", "allow"), ('note "unfinished; fixture stamp', "allow"),
+                               ("it's fine\nfixture stamp", "deny")):
             self.assertEqual(self.decision("manage_task", {"Action": "send_input", "Input": text}, rule), expected)
 
     def test_deep_json_gets_a_fixed_denial_without_diagnostics(self):

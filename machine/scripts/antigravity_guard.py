@@ -11,11 +11,11 @@ from govlib.secrets import redact
 # only literal shell words; stop at a here-document rather than classifying its data.
 _TOKEN = re.compile(r"""
     [ \t\r]+ | \#[^\n]*                        # whitespace or a shell comment
-    | <<< | << | [<>]& | &>>? | [;&|\n<>]            # shell operators outside quotes
+    | (?P<here_string>[0-9]*<<<)                # optional adjacent file descriptor
+    | << | [<>]& | &>>? | [;&|\n<>]            # other shell operators outside quotes
     | (?: [^ \t\r\n"'\\;&|<>] | \\[^\n]       # pieces of one shell word
         | "(?:\\.|[^"\\])*" | '[^']*' )+
 """, re.VERBOSE)
-_SEPARATOR = re.compile(r"[;&|\n]")
 _ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 
 
@@ -61,12 +61,13 @@ def command_words(line, interactive):
         if match is None:
             if not interactive:
                 raise ValueError("Incomplete shell word")
-            # Interactive text may be prose. Keep checking later command segments.
+            # Punctuation in unfinished interactive prose can be data. Start afresh
+            # on the next line without treating same-line punctuation as a command.
             yield words
-            boundary = _SEPARATOR.search(line, pos)
-            if not boundary:
+            boundary = line.find("\n", pos)
+            if boundary == -1:
                 return
-            pos = boundary.end()
+            pos = boundary + 1
             words = []
             here_string_operand = False
             continue
@@ -78,7 +79,7 @@ def command_words(line, interactive):
             yield words
             words = []
             here_string_operand = False
-        elif raw == "<<<":
+        elif match.lastgroup == "here_string":
             here_string_operand = True
         elif not raw.isspace() and not raw.startswith("#"):
             if here_string_operand:
