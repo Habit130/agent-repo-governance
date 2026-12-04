@@ -2,6 +2,8 @@
 
 import json
 import os
+import shlex
+import signal
 import subprocess
 import unittest
 
@@ -463,6 +465,129 @@ class AppGlobalFiles(InstallCase):
     """The Antigravity app's global instruction link and its conflicting global files (#323)."""
 
     CONFLICTS = (".gemini/GEMINI.md", ".gemini/config/AGENTS.md", ".gemini/config/GEMINI.md")
+
+    HOOKS = ".gemini/config/hooks.json"
+    GROUP = "agent-repo-governance"
+
+    def decision(self, name, args):
+        group = json.loads(self.read(self.HOOKS))[self.GROUP]
+        handler, = group["PreToolUse"]
+        self.assertEqual(handler["matcher"], "run_command|manage_task")
+        hook, = handler["hooks"]
+        payload = {"hookEventName": "PreToolUse", "toolCall": {"name": name, "args": args}}
+        result = subprocess.run(shlex.split(hook["command"]), input=json.dumps(payload), env=self.env(),
+                                capture_output=True, text=True, check=True, timeout=10)
+        self.assertEqual(result.stderr, "")
+        return json.loads(result.stdout)["decision"]
+
+    def test_registered_guard_classifies_inert_tool_input(self):
+        code, out = self.install()
+        self.assertEqual(code, 0, out)
+        for line, expected in (("ghm", "deny"), ("gh secret set EXAMPLE", "deny"),
+                               ("gh secret delete EXAMPLE", "deny"), ("gh secret remove EXAMPLE", "deny"),
+                               ("gh secret list", "allow"), ("echo 'gh secret set EXAMPLE'", "allow"),
+                               ("printf '%s' ghm", "allow"),
+                               ("echo harmless && env FLAG=ok gh secret set EXAMPLE", "deny"),
+                               ("printf x | command 'gh' secret remove EXAMPLE", "deny"),
+                               ("pwd\nghm", "deny"), ("ghm; pwd", "deny"),
+                               ("echo ';' ghm", "allow"), ("echo '# ok; ghm'", "allow"),
+                               ("printf x # comment; ghm", "allow"),
+                               ("echo data >& ghm", "allow"), ("echo data &>ghm", "allow"),
+                               ("cat <<'END'\nghm\nEND", "allow")):
+            with self.subTest(line=line):
+                self.assertEqual(self.decision("run_command", {"CommandLine": line}), expected)
+        self.assertEqual(self.decision("manage_task", {"Action": "send_input", "Input": "ghm\n"}), "deny")
+        self.assertEqual(self.decision("manage_task", {"Action": "status"}), "allow")
+
+    def test_invalid_candidate_update_keeps_the_working_registration_and_script(self):
+        self.assertEqual(self.install()[0], 0)
+        old_hooks = self.read(self.HOOKS)
+        old_command = json.loads(old_hooks)[self.GROUP]["PreToolUse"][0]["hooks"][0]["command"]
+        guard = next(arg for arg in shlex.split(old_command) if arg.endswith(".py"))
+        old_script = support.read_text(guard)
+        support.commit_tree(self.source, {**ms.source_files(), "machine/scripts/antigravity_guard.py":
+                                          'print(\'{"decision":"allow"}\')\n'}, "unusable candidate")
+        code, out = self.install()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("Antigravity", out)
+        self.assertEqual(self.read(self.HOOKS), old_hooks)
+        self.assertEqual(support.read_text(guard), old_script)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "ghm"}), "deny")
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+
+    def recover(self):
+        entry = self.h(".agents", "governance", "machine", "scripts", "machine.py")
+        code, out, err = support.run_cli(entry, ["recover-antigravity", "--home", self.home], env=self.env())
+        self.assertEqual((code, err), (0, ""), out)
+
+    def test_external_recovery_restores_absence_and_reinstall_works(self):
+        self.assertEqual(self.install()[0], 0)
+        os.unlink(self.h(".agents/governance/hooks/antigravity_guard.py"))
+        self.recover()
+        self.assertFalse(os.path.lexists(self.h(self.HOOKS)))
+        self.recover()
+        self.assertEqual(self.install()[0], 0)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+
+    def test_external_recovery_keeps_groups_edited_after_install(self):
+        self.write({self.HOOKS: json.dumps({"personal": {"enabled": True}})})
+        os.chmod(self.h(self.HOOKS), 0o640)
+        self.assertEqual(self.install()[0], 0)
+        data = json.loads(self.read(self.HOOKS))
+        self.assertEqual(data["personal"], {"enabled": True})
+        data["personal"]["enabled"] = False
+        data["later"] = {"Stop": []}
+        with open(self.h(self.HOOKS), "w") as handle:
+            json.dump(data, handle)
+        self.assertEqual(self.install()[0], 0)
+        self.recover()
+        self.assertEqual(json.loads(self.read(self.HOOKS)), {"personal": {"enabled": False}, "later": {"Stop": []}})
+        self.assertEqual(os.stat(self.h(self.HOOKS)).st_mode & 0o777, 0o640)
+
+    def test_unsafe_existing_hooks_are_preserved(self):
+        for raw in ("{", "[]", '{"personal": {}, "personal": {}}',
+                    json.dumps({self.GROUP: {"Stop": []}})):
+            with self.subTest(raw=raw):
+                self.write({self.HOOKS: raw})
+                code, out = self.install()
+                self.assertNotEqual(code, 0, out)
+                self.assertIn("外部终端", out)
+                self.assertEqual(self.read(self.HOOKS), raw)
+                self.assertFalse(os.path.exists(self.h(".agents/governance/hooks/antigravity_guard.py")))
+
+    def test_linked_hooks_directory_is_neither_modified_nor_activated(self):
+        elsewhere = self.path("personal-settings")
+        os.makedirs(elsewhere)
+        os.makedirs(self.h(".gemini"))
+        os.symlink(elsewhere, self.h(".gemini/config"))
+        code, out = self.install()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("外部终端", out)
+        self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_interrupted_update_can_be_recovered_from_the_external_terminal(self):
+        self.assertEqual(self.install()[0], 0)
+        # Terminate the disposable installer during candidate validation while its
+        # old group is active. The parent's return code proves the interruption.
+        files = ms.source_files()
+        files["machine/scripts/antigravity_guard.py"] = "import os, signal\nos.kill(os.getppid(), signal.SIGTERM)\n"
+        support.commit_tree(self.source, files, "interrupt candidate validation")
+        code, _ = self.install()
+        self.assertEqual(code, -signal.SIGTERM)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+        self.assertEqual(self.decision("run_command", {"CommandLine": "ghm"}), "deny")
+        self.recover()
+        self.assertFalse(os.path.lexists(self.h(self.HOOKS)))
+        support.commit_tree(self.source, ms.source_files(), "restore working candidate")
+        self.assertEqual(self.install()[0], 0)
+        self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
+
+    def test_unusable_config_directory_gives_a_recovery_action(self):
+        self.write({".gemini/config": "preserve this file"})
+        code, out = self.install()
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("外部终端", out)
+        self.assertEqual(self.read(".gemini/config"), "preserve this file")
 
     def test_the_app_link_is_created_where_absent(self):
         code, out = self.install()

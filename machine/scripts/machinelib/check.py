@@ -19,7 +19,7 @@ import json
 import os
 import re
 
-from machinelib import AGENT, CODEX_APP, GENERATOR, home as homes, rules, skills, state as states
+from machinelib import AGENT, CODEX_APP, GENERATOR, antigravity, home as homes, rules, skills, state as states
 
 CODEX_ITEMS = ("Codex rules", "Codex skill list")
 ITEMS = CODEX_ITEMS + (
@@ -322,6 +322,8 @@ def run(home, codex=None, machine_names=None):
     add("Codex user-only key", failures, "每个 user-invoked machine skill 都有 Codex user-only key", notes)
     add("名称冲突", _collision_problems(home, machine_names), "没有 personal skill 与 machine skill 同名，~/.codex/skills/ 里也没有")
     add("deny entries", _deny_problems(home), "Claude Code 和 OpenCode 都拒绝 ghm 和 Actions secret 写入，允许 `gh secret list`")
+    add("Antigravity hook", antigravity.problems(home),
+        "登记、恢复记录、脚本内容和 Python 运行时检查通过；桌面 app 实际加载情况需单独验证")
     add("links", _link_problems(home), "五个链接就位，~/.dsh/AGENTS.md 和 Antigravity app 的其他全局指令文件不存在",
         _app_rule_notes(home))
     add("managed skills", _managed_problems(home), "managed skills 与 installed state 一致")

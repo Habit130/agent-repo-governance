@@ -61,7 +61,7 @@ except (machinelib.MachineError, ImportError) as error:
     write_line(str(error), sys.stdout)
     sys.exit(2)
 
-from machinelib import MachineError, check, governed, home as homes, install, wizard  # noqa: E402
+from machinelib import MachineError, antigravity, check, governed, home as homes, install, wizard  # noqa: E402
 
 
 class MachineArgumentParser(argparse.ArgumentParser):
@@ -89,7 +89,7 @@ def main(argv=None):
     parser = MachineArgumentParser(prog="machine.py", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", metavar="command")
     commands.required = True
-    for name in ("install", "check", "list", "wizard"):
+    for name in ("install", "check", "list", "wizard", "recover-antigravity"):
         command = commands.add_parser(name)
         command.add_argument("--home", default=os.path.expanduser("~"), required=name == "install")
         if name == "install":
@@ -102,6 +102,10 @@ def main(argv=None):
     try:
         if args.command == "install":
             return emit(install.run(args.source, home, codex))
+        if args.command == "recover-antigravity":
+            antigravity.recover(home)
+            write_line("Antigravity hook 已解除登记，可在 app 中重试普通命令", sys.stdout)
+            return 0
         if args.command == "wizard":
             return wizard.run(home)
         if args.command == "check":

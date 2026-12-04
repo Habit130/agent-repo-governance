@@ -39,6 +39,16 @@ Install 之后，machine check 和 governed-repository list 可单独运行。�
 /usr/bin/python3 ~/.agents/governance/machine/scripts/machine.py list
 ```
 
+Install 会把 Antigravity 的受管 hook 登记到当前系统账户的全局配置。安装时请留出独占窗口，关闭 hook 配置编辑器。Machine check 检查登记、脚本和 Python；桌面 app 是否加载该版本，需另外观察。
+
+如果 Antigravity 连普通命令也被 hook 拦住，habit 在 **Antigravity 之外的终端** 运行以下命令，解除受管组，保留其他组。恢复后在 app 中重试普通命令。下次 install 会重新登记。
+
+```sh
+/usr/bin/python3 ~/.agents/governance/machine/scripts/machine.py recover-antigravity
+```
+
+安装中断、Python 不可用或配置有冲突时，见[手动恢复与验证边界](docs/build/machine.md#antigravity-desktop-hook)。
+
 Install 只写 machine skills，从不写 personal skill，也不经 personal skill 里的链接写入。Machine check 里，machine skill 缺少 Codex user-only key、在 Codex skill list 里被省略或描述被截短时算失败；personal skill 出现同样的问题只报告（`说明`），不算失败。
 
 ### 第一次 Initialize

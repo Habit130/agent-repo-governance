@@ -13,7 +13,8 @@ import credential_plants as plants
 import machine_support as ms
 import support
 
-ITEMS = ("Codex rules", "Codex skill list", "Codex user-only key", "名称冲突", "deny entries", "links", "managed skills", "identity")
+ITEMS = ("Codex rules", "Codex skill list", "Codex user-only key", "名称冲突",
+         "deny entries", "Antigravity hook", "links", "managed skills", "identity")
 
 
 class CheckCase(support.TempDirCase):
@@ -144,6 +145,23 @@ class CheckDiagnostics(CheckCase):
 
 
 class EveryItem(CheckCase):
+    def test_antigravity_drift_is_actionable_without_running_the_installed_guard(self):
+        hooks = self.h(".gemini/config/hooks.json")
+        with open(hooks) as handle:
+            data = json.load(handle)
+        data["agent-repo-governance"]["enabled"] = False
+        with open(hooks, "w") as handle:
+            json.dump(data, handle)
+        guard = self.h(".agents/governance/hooks/antigravity_guard.py")
+        with open(guard, "w") as handle:
+            handle.write("raise SystemExit('damaged guard executed')\n")
+        statuses, failures = self.check()
+        self.assert_only("Antigravity hook", statuses, failures, "登记", "脚本", "重新安装")
+        os.unlink(guard)
+        os.unlink(hooks)
+        statuses, failures = self.check()
+        self.assert_only("Antigravity hook", statuses, failures, "登记", "脚本")
+
     def test_a_ready_machine_passes_every_item(self):
         statuses, failures = self.check()
         self.assertEqual(set(statuses.values()), {"通过"}, failures)
