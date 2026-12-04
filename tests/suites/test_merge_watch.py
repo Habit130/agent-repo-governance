@@ -1189,7 +1189,12 @@ class VersionFivePush(PushAndOpenRecords, support.TempDirCase):
 
 
 class VersionSevenOpenRecords(OpenRecordFailures, support.TempDirCase):
-    watch = _load_watch(7)
+    def test_unknown_open_records_suppress_all_writes(self):
+        for version in store.Store(support.REAL_STORE).versions():
+            if version >= 7:
+                with self.subTest(version=version):
+                    self.watch = _load_watch(version)
+                    self.check_unknown_open_records()
 
 
 class WorkflowPermissions(unittest.TestCase):

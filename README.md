@@ -1,10 +1,10 @@
 # agent-repo-governance
 
-借鉴 Anthropic 的代码审查实践与 mattpocock/skills，构建个性化仓库治理体系。Claude Code、OpenCode、deepseekharness 和 Codex harness 均支持角色 session；Antigravity app 支持角色 session，需同时满足三个条件：仓库已采用 version 6、machine check 的 Antigravity app 项通过、仓库里没有该 app 自己的指令或配置文件，Antigravity CLI 不受支持；Codex review bot 是独立的 PR review bot。
+借鉴 Anthropic 的代码审查实践与 mattpocock/skills，构建个性化仓库治理体系。Claude Code、OpenCode、deepseekharness 和 Codex harness 均支持角色 session；Antigravity app 支持角色 session，需同时满足三个条件：仓库已采用 version 6 或更高版本、machine check 的 Antigravity app 项通过、仓库里没有该 app 自己的指令或配置文件，Antigravity CLI 不受支持；Codex review bot 是独立的 PR review bot。
 
 ## 运行
 
-Governance model version 6 已发布，version 7 是草稿。Generator `govern-repository` 仅在 Claude Code 和 OpenCode 中运行。Suites、检查和 CI 的命令见 `docs/agents/build.md`。
+Governance model version 7 已发布，version 8 是草稿。Generator `govern-repository` 仅在 Claude Code 和 OpenCode 中运行。Suites、检查和 CI 的命令见 `docs/agents/build.md`。
 
 ### 新机器
 
@@ -53,15 +53,13 @@ Install 只写 machine skills，从不写 personal skill，也不经 personal sk
 
 ### 第一次 Initialize
 
-Install 带来已发布的 version 6 后，一个 repository 的第一次 Initialize 这样走。
+Install 带来已发布的 version 7 后，一个 repository 的第一次 Initialize 这样走。
 
 1. 在这个 repository 的 checkout 目录里启动 Claude Code 或 OpenCode，不带参数调用 generator：Claude Code 里是 `/govern-repository`，OpenCode 里是 `@govern-repository`。Codex harness、deepseekharness 和 Antigravity app 不能运行它。
 2. Generator 给出 checklist，其中列出支持的 review bot。habit 按指引邀请 agent account 成为 collaborator，agent 随后接受邀请。
 3. Generator 发来一次中文确认，列出 sensitive paths、required checks、owner script 要替换的 rulesets 和要创建的 labels。habit 一次确认，包括启用哪些 review bot 以及顺序，并按 checklist 连接已选的 bot。Private repository 还要 habit 确认已了解两项限制。GitHub 在那里不检测或阻止 credential，Actions 分钟数有限。
 4. 按 Builder 的指引走完 high 的 review。按确认的顺序请求一个 review bot，当前 bot 不可用时按 Builder 的指引处理。按原样粘贴 Builder 的启动指令，启动一位 model vendor 与所有推送过提交的 Builder session 都不同的 Reviewer。读 high-risk report，运行 pinned merge 命令。原 Builder 仍在等待时，无需回复。等待不受支持、中断或 GitHub 证据不足而停止时，habit 可在原 Builder 对话说“继续”。
-5. 合并后的 product smoke 通过后，用 `!` 前缀运行 Builder 交给 habit 的 owner script 命令。从这时起只有 habit 能 merge。
-
-从 version 7 起，如果仓库没有可运行的产品，且 Initialize 也没有新增产品，generator 会在确认清单中列出依据。合并后，Builder 在实际的 squash commit 上复查。product smoke 通过，或复查确认仍然不适用，Builder 才交给 habit 运行 owner script 的命令。
+5. 如果仓库没有可运行的产品，且 Initialize 也没有新增产品，generator 会在确认清单中列出依据。合并后，Builder 在实际的 squash commit 上复查。product smoke 通过，或复查确认仍然不适用，Builder 才交给 habit 运行 owner script 的命令。habit 用 `!` 前缀运行该命令，从这时起只有 habit 能 merge。
 
 GitHub:https://github.com/habit130/agent-repo-governance
 

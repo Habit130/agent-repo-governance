@@ -76,7 +76,7 @@ class VersionSixAntigravityApp(VersionThreeRendered):
 
     def test_readme_names_the_app_and_the_unsupported_cli(self):
         text = support.read_text(REPOSITORY_README)
-        for condition in ("仓库已采用 version 6、", "machine check 的 Antigravity app 项通过",
+        for condition in ("仓库已采用 version 6 或更高版本、", "machine check 的 Antigravity app 项通过",
                           "仓库里没有该 app 自己的指令或配置文件"):
             self.assertIn(condition, text)
         self.assertNotIn("目前是草稿", text)
