@@ -2,84 +2,26 @@
 
 # Review bots
 
-The record's confirmed `review_bots` lists the enabled review bots, in preference order. A PR
-is judged by the list on the default branch before it merges: the Builder, the Reviewer and
-Merge watch read it there, never from the PR's head, so a PR that changes the list leaves its
-own requirements as they were. With no record on the default branch at all, as at an
-Initialize, the list the PR adds is the one, since there is no earlier list to lower. A
-supported bot missing from the list is disabled: never requested, retried, awaited or
-counted, and never reported as unavailable.
+Confirmed `review_bots` in the governance record lists enabled bots in preference order. A PR is judged by the list on the default branch before it merges: the Builder, the Reviewer and Merge watch read it there, never from the PR's head, so a PR that changes the list leaves its own requirements as they were. With no record on the default branch at all (as at an Initialize), the list the PR adds applies. Missing supported bots are disabled (never requested, retried, awaited, counted, or reported unavailable).
 
-- **Filling the slot.** At medium and high the Builder starts with the first enabled bot. When
-  it is unavailable, the next enabled bot takes the slot, a **fallback**. One bot completes
-  the list's purpose: it is an order to try for one slot, not a count of required bots.
-- **Requests.** When Codex takes the slot, first look for a completed review on the head
-  under [The Codex review bot](#the-codex-review-bot). An automatic completion fills the slot
-  without a manual request. Only habit posts a manual request. When a request is needed,
-  including after a repair push, the Builder hands habit the request from the provider's
-  subsection below.
-- **Unavailable**: no completed review on the head within the bot's wait after one more
-  request; an error or no quota is the same. A completed review with findings is completed.
-- **No bot left at medium.** After reading the bot policy, check whether every enabled bot is
-  unavailable or the list started empty. A Reviewer session substitutes only when one of
-  these conditions holds. It may use the Builder's vendor. habit starts it from the
-  Builder's Reviewer handoff. It posts the Comment review and a successful `Reviewer` status
-  on the head. Before writing, read [Merge summary](merge-summary.md). Post a readable summary with `reviewer=clear` and the slot as
-  `no-provider(none)` or `unavailable(<last enabled bot>)`, the last enabled bot in the
-  base record's ordered list. To use habit's `bot-1` waiver for this head, declare
-  `waived(<bot>)` or `waived(none)` ([Waivers](review.md#waivers) and [On the PR](merge-summary.md#on-the-pr)). No session skips
-  the review on its own authority.
-- **No bot left at high.** Escalate to habit, who waits or waives the slot ([Waivers](review.md#waivers)).
-  The Reviewer's review proceeds either way.
-- **Triggers.** Only a request comment writes a bot's trigger, since any comment holding one
-  starts the bot. Every other text, from PR bodies and evidence to answers, summaries and
-  issues, names the bot without writing its trigger.
-
-Everything specific to one provider sits in its subsection.
+- **Slot & fallback**: at medium and high, start with the first enabled bot. When unavailable (no completed review on the head within its wait after one more request, error, or no quota; a review with findings counts as completed), try the next enabled bot (**fallback**). One bot completes the list's purpose (order to try for one slot `bot-1`, not a count of required bots).
+- **Requests**: when Codex takes the slot, check first for a completed review on the head ([The Codex review bot](#the-codex-review-bot)); an automatic completion fills the slot without a manual request. Only habit posts manual requests; when needed (after repair pushes included), Builder hands habit the provider step below.
+- **No bot left at medium.** Check bot policy first: a Reviewer substitutes (same vendor allowed) only if every enabled bot is unavailable or list started empty. habit starts it from Reviewer handoff; post Comment review and successful `Reviewer` status on head, read [Merge summary](merge-summary.md), and write `reviewer=clear` with `no-provider(none)` or `unavailable(<last enabled bot>)` in base order. Using habit's `bot-1` waiver declares `waived(<bot>)` or `waived(none)` ([Waivers](review.md#waivers); [On the PR](merge-summary.md#on-the-pr)). No session skips review on its own authority.
+- **No bot left at high.** Escalate to habit, who waits or waives the slot ([Waivers](review.md#waivers)); Reviewer's review proceeds either way.
+- **Triggers**: only request comments write a bot trigger; PR bodies, evidence, answers, summaries, and issues name the bot without its trigger.
 
 ## The Codex review bot
 
-- **Name** in the record and the Merge summary: `codex`.
-- **Request**: `ghm pr comment <n> --body "@codex review"`, which habit runs. A PR comment to
-  it only ever requests a review, never a task.
-- **Wait**: 30 minutes.
-- **Completed on the head**: its comment's `codex-review-state:v1` marker, whose
-  `code_review.commit_sha` is the head and whose `code_review.status` is `completed`.
-- **Findings** are its inline comments: P0 and P1 are Important, the rest Nits.
-- **Codex security review** is an optional extra, offered in the Builder's Reviewer
-  handoff only on a PR that is high for authentication, privacy or secret handling.
-  habit may leave the request with no waiver. When it runs, its Medium and above findings
-  are Important, the rest Nits. It is never a kind in the fixed `Required reviews:` line.
-  It posts only findings at or above its threshold, so no posted finding is not a completed
-  clean review.
-  The Reviewer's security review stays required ([Security review](review.md#security-review)).
+- **Name**: `codex`. **Wait**: 30 minutes.
+- **Request**: `ghm pr comment <n> --body "@codex review"` (habit runs; only requests reviews, never tasks).
+- **Completed**: comment's `codex-review-state:v1` marker has `code_review.commit_sha == <head>` and `code_review.status == "completed"`.
+- **Findings**: inline comments; P0/P1 are Important, rest Nits.
+- **Codex security review**: optional extra offered in Reviewer handoff only on PRs high for auth, privacy, or secret handling (habit may omit without waiver). Medium+ findings are Important, rest Nits; never in `Required reviews:`. Posts only findings >= threshold, so zero comments != completed clean review. Reviewer's security review stays required ([Security review](review.md#security-review)).
 
 ## Copilot code review
 
-- **Name** in the record and the Merge summary: `copilot`.
-- **Request**: habit, in the browser, adds Copilot as the PR's reviewer at the Lite effort,
-  and again after each push. A request from the agent account is silently dropped, so no
-  agent makes one.
-- **Wait**: 15 minutes.
-- **Completed on the head**: apply [Merge watch's Copilot evidence rules](../../.github/governance/merge_watch.py)
-  to both records. Copilot's submitted review must have `is_copilot_code_review` true,
-  `commit_id` equal to the head, and state `COMMENTED`, `APPROVED` or `CHANGES_REQUESTED`.
-  Require a completed `copilot-pull-request-reviewer` check run whose `conclusion` is `success`.
-  Verify the check came from Copilot's dynamic Actions workflow by matching the head, linked job
-  and check suite.
-- **Findings** carry no severity. One Copilot labels by the Code Review Rules' categories
-  takes that category; an unlabelled one is Important until answered.
-- **Conditions**, which nothing enforces: the repository setting that lets Copilot reviews
-  count toward required approvals stays off, and Copilot's monthly AI credits are shared
-  with habit's other use.
-- **Never the only judge** of fixed content or an instruction file: such a change is at
-  least medium. At medium, when Copilot's is the head's only completed bot review, an
-  additional Reviewer is required and may use the Builder's vendor. At high the required
-  Reviewer judges it. For Reviewer waiver eligibility, see [Waivers](review.md#waivers). A PR touching
-  a sensitive path whose only completed bot review is Copilot's says so in its Merge summary.
-  From v5, on a medium merge, Merge watch checks the merged change against the fixed
-  files and instruction files of the merge base's version, and the completed reviews,
-  to establish whether that companion was required. It checks the summary for
-  `reviewer=clear` and the historical agent account's successful `Reviewer` status on the
-  head by merge time. A missing declaration is a summary miss. A missing status is a
-  Reviewer miss. Unresolved evidence leaves the assessment incomplete.
+- **Name**: `copilot`. **Wait**: 15 minutes.
+- **Request**: habit adds Copilot as PR reviewer at Lite effort in browser, repeating after each push (agent-account requests are silently dropped).
+- **Completed**: apply [Merge watch's Copilot evidence rules](../../.github/governance/merge_watch.py): submitted review has `is_copilot_code_review` true, `commit_id == <head>`, and state `COMMENTED`/`APPROVED`/`CHANGES_REQUESTED`, plus completed `copilot-pull-request-reviewer` check run with `conclusion == "success"` from Copilot's dynamic Actions workflow (matching head, job, check suite).
+- **Findings**: carry no severity; findings Copilot labels by Code Review Rules take that category, unlabelled ones are Important until answered.
+- **Never the only judge** of fixed content or instruction files (such changes are >= medium). At medium, if Copilot is head's only completed bot review, an additional Reviewer (Builder's vendor allowed) is required; at high, the required Reviewer judges it (waiver limits: [Waivers](review.md#waivers)). Sensitive-path PRs with Copilot as sole completed bot say so in Merge summary. Companion Reviewer posts successful `Reviewer` status and declares `reviewer=clear`; [Merge watch](../../.github/governance/merge_watch.py) audits medium merges.

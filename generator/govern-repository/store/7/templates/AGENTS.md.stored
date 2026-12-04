@@ -3,185 +3,103 @@
 
 # AGENTS.md
 
-Read this first; with `docs/agents/` it binds every harness and role.
+Read first; binds every harness and role with `docs/agents/`.
 
 ## How to start
 
-- **Refresh first**, before reading your role's file: fetch `origin`, identify its default
-  branch, and, if the checkout is clean and on that branch, fast-forward it. Every session
-  does this, one with no role included; a read-only session may refresh. A subagent uses its
-  parent's tree without refreshing. If dirty, on another branch, or can't fast-forward or
-  reach the remote, leave it untouched and tell habit; read instruction files from the remote
-  default branch when reachable. If the refresh changed an instruction file, read it again.
-  Then read `docs/agents/planner.md`, `docs/agents/builder.md` or `docs/agents/reviewer.md`.
-- habit starts sessions and invokes user-invoked skills. Start instructions name role, target
-  and only session-called skills in `Skills:`.
-  Use the same copy block in role files, GitHub dispatch plans and terminal start requests.
-  For a manual invocation, line one is the bare skill name and any arguments. Put the complete
-  role instruction on the next line. With no manual invocation, give only the role instruction:
+- **Refresh first**: before reading a role file, fetch `origin`, find default branch, fast-forward if clean and on it. Every session (no-role/read-only included) refreshes; subagents use parent tree without refreshing. If dirty, on another branch, or unable to fast-forward or reach remote: leave untouched, tell habit, read instruction files from remote default branch if reachable. If the refresh changed an instruction file, reread it. Then read `docs/agents/planner.md`, `docs/agents/builder.md` or `docs/agents/reviewer.md`.
+- **Start instructions**: habit starts sessions and invokes user-invoked skills. Block names role, target, only session-called skills in `Skills:` (same in role files, dispatch plans, terminal requests). Manual invocation: line 1 = bare skill + args; line 2 = role instruction. Otherwise role instruction only:
 
   ```text
   Role: Builder. Ticket: #<n>. Skills: tdd.
   ```
 
-  Example for an approved whole-spec delivery:
+  Approved whole-spec example:
 
   ```text
   implement-spec
   Role: Builder. Spec: #322. Skills: tdd, research, writing-for-agents.
   ```
 
-- One role per session; a subagent's task names its inherited parent role.
-- No role: read-only; habit's change request makes it a Builder (`builder.md`, A direct request).
-- On GitHub use the agent account, the machine's own `gh` login.
+- **Role & GitHub**: one role/session; subagent tasks name inherited parent role. No role: read-only; habit's change request makes it a Builder (`builder.md`, A direct request). GitHub uses agent account (`gh` default login).
 
-For a manual invocation, habit types the chosen harness's prefix in its input field, then
-pastes the whole block once. The skill line has no prefix, label or trailing punctuation.
-Observations cover only the tested prefixed messages.
+Manual invocation: habit types harness prefix, pastes whole block once (bare skill line: no prefix/label/trailing punctuation; observations cover only tested prefixed messages). **Default** unless row overrides: one paste unverified; PR waiting unverified (stop and say what you wait for); no machine rules against `ghm`/Actions-secret writes (instructions only).
 
-- **Claude Code**: terminal argument without a manual skill; with `/name`, only a fresh
-  first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).
-- **OpenCode**: `opencode --prompt "<start instruction>"`; skills use `@name`. One paste is
-  unverified. Waiting on a PR is unverified: stop and say what you wait for.
-- **deepseekharness**: desktop session's first message or
-  `dsh --profile headless "<start instruction>"`; skills use `/name`. habit picks the sandbox.
-  One paste is unverified. The generator never runs there. Waiting is
-  unverified: stop and say what you wait for. Without machine rules against `ghm` or
-  Actions-secret writes, those limits rest on instructions.
-- **Codex harness**: first message of a Local-mode app chat in the repository directory,
-  never Worktree mode; skills use `$name` in both the app and the CLI. One paste of the prefixed
-  invocation and role was verified as a fresh Local-mode app chat's first message. CLI one
-  paste is unverified. habit picks the sandbox; the generator never runs there. Keep the
-  repository trusted; run no cloud tasks. Each poll waits at most 5 minutes. For a Codex Desktop Local Builder or Reviewer waiting on a PR, use the installed
-  `wait-on-pr` skill when available; if unavailable, poll within that limit or stop and say
-  what the session is waiting for.
-- **Antigravity app**: Local Checkout, habit's Auto preset, two folders: the checkout and its
-  persistent sibling worktree directory, named for the checkout. Builder and temporary Reviewer
-  worktrees go there. No New Worktree mode or remote projects.
-  Send the start block first. Typing `/` then pasting
-  once is verified in a fresh chat. With habit's whole-spec approval, use
-  [`implement-spec`](docs/agents/builder.md#whole-spec-delivery).
-  No-history subagents: `research`, or `self` for commands. No generator, Antigravity CLI,
-  Dynamic Workflows, Swarm, Teamwork or remote agents. Waiting is unverified: stop and say
-  what you wait for. Without machine rules, instructions alone limit `ghm` and Actions-secret writes.
+| Harness | Start & prefix | Overrides & limits |
+| --- | --- | --- |
+| Claude Code | Terminal arg if no manual skill; `/name` | With `/name`, only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code). Machine rules block `ghm`/Actions-secret writes; generator runs; PR waiting: `.claude/CLAUDE.md`, Waiting. |
+| OpenCode | `opencode --prompt "<start instruction>"`; `@name` | Machine rules block `ghm`/Actions-secret writes; generator runs. |
+| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; `/name`; habit picks sandbox | No generator. |
+| Codex harness | Local-mode app chat 1st message in repo dir (never Worktree mode); `$name` (app/CLI); habit picks sandbox | App fresh 1st-message paste verified; CLI paste unverified. Partial machine rules (`ghm`/Actions-secret writes). Repo trusted; no cloud tasks; no generator. Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, else polls ≤5 min or stops and says what it waits for. |
+| Antigravity app | Local Checkout, habit's Auto preset, 2 folders: checkout + persistent sibling worktree dir named for checkout (Builder & temp Reviewer worktrees go there; no New Worktree mode/remote projects); send start block first; `/` | `/` + 1 paste verified in fresh chat. With habit's whole-spec approval, use [`implement-spec`](docs/agents/builder.md#whole-spec-delivery). No-history subagents: `research`, or `self` for commands. No generator, Antigravity CLI, Dynamic Workflows, Swarm, Teamwork or remote agents. |
 
 ## Flow at a glance
 
-Role files and `review.md`: Planner prepares approved tickets and dispatch; habit starts
-Builder, who implements, self-verifies and opens one tiered PR (except results-comment
-tickets); reviews run; habit reads Merge summary and uses its pinned merge command.
+Planner prepares tickets/dispatch; habit starts Builder to implement, self-verify, and open one tiered PR (except results-comment tickets); reviews run; habit reads Merge summary and runs pinned merge command (`docs/agents/review.md`).
 
 ## Hard limits
 
-- No agent merges, enables auto-merge, force-pushes, rewrites pushed history, or changes
-  rulesets, repository or Actions settings, or Actions secrets.
-- Never call habit's alias `ghm`, even from handoffs; machine-denied in Claude Code and
-  OpenCode, partly in Codex.
-- Preserve others' branches, worktrees and uncommitted changes.
-- **Planner**: tracker writes; only `GLOSSARY.md` and ADRs in its own docs PR; never product code.
-- **Builder**: one ticket or approved whole-spec delivery per fresh session, branch and PR,
-  except `issue-tracker.md`'s Results-comment delivery. Ticket edits need habit's recorded agreement.
-- **Reviewer**: high, or medium as a bot substitute or when required alongside a bot
-  (`review-bots.md`). Separate context. No pushes or PR, ticket or label edits.
+- No agent merges, enables auto-merge, force-pushes, rewrites pushed history, or edits rulesets, repo/Actions settings, or Actions secrets.
+- Never call habit's alias `ghm`, even from handoffs (machine-denied in Claude Code/OpenCode, partly in Codex).
+- Preserve others' branches, worktrees, and uncommitted changes.
+- **Planner**: tracker writes; `GLOSSARY.md` & ADRs only in own docs PR; never product code.
+- **Builder**: one ticket or approved whole-spec delivery per fresh session, branch, and PR (except `issue-tracker.md`, Results-comment delivery). Ticket edits need habit's recorded agreement.
+- **Reviewer**: high, or medium as bot substitute or required alongside a bot (`review-bots.md`). Separate context; no pushes or PR, ticket, or label edits.
 
 ## Talking to habit and to other agents
 
-- **Agent to agent**: on GitHub, in English; keep later sessions' needed context there.
-- **Agent to habit**: in the terminal, in plain Chinese; governance terms and product names
-  in English; no code, diffs or paths. Name sender and target in mid-session requests and final handoffs.
-  Follow `docs/agents/handoff.md`
-  for requests and handoffs; only the Planner arranges what comes next.
-- **References**: give an issue or PR number's type at first mention; if it's another
-  repository's, name that repository every time (`issue-tracker.md`, Issue and PR references).
-- **User-invoked skills**: at start, give habit the action in How to start. If a skill habit must invoke
-  has not been invoked, stop and request its full invocation in the current session
-  (`handoff.md`, Three kinds of message). Never read its text to follow it or substitute
-  for the invocation.
-- **A start request** leaves the eligible harness, model and effort to habit. "给 habit" names
-  session location, difficulty and reason (`planner.md`, Difficulty), and shared resources.
-  State an objective restriction and its reason only for the step that needs it, such as
-  observing acceptance in a specific app. "粘贴给 agent" contains only the How to start block.
-- **habit's decisions**: record needed terminal decisions on GitHub.
-- **Summaries**: keep an English Merge summary or high-risk report on the PR.
+- **Agent to agent**: GitHub, English; keep later sessions' needed context there.
+- **Agent to habit**: terminal, plain Chinese (governance terms/product names in English; no code, diffs, paths). Name sender and target in mid-session requests and final handoffs. Follow `docs/agents/handoff.md`; only Planner arranges next work.
+- **References**: give an issue or PR number's type at first mention; if it's another repository's, name that repository every time (`issue-tracker.md`, Issue and PR references).
+- **User-invoked skills**: give habit How to start action. If required skill wasn't invoked, stop and request full invocation here (`handoff.md`, Three kinds of message); never read its text to follow it or to substitute for the invocation.
+- **Start requests**: leave eligible harness, model, effort to habit. "给 habit" names session location, difficulty + reason (`planner.md`, Difficulty), shared resources; state objective restriction + reason only for the step needing it (e.g. acceptance in one app). "粘贴给 agent" holds only How to start block.
+- **Decisions & summaries**: record terminal decisions on GitHub; keep English Merge summary or high-risk report on PR.
 - **Voices**: Builder never speaks for Reviewer; Reviewer never commits Builder to changes.
 
 ## Governance files
 
-- **Fixed content**: a notice "Generated by governance model version N" covers the whole file
-  (except the record's `confirmed` part), or the text between governance markers. Text after
-  the end marker is repository-owned. Only the generator changes fixed content; take needed
-  changes to habit as governance model changes.
-- **The governance record**, `.github/governance/record.yml`, holds sensitive paths, required
-  checks and the agent account. Change `confirmed` values only in a delivery quoting habit's
-  request verbatim, never on an agent's initiative, even to add protection.
-- Required-check changes need habit's owner-script rerun after merge.
-- Committed governance wins over conflicting skill text; report the conflict to habit.
-- A missing relied-on skill stops the session; tell habit.
-- Instruction files: this file and `.claude/CLAUDE.md` only. Exclude root `CLAUDE.md`,
-  `GEMINI.md`, `AGENTS.override.md`, `.codex/`, `.gemini/config.json` and instruction or
-  rule files under `.agents/`, `_agents/`, `.agent/` or `_agent/`.
+- **Fixed content**: "Generated by governance model version N" covers whole file (except record's `confirmed`) or text between markers; text after end marker is repo-owned. Only generator edits fixed content; take needed edits to habit as governance model changes.
+- **Governance record** (`.github/governance/record.yml`): sensitive paths, required checks, agent account. Edit `confirmed` only in a delivery quoting habit's request verbatim, never on agent initiative (even to add protection). Required-check edits need habit's owner-script rerun after merge.
+- **Precedence & exclusions**: committed governance beats conflicting skill text (tell habit); missing relied-on skill stops session (tell habit). Instruction files: this file and `.claude/CLAUDE.md` only; exclude root `CLAUDE.md`, `GEMINI.md`, `AGENTS.override.md`, `.codex/`, `.gemini/config.json`, and instruction/rule files under `.agents/`, `_agents/`, `.agent/`, `_agent/`.
 
 ## Secrets
 
-- Never read, print, commit or post a credential. Name only its type and location, even to
-  habit or in a miss record.
-- Only habit writes Actions secrets, in the browser, from a session's settings link and exact
-  name. No session writes them by command. Machine rules back this in Claude Code and
-  OpenCode, partly in Codex.
-- Check staged files before every commit; never bypass push protection.
-- **A blocked push**: rewrite only own unpushed commits or reshape a fake fixture; else stop.
-  Give habit type and location for the rotation decision.
-- **An exposed credential**, merged or not, private or public: tell habit its type and location
-  at once. Remove the value where possible by a new commit, deleting own comment or editing
-  a body; never rewrite history. habit rotates it, whoever's it is. Open a miss record
-  (`issue-tracker.md`, Miss records) and give habit a start request for its `retro`.
-  Pre-governance credentials follow this response without a miss record; removal is a ticket.
-- **Visibility**: only habit changes it through a session. Private to public: warn history and
-  Actions logs become public; hand over change and owner-script rerun together. Public to
-  private: warn GitHub's credential detection and blocking end.
+- **Never read, print, commit, or post a credential**: name only type and location (to habit and in miss records).
+- **Actions secrets**: only habit writes in browser from session's settings link and exact name; no session writes by command (machine-backed in Claude Code/OpenCode, partly in Codex).
+- **Push protection**: check staged files before commit; never bypass. On a blocked push, rewrite only own unpushed commits or reshape a fake fixture, else stop; either way, give habit type and location for the rotation decision.
+- **Exposed credential** (merged or not, private/public): tell habit type and location at once; remove where possible via new commit, deleted own comment, or body edit (never rewrite history); habit rotates whoever's it is. Open a miss record (`issue-tracker.md`, Miss records) and give habit a Planner start request for its `retro`. Pre-governance credentials follow this response without a miss record; removal is a ticket.
+- **Visibility**: only habit changes via session. Private→public: warn history/Actions logs become public; hand over change + owner-script rerun. Public→private: warn GitHub credential detection/blocking end.
 
 ## Code Review Rules
 
-Every review, bots included, follows these; process: `docs/agents/review.md`.
+Every review (bots included) follows these; process: `docs/agents/review.md`.
 
 ### Risk tiers
 
-Highest tier in the change wins.
+Highest tier in change wins.
 
-| Tier | The change |
+| Tier | Change |
 | --- | --- |
-| low | Verified two-way doors, small blast radius, no sensitive paths: docs, copy, comments, tests, internal refactors preserving behavior, small tested fixes, default-off additions |
-| medium | Ordinary product changes (visible behavior, interface, CLI/API); dependencies; build/CI configuration; shared modules; medium-floor sensitive paths; re-landed outside changes; pure Upgrade (`review.md`) |
-| high | One-way doors (data migrations, destructive operations, releases, publishing); authentication, privacy, secret handling, added/changed Actions-secret use; production resources; broad blast radius; loosened governance/enforcement; high-floor sensitive paths; generator output at Initialize, Repair, or Upgrade changing a confirmed value, required checks or owner script's target state |
+| low | Verified two-way doors, small blast radius, no sensitive paths: docs, copy, comments, tests, behavior-preserving internal refactors, small tested fixes, default-off additions |
+| medium | Ordinary product changes (behavior, interface, CLI/API); dependencies; build/CI config; shared modules; medium-floor sensitive paths; re-landed outside changes; pure Upgrade (`review.md`) |
+| high | One-way doors (data migrations, destructive ops, releases, publishing); auth, privacy, secret handling, added/changed Actions-secret use; production resources; broad blast radius; loosened governance/enforcement; high-floor sensitive paths; generator output at Initialize/Repair/Upgrade changing confirmed value, required checks, or owner script target state |
 
-- **Trusted authors**: habit and the agent account; others' PRs are outside PRs
-  (`builder.md`, Outside PRs).
-- **Sensitive paths**: `.github/governance/record.yml`; defaults medium, confirmed medium/high.
-  Changes, deletions and either rename side take at least the path's floor.
+- **Trusted authors**: habit and agent account; others' PRs are outside PRs (`builder.md`, Outside PRs).
+- **Sensitive paths**: `.github/governance/record.yml` (defaults medium, confirmed medium/high); changes, deletions, either rename side take ≥ path floor.
 
 ### Findings
 
-- **Important** blocks the merge while open:
-  - a review bot's Important finding (`review-bots.md`);
-  - a security review's HIGH or MEDIUM;
-  - a declared tier below what the change warrants;
-  - any review or authorization exception broader than its narrowest statement (`review.md`, Exceptions);
-  - For rerun-only findings, see `review.md`, Rerun-only passes.
-  - fixed-content edits outside the generator's own PR (Governance files);
-  - a credential value in a diff, PR text or comment, named by its type and location only.
-- **Nit** never blocks: a review bot's Nit; a security review's LOW.
-- **Pre-existing** never blocks: anything not introduced by the change, at any severity.
+- **Important** blocks merge while open: bot Important finding (`review-bots.md`); security review HIGH/MEDIUM; under-declared tier; review/authorization exception broader than narrowest statement (`review.md`, Exceptions); rerun-only findings (`review.md`, Rerun-only passes); fixed-content edits outside generator PR (`Governance files`); credential value in diff, PR text, or comment (name type and location only).
+- **Nit** never blocks: bot Nit; security review LOW.
+- **Pre-existing** never blocks: anything not introduced by change, at any severity.
 
 ### The tier challenge
 
-Classify the change by the tiers and sensitive-path floors; compare the PR body's
-`Risk: <tier> — <reason>`. Under-declaration is Important: name the warranted tier and why.
-A bot's tier finding binds only as Important.
+Classify by tiers and sensitive-path floors; compare `Risk: <tier> — <reason>`. Under-declaration is Important: name warranted tier and why. Bot tier findings bind only as Important.
 
 ### From round 2
 
-Review only changes since the last reviewed head and open findings. Post nothing twice.
-Name each finding's bug class so Builder fixes every instance. At most three Nits, in round 1 only.
+Review only changes since last reviewed head and open findings; post nothing twice. Name each finding's bug class so Builder fixes every instance. ≤3 Nits, round 1 only.
 
 ## Where to find more
 
@@ -198,7 +116,7 @@ Name each finding's bug class so Builder fixes every instance. At most three Nit
 | Merge summary | `docs/agents/merge-summary.md` |
 | Tracker, claims, miss records | `docs/agents/issue-tracker.md` |
 | Labels | `docs/agents/triage-labels.md` |
-| Domain terms and decisions | `docs/agents/domain.md` |
+| Domain terms, decisions | `docs/agents/domain.md` |
 | Build, test, CI, Actions secrets | `docs/agents/build.md` |
 | PR body | `.github/PULL_REQUEST_TEMPLATE.md` |
 | Sensitive paths, checks, agent account | `.github/governance/record.yml` |
