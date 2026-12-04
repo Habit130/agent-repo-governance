@@ -176,7 +176,9 @@ existed before publishing the group. Existing groups survive installation and re
 A linked path, ambiguous JSON or an unowned name collision needs attention in the external
 terminal. Install and recovery compare the current group with the recorded managed
 registration before replacing or removing it. If a personal group now uses that name,
-keep it and resolve the collision before retrying.
+rename the personal group to preserve it, then retry. Editing or disabling a managed
+group also changes its fingerprint. If its ownership is confirmed, follow the manual
+removal procedure below and repeat install.
 
 **What is matched.** For `run_command`, the script inspects `CommandLine`. For
 `manage_task` with `Action=send_input`, it treats each `Input` as an independent text
@@ -189,8 +191,12 @@ pipe or ampersand. Arguments containing policy text are ordinary data.
 
 The hook never executes input. Its scope excludes shell expansions, interpreter or
 script contents, aliases, complex shell grammar, options that change the command prefix,
-and commands assembled across interactive fragments. A here-document ends scanning of
-that input. A process consuming interactive text may treat it as data. The instruction
+and commands assembled across interactive fragments. Unescaped backslash-newline pairs
+join continued lines outside single quotes and shell comments. A here-string consumes its
+operand, and scanning resumes. A here-document ends scanning at its introducer. An
+incomplete shell word denies a command launch. In interactive text, an incomplete word
+ends the segment, and scanning resumes at the next command separator when present. A
+process consuming interactive text may treat it as data. The instruction
 limits still apply to all forms, including API writes.
 
 **External recovery.** From a terminal outside the app, run

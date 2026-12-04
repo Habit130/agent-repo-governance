@@ -471,13 +471,16 @@ class AppGlobalFiles(InstallCase):
     HOOKS = ".gemini/config/hooks.json"
     GROUP = "agent-repo-governance"
 
-    def decision(self, name, args):
+    def registered_command(self):
         group = json.loads(self.read(self.HOOKS))[self.GROUP]
         handler, = group["PreToolUse"]
         self.assertEqual(handler["matcher"], "run_command|manage_task")
         hook, = handler["hooks"]
+        return shlex.split(hook["command"])
+
+    def decision(self, name, args, extra_rules=()):
         payload = {"hookEventName": "PreToolUse", "toolCall": {"name": name, "args": args}}
-        result = subprocess.run(shlex.split(hook["command"]), input=json.dumps(payload), env=self.env(),
+        result = subprocess.run(self.registered_command() + list(extra_rules), input=json.dumps(payload), env=self.env(),
                                 capture_output=True, text=True, check=True, timeout=10)
         self.assertEqual(result.stderr, "")
         return json.loads(result.stdout)["decision"]
@@ -500,6 +503,39 @@ class AppGlobalFiles(InstallCase):
                 self.assertEqual(self.decision("run_command", {"CommandLine": line}), expected)
         self.assertEqual(self.decision("manage_task", {"Action": "send_input", "Input": "ghm\n"}), "deny")
         self.assertEqual(self.decision("manage_task", {"Action": "status"}), "allow")
+
+    def test_continued_words_and_here_strings_in_inert_tool_input(self):
+        self.assertEqual(self.install()[0], 0)
+        rule = ("fixture stamp",)
+        join = "\\\n"
+        cases = (
+            ("unquoted words", "fixture " + join + " stamp", "deny"),
+            ("joined word", "fix" + join + "ture stamp", "deny"),
+            ("after a continued argument", "note one " + join + " two; fixture stamp", "deny"),
+            ("after a continued double quote", 'note "one' + join + 'two"; fixture stamp', "deny"),
+            ("inside a double quote", 'fixture "st' + join + 'amp"', "deny"),
+            ("inside a single quote", "fixture 'st" + join + "amp'", "allow"),
+            ("escaped backslash", "note end\\" + join + "fixture stamp", "deny"),
+            ("comment ends on the physical newline", "note # 'end" + join + "fixture stamp", "deny"),
+            ("after a here-string and semicolon", "note <<< word; fixture stamp", "deny"),
+            ("after a here-string and newline", "note <<< word\nfixture stamp", "deny"),
+            ("here-string operand is data", "note <<< 'text; fixture stamp'", "allow"),
+            ("incomplete shell quote", 'note "unfinished', "deny"),
+        )
+        for label, line, expected in cases:
+            with self.subTest(label=label):
+                self.assertEqual(self.decision("run_command", {"CommandLine": line}, rule), expected)
+        for text, expected in (("it's fine", "allow"), ("it's fine\nfixture stamp", "deny")):
+            self.assertEqual(self.decision("manage_task", {"Action": "send_input", "Input": text}, rule), expected)
+
+    def test_deep_json_gets_a_fixed_denial_without_diagnostics(self):
+        self.assertEqual(self.install()[0], 0)
+        raw = "[" * 4000 + "]" * 4000
+        result = subprocess.run(self.registered_command(), input=raw, env=self.env(),
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(json.loads(result.stdout), {"decision": "deny", "reason": "Invalid Antigravity tool input."})
 
     def test_invalid_candidate_update_keeps_the_working_registration_and_script(self):
         self.assertEqual(self.install()[0], 0)
@@ -558,7 +594,8 @@ class AppGlobalFiles(InstallCase):
                 code, out, err = ms.run_machine(command + ["--home", self.home], self.env())
                 self.assertNotEqual(code, 0, out)
                 self.assertEqual(err, "")
-                self.assertIn("归属", out)
+                self.assertIn("个人组", out)
+                self.assertIn("手动恢复", out)
                 self.assertEqual(ms.snapshot(self.home), before)
 
     def test_recovery_waits_while_the_first_install_has_yet_to_create_its_hook_directory(self):
@@ -603,6 +640,56 @@ class AppGlobalFiles(InstallCase):
         self.assertNotEqual(code, 0, out)
         self.assertIn("外部终端", out)
         self.assertEqual(os.listdir(elsewhere), [])
+
+    def test_interrupted_registration_change_retries_and_retires_the_old_group(self):
+        self.assertEqual(self.install()[0], 0)
+        old_hooks = self.read(self.HOOKS)
+        command = {"CommandLine": "fixture-stamp"}
+        self.assertEqual(self.decision("run_command", command), "allow")
+
+        # A later release changes both the packaged script and its registered arguments.
+        files = ms.source_files()
+        files["machine/scripts/machinelib/rules.py"]["content"] += '\nFORBIDDEN_COMMANDS += ("fixture-stamp",)\n'
+        files["machine/scripts/antigravity_guard.py"]["content"] += "\n# Second fixture release.\n"
+        support.commit_tree(self.source, files, "change fixture registration")
+        entry = os.path.join(self.source, "machine", "scripts", "machine.py")
+        install = ["install", "--source", self.source, "--home", self.home]
+
+        # Exit the fixture process at the OS rename boundary, after archive and receipt publication.
+        interrupt = """import os, runpy, sys
+hooks, entry = sys.argv[1:3]
+def interrupt_registration(event, args):
+    if event == "os.rename" and args[1] == hooks:
+        os._exit(73)
+sys.addaudithook(interrupt_registration)
+sys.argv = [entry] + sys.argv[3:]
+runpy.run_path(entry, run_name="__main__")
+"""
+        before = ms.snapshot(self.h(".agents/governance/hooks"))
+        result = subprocess.run([sys.executable, "-c", interrupt, self.h(self.HOOKS), entry] + install,
+                                capture_output=True, env=self.env(), timeout=30)
+        self.assertEqual(result.returncode, 73, result.stderr)
+        after = ms.snapshot(self.h(".agents/governance/hooks"))
+        for name in ("initial-hooks", "antigravity_guard.pyz"):
+            self.assertNotEqual(before[name], after[name], name)
+        self.assertEqual(self.read(self.HOOKS), old_hooks)
+        code, out, err = support.run_cli(entry, ["check", "--home", self.home], env=self.env())
+        self.assertEqual((code, err), (1, ""), out)
+        self.assertIn("版本待更新", out)
+
+        for _ in range(2):
+            code, out, err = support.run_cli(entry, install, env=self.env())
+            self.assertEqual((code, err), (0, ""), out)
+            self.assertEqual(self.decision("run_command", command), "deny")
+        current_hooks = self.read(self.HOOKS)
+        self.write({self.HOOKS: old_hooks})
+        code, out, err = support.run_cli(entry, ["recover-antigravity", "--home", self.home], env=self.env())
+        self.assertEqual((code, err), (2, ""), out)
+        self.assertIn("归属", out)
+        self.assertEqual(self.read(self.HOOKS), old_hooks)
+        self.write({self.HOOKS: current_hooks})
+        self.recover()
+        self.assertFalse(os.path.lexists(self.h(self.HOOKS)))
 
     def test_interrupted_update_can_be_recovered_from_the_external_terminal(self):
         self.assertEqual(self.install()[0], 0)

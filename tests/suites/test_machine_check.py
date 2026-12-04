@@ -156,7 +156,7 @@ class EveryItem(CheckCase):
         with open(guard, "w") as handle:
             handle.write("raise SystemExit('damaged guard executed')\n")
         statuses, failures = self.check()
-        self.assert_only("Antigravity hook", statuses, failures, "登记", "脚本", "重新安装")
+        self.assert_only("Antigravity hook", statuses, failures, "登记", "脚本", "手动恢复", "仅移除该组", "重新安装")
         os.unlink(guard)
         os.unlink(hooks)
         statuses, failures = self.check()

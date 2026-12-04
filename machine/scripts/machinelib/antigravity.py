@@ -134,7 +134,8 @@ def registered_hash(data, record):
         return None
     actual = group_digest(data[GROUP])
     if record is None or actual not in record.group_hashes:
-        raise MachineError("无法确认 Antigravity 同名组的归属；请在外部终端保留该组，核对归属后重试")
+        raise MachineError("无法确认 Antigravity 同名组的登记归属。请在外部终端核对：若为已修改或禁用的受管组，"
+                           "按手动恢复步骤仅移除该组后重新安装；若为个人组，请改名保留后重试")
     return actual
 
 
@@ -234,9 +235,8 @@ def problems(home):
         record = installation_record(guard.with_name("initial-hooks"))
         if record is None:
             failures.append("缺少恢复记录；请按外部终端手动恢复步骤核对配置")
-        if GROUP not in data or group_digest(data[GROUP]) != group_digest(group(guard)):
-            failures.append("Antigravity hook 登记缺失或已更改；请在外部终端核对归属后重新安装")
-        registered_hash(data, record)
+        if registered_hash(data, record) != group_digest(group(guard)):
+            failures.append("Antigravity hook 登记缺失或版本待更新；请重新安装")
     except MachineError as error:
         failures.append(str(error))
     except OSError:
