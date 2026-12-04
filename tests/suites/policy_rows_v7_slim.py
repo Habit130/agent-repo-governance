@@ -7,6 +7,7 @@ one pre-v7 sentence splits into a default baseline plus a harness-table row. Eve
 be applied at least once, so a stale mapping fails instead of silently weakening a row.
 """
 
+from policy_rows_v7_topics import TOPIC_CLAUSES
 from policy_text import Clause, Section
 
 _BASELINE_DEFAULT = (
@@ -15,6 +16,7 @@ _BASELINE_DEFAULT = (
 )
 
 SLIMMED = {
+    **TOPIC_CLAUSES,
     # AGENTS.md
     "Highest tier in the change wins.": "Highest tier in change wins.",
     "**Sensitive paths**: `.github/governance/record.yml`; defaults medium, confirmed medium/high. "

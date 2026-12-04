@@ -8,47 +8,10 @@ On the head the summary names, perform the history and issue checks in [Rerun-on
 and link each cause's open issue in the summary. For an affected PR, obtain the receipt
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
-1. Check that each required review and every additional review the summary lists is clear
-   on this head, substituted at medium ([Review bots](review-bots.md)), or waived by habit for this head
-   ([Waivers](review.md#waivers)). For a bot declared complete, verify the named provider's completion and
-   position in the enabled list. For a clear Reviewer, verify the agent account's successful
-   `Reviewer` status. A waiver supports only a waived declaration. Before using it,
-   confirm that the review was required and eligible for a waiver on this PR and that
-   habit's exact-head comment names the item.
-2. At high, match each finding on the reviewed head, including Nits, to the Builder's
-   answer on GitHub. Read the answer itself. A successful `Reviewer` status, a resolved
-   thread or a mention in the report cannot supply it. On the same head, a reasoned answer
-   to keep the current behavior can settle a Nit without a repair push.
-   If any answer is missing, hold both the high-risk report and the pinned merge command.
-   Wait as the harness permits, then reread the PR and check the answers again
-   ([harness limits](../../AGENTS.md#how-to-start)). If the head changed, follow [Rounds](review.md#rounds).
-   Once all answers are present and the other merge requirements pass, publish the report
-   and link each disposition to the Builder's answer.
-3. For public and private repositories, run `python3 .github/governance/branch_rules.py`
-   from the repository root as the agent account. Cite the current default branch, the
-   active Gate and Merge IDs and the effective rule types belonging to each. Gate must
-   supply deletion, non-fast-forward, pull request and required status checks, including
-   `governance-gate` from GitHub Actions (integration ID 15368). Merge must supply the
-   update restriction. The command verifies `current_user_can_bypass` is `"never"` for both
-   rulesets and checks `bypass_actors` against the target wherever GitHub returns the list.
-   It verifies the required checks confirmed in the default branch's governance record.
-   Confirmed product checks are required by name, from any publisher, and an owner-script
-   rerun replaces a publisher binding added by hand.
-4. Report each missing, mismatched or unreadable fact to habit in Chinese. For a disabled
-   ruleset, have habit re-enable it. If its name is taken by a tag, push or repository
-   ruleset, have habit rename that ruleset. If its reported scope excludes the default
-   branch, have habit correct the scope or rename the ruleset before rerunning the owner
-   script. For an absent ruleset, missing rule, missing confirmed check or wrong gate
-   publisher, have habit rerun the owner script. For a bypass mismatch, confirm the command
-   runs as the agent account and have habit rerun the owner script. GitHub hides full
-   `bypass_actors` membership from non-admins. The owner script verifies that membership
-   along with Actions PR approval, secret scanning, push protection and the Actions event
-   policy.
-   For an unreadable response, check agent access and retry.
-   When GitHub specifically refuses private rules for lack of Pro, renew student verification
-   or make the repository public. On Initialize, state that the owner script follows merge
-   and the gate check applies from the next PR. Hand over the pinned merge command when
-   the remaining merge requirements pass.
+1. For every required or listed extra review, verify completion on this head, substitution at medium ([Review bots](review-bots.md)) or habit's waiver for this head ([Waivers](review.md#waivers)). Check a completed bot's provider and position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
+2. At high read the Builder's actual GitHub answer to every finding, including Nits. A status, resolved thread or report mention cannot answer one. A reasoned same-head answer to keep behavior can settle a Nit without a push. Hold the report and pinned command for any missing answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). When all answers and other merge requirements pass, publish and link each disposition to the Builder's answer.
+3. For public and private repositories, run `python3 .github/governance/branch_rules.py` from the repository root as the agent account. Cite the verified default branch, active Gate and Merge IDs, and effective rule types for each.
+4. Report each missing, mismatched or unreadable fact to habit in Chinese with the remediation from the script output. On Initialize, state that the owner script follows merge and the gate check applies from the next PR. Hand over the pinned merge command when the remaining merge requirements pass.
 
 ## On the PR
 
@@ -61,96 +24,42 @@ Required reviews: <kind>=<state>, <kind>=<state>
 Security review applies: <yes|no>
 ```
 
-- Write `low`, `medium` or `high` and all 40 lowercase hex digits of the PR head.
-  Write an Upgrade's summary under the policy on its base. A v4-to-v5 Upgrade uses the
-  published v4 title with seven digits. The first PR governed by v5 uses the full head.
-- At high, use `review.md`, Security review, to decide whether the security review applies.
-  On the third line write `Security review applies: yes` if it does and
-  `Security review applies: no` otherwise. With `yes`, include `security=clear` or
-  `security=waived` on the second line. A waiver requires habit's exact-head comment for
-  `security`. With `no`, list `security=clear` only if a security review ran, otherwise
-  omit the row. Record the optional Codex security review separately in the evidence comment.
-- Kinds, in this order, each one the tier requires ([Minimum reviews](review.md#minimum-reviews)) and any other that ran:
-  `self-verification`, `bot-1`, `reviewer`, `security`.
-- `self-verification`, `reviewer` and `security` take `clear` or `waived`.
-  Use `waived` only for a required review that habit may waive under [Waivers](review.md#waivers).
-- For a completed slot, write `clear(<bot>)` for the first enabled bot or, at medium and
-  high, `fallback(<bot>)` for a later one. When habit waives a required slot for this head, write
-  `waived(<bot>)` for an enabled provider or `waived(none)` when none was left.
-  At low, omit an unused optional slot. Reserve
-  `unavailable(<bot>)` and `no-provider(none)` for the medium substitution below.
-- Include every required kind and each listed bot slot's provider. For the audit of an
-  incomplete line, see [`parse_reviews`](../../.github/governance/merge_watch.py).
-- At medium a substituting Reviewer appears as `reviewer=clear`; `bot-1` must be
-  `no-provider(none)` or `unavailable(<last enabled bot>)`, the last enabled bot in the
-  base record's ordered list. An earlier unavailable provider does not qualify.
-  When the bot policy is known, `no-provider(none)` declares that the list was initially empty
-  or all enabled bots became unavailable. Sessions still verify the actual requests and
-  unavailability evidence.
-- For example, on a high change involving privacy:
+- Use `low`, `medium` or `high` and all 40 lowercase hex digits of the PR head. Write an Upgrade's summary under the policy on its base.
+- List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: `self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each listed slot. See [`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines.
+- Self-verification, Reviewer and security take `clear` or `waived`. Use `waived` only for a required review that habit may waive under [Waivers](review.md#waivers).
+- At high, apply [Security review](review.md#security-review). Write `Security review applies: yes` when applicable and include `security=clear` or `security=waived` on line two. A security waiver needs habit's exact-head comment for `security`. For `Security review applies: no`, list `security=clear` only if one ran, else omit security. Record optional Codex security review separately in the evidence comment.
 
-  ```text
-  ## Merge summary: high at 1a954628a960aaef81d7b2d4521929579f3541e6
-  Required reviews: self-verification=clear, bot-1=clear(codex), reviewer=clear, security=clear
-  Security review applies: yes
-  ```
+| Bot slot on this head | Declaration |
+| --- | --- |
+| First enabled provider completed | `clear(<bot>)` |
+| Later enabled provider completed at medium or high | `fallback(<bot>)` |
+| habit waived the required slot | `waived(<bot>)` for an enabled provider, `waived(none)` if none remained |
+| Low, optional slot unused | Omit the slot. |
+| Medium substitution only | Include `reviewer=clear`. For `bot-1` use `unavailable(<last enabled bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a known list initially empty or fully exhausted. Verify actual requests and unavailability. |
 
-  and at medium on a repository-owned change outside the instruction files, after
-  the first enabled bot was unavailable:
-
-  ```text
-  ## Merge summary: medium at 1a954628a960aaef81d7b2d4521929579f3541e6
-  Required reviews: self-verification=clear, bot-1=fallback(copilot)
-  ```
-
-  and at medium, after all enabled bots became unavailable (an initially empty list also
-  qualifies), with a substituting Reviewer:
-
-  ```text
-  ## Merge summary: medium at 1a954628a960aaef81d7b2d4521929579f3541e6
-  Required reviews: self-verification=clear, bot-1=no-provider(none), reviewer=clear
-  ```
-
-The rest of the comment is the terminal copy's first line and seven items, in English, with
-the high-risk report's additions at high.
+Continue in English with the terminal first line, seven items and any high-risk additions.
 
 ## In the terminal
 
-In Chinese (`AGENTS.md`, Talking to habit and to other agents):
+Write in Chinese. First line: tier, verdict and counts of Important, Nit and Pre-existing findings.
 
-- **First line**: the tier, the verdict, and the Important, Nit and Pre-existing counts.
-- **Seven items:**
-  1. the tier and why;
-  2. what changed, in three to five bullets;
-  3. each acceptance criterion, met or not;
-  4. the evidence, in plain words;
-  5. each finding in one sentence, with its answer;
-  6. what the checks don't cover;
-  7. how to revert.
-- **Item 4 also lists** each waiver, with its item, reason and link, and each fallback, in
-  plain words. When the Reviewer cites CI, link each cited run with its head SHA and the
-  commands it covers. Report local rerun results alongside it.
-- **The high-risk report adds** why the change is high, the rehearsal result, and each step
-  awaiting habit's go-ahead, with what it does and whether it can be undone.
-  Its evidence item adds one plain sentence naming each Builder's and the Reviewer's vendor,
-  in both the terminal copy and the English copy; when the Reviewer is waived, follow [Waivers](review.md#waivers).
-- **At low and at medium when the Builder writes it**, use checkable facts for items 4
-  and 5 and state whether a session independent of the Builder reviewed the change.
-  At medium it also names the bot whose review ran, or states its exact-head waiver.
+1. Tier and reason.
+2. Changes in three to five bullets.
+3. Each acceptance criterion and whether met.
+4. Plain evidence. List each waiver's item, reason and link, and each fallback. Reviewer citing CI links each run with its head SHA and covered commands, alongside local rerun results.
+5. Each finding and its answer in one sentence.
+6. What the checks leave uncovered.
+7. How to revert.
 
-Neither copy points at code: no paths, line numbers, diffs or snippets.
+At high add why high, rehearsal result and each step awaiting habit's go-ahead, its effect and reversibility. In item 4 of both copies, name every Builder vendor and the Reviewer vendor in one plain sentence. For a waived Reviewer follow [Waivers](review.md#waivers).
+
+For a Builder-written low or medium summary, give checkable facts in items 4 and 5 and say whether an independent session reviewed. At medium name the bot that reviewed or its exact-head waiver. Neither copy includes paths, line numbers, diffs or snippets.
 
 ## The merge handoff
 
-If the PR remained open across an Upgrade or a change to policy the gate reads, the Merge
-summary writer rechecks it. When applicability is uncertain, recheck. An unaffected PR
-follows the ordinary handoff below. For Initialize, use the bootstrap in Checks first.
-Judge an Upgrade itself under the policy already adopted on its base.
+Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an unaffected PR go straight to the ordinary handoff. For Initialize apply Checks first's bootstrap. Judge an Upgrade under its base policy.
 
-In both commands below, replace `<pr-number>` with the named PR number and
-`<reviewed-head>` with the full SHA from the review.
-In a fresh temporary clone of this repository's default branch, verify the checkout
-against the remote before running its helper. Stop on any failed command.
+Use the PR number and full reviewed SHA in both commands. Verify a fresh temporary default-branch clone against the remote before running its helper. Stop on any failed command.
 
 ```sh
 scratch=$(mktemp -d) &&
@@ -161,27 +70,18 @@ scratch=$(mktemp -d) &&
   pwd -P && cat ../receipt
 ```
 
-Keep the first output line (the absolute clone path) for confirmation. Record the second
-line (the JSON receipt) verbatim in the English PR Merge summary as its one machine-readable
-evidence line. The Chinese terminal copy reports the outcome in plain words. Use the
-`pure_revert` result when applying [The tier](review.md#the-tier).
+Save line 1 (absolute clone path). Copy line 2 (JSON receipt) verbatim as the English summary's one machine-readable evidence line. In Chinese report the outcome in plain words. Use `pure_revert` in [The tier](review.md#the-tier).
 
-Complete Checks first, including the review, required checks and rerun history on that head.
-Immediately before handing habit the pinned command, substitute the saved path for
-`<clone-path>` and run:
+Complete Checks first, including reviews, required checks and rerun history on that head. Immediately before handoff, substitute the saved clone path and confirm:
 
 ```sh
 cd '<clone-path>' &&
   python3 .github/governance/handoff_recheck.py confirm '<pr-number>' '<reviewed-head>' < ../receipt
 ```
 
-Hand over the command only when confirmation succeeds and its receipt matches the one
-recorded in the summary. On a failure, unreadable evidence or changed input, hold the
-command. Once eligible, repeat from a fresh clone and update the evidence. The receipt
-records the last observation. The branch or PR can change after the comparison.
+Hand over only on successful confirmation matching the recorded receipt. Hold on failure, unreadable evidence or changed input. When eligible repeat from a fresh clone and update the evidence. The receipt records the last observation. The branch or PR can still change.
 
-In the terminal, after the summary, as its writer's final handoff (`handoff.md`), whose
-conclusion the summary's first line gives:
+After the summary give the writer's final terminal handoff (`handoff.md`). Its first line is the summary verdict.
 
 1. **The pinned merge command**, for habit to run:
    `ghm pr merge <n> --admin --squash --match-head-commit <sha>`, with the full head SHA.

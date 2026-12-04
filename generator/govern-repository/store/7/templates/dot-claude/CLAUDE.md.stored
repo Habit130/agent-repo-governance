@@ -4,17 +4,15 @@
 
 # Claude Code
 
-Claude Code reads `AGENTS.md` through the import above. This part only translates it for
-Claude Code, and never adds, relaxes or contradicts a rule.
+The import above supplies `AGENTS.md`. Translate only. Never add, relax or contradict a rule.
 
-- Without a manual skill invocation, pass the start instruction as a terminal argument
-  (`claude "<start instruction>"`) or as the first message.
-- With a manual skill invocation, type the `/` prefix and paste the whole block once
-  (`AGENTS.md`, How to start). Only this fresh-session first message was verified.
-  A terminal argument is unverified for this form.
-- **A subagent with no conversation context** (`review.md`, Subagents with no conversation
-  context): an Agent call with a general-purpose type, never a fork.
-- **Waiting** on a PR: a background command, which wakes the session when it ends.
+| Situation | Claude Code action |
+| --- | --- |
+| No manual skill | Use `claude "<start instruction>"` or the first message. |
+| Manual skill | Type `/` and paste the whole start block once (`AGENTS.md`, How to start). Verified only as a fresh session's first message. Terminal argument unverified. |
+| Subagent with no conversation context | Use a general-purpose Agent call, never a fork (`review.md`, Subagents with no conversation context). |
+
+**Waiting** on a PR: run a background command that wakes the session on completion.
 <!-- governance:end -->
 
 ## Claude Code notes

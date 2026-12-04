@@ -2,198 +2,116 @@
 
 # Review
 
-How the review rules apply, for the Builder and the Reviewer. The tier criteria, the
-sensitive-path floors, the finding categories and their mapping, the tier challenge and the
-round-2 rules are `AGENTS.md`'s Code Review Rules, and this file doesn't restate them.
+Apply `AGENTS.md`, Code Review Rules, for tiers, floors, finding categories, tier challenges and round 2.
 
 ## The tier
 
-- The change sets the tier, never the ticket or the author. The PR body's
-  `Risk: <tier> — <reason>` line is the only record of the effective tier.
-- **Raising.** The self-verification subagent, a review bot's tier challenge or the Reviewer
-  may raise it, and the Builder updates the line. Reviews run under the lower tier don't
-  count toward the new one.
-- **Rejecting below high.** A Builder that wants to reject a review bot's Important finding
-  at low or medium first raises the PR to high.
-- **Lowering.** Only habit lowers a tier, in a PR comment. The Builder records it by
-  updating the line, its reason linking habit's comment. Apply the floors and confirmed-revert
-  rules in the [gate contract](../../.github/governance/gate.py), steps 3–4.
-- **Pure Upgrade.** An Upgrade is pure when exact comparison reports no differences and
-  the record's confirmed part is unchanged from the default branch.
+Judge the change independently of its author and ticket. The PR body's `Risk: <tier> — <reason>` line is the only record of the effective tier.
+
+| Decision | Action |
+| --- | --- |
+| Raise | Self-verification subagent, bot tier challenge or Reviewer may raise. Builder updates the line. Reviews at the lower tier do not count. |
+| Reject a bot's Important at low or medium | Builder first raises the PR to high. |
+| Lower | Only habit lowers a tier, in a PR comment. Builder updates the line and links that comment in the reason. Apply the floors and confirmed-revert rules in the [gate contract](../../.github/governance/gate.py), steps 3–4. |
+| Pure Upgrade | Exact comparison reports no differences and the record's confirmed part matches the default branch. |
 
 ## Minimum reviews
 
-| | low | medium | high |
+| Review | Low | Medium | High |
 | --- | --- | --- | --- |
-| Self-verification | yes | yes | yes |
-| Review bot | — | one: `bot-1` | one: `bot-1` |
-| Reviewer session | — | when substituting for the bot or required alongside it, same vendor allowed ([Review bots](review-bots.md)) | yes, a vendor different from every Builder session that pushed to the PR, judged by the session marks |
+| Self-verification | Yes | Yes | Yes |
+| Bot slot | — | `bot-1` | `bot-1` |
+| Reviewer | — | Bot substitute or required companion, same vendor allowed under [Review bots](review-bots.md) | Required. Use a vendor different from every pushing Builder's, per Session marks. |
 | Security review | — | — | See [Security review](#security-review) |
 
-- For the summary writer, see [Merge summary](#merge-summary).
-- Minimums are floors: every review that runs on a head binds. A Reviewer substitutes for
-  the bot only at medium, as [Review bots](review-bots.md) gives it.
-- habit's waiver is the only way a required review goes unmet (Waivers).
-- **Before any merge:** required checks green (the governance gate from the first PR after
-  Initialize; an Initialize PR's evidence states it as not yet applicable); the [evidence
-  comment](builder.md#evidence-comment) on the head; the `Risk:` line present; a Merge summary naming the head; no open
-  Important finding from any review on the head; rerun-only passes checked as below.
-- **High adds:** give before-and-after evidence in plain words. Rehearse each one-way door
-  on a copy, attach the result and perform its recovery once. For answers required on this
-  head, apply [Checks first](merge-summary.md#checks-first), item 2. Keep only the high part in the PR.
-  Get habit's go-ahead after merge for each one-way-door step ([After merge](after-merge.md)).
+- Every review run on the head binds. Only medium allows bot substitution. Only habit may waive a required review ([Waivers](#waivers)). For the summary writer, see [Merge summary](#merge-summary).
+- Before merge require green required checks, a Merge summary and the [evidence comment](builder.md#evidence-comment) for the head, the `Risk:` line, no open Important from any review on the head, and the rerun history check below.
+- At high give plain before-and-after evidence. Rehearse each one-way door on a copy, attach the result and perform its recovery once. For answers required on this head, apply [Checks first](merge-summary.md#checks-first), item 2. Keep only the high part in the PR. After merge get habit's go-ahead for each one-way-door step ([After merge](after-merge.md)).
 
 ## Session marks
 
-A session mark is the session's own statement, for sessions and habit to read. It guards
-against honest mistakes, not deliberate misstatements; Merge watch and the governance gate
-do not check it. Each Builder marks at every tier, and each Reviewer at medium and high:
+Each Builder at every tier and each Reviewer at medium or high records its own mark.
 
 ```text
 Session: <role> — <harness>, <model>, <vendor> (<source>)
 ```
 
-The role is Builder or Reviewer. The harness is where the session runs; the model is its
-name in the session's own system prompt or in a model notice its harness injects, read as
-the latest one; the vendor is the model's maker, not a service routing to it. The source is
-`from the harness` when either supplies the model and its vendor follows from the name.
-Record only the detail supplied: a family such as GPT-6 stays a family, never a guessed
-finer model name. Text habit pastes, a start instruction and a configuration file never
-count as a notice, and a harness configuration file is never read for the model: its
-default can differ from the session's choice.
-
-A later notice naming a different model adds a new mark before the session's next push or
-review. A Reviewer at high whose new mark names a different vendor repeats `reviewer.md`,
-Steps 1, with the new mark before posting. The high comparison counts every mark of every
-Builder session that pushed.
-
-When neither names the model, or its vendor is unclear, the session asks habit in a
-mid-session request and records the answer with `(as habit said)`. The same source applies
-when habit supplies a missing earlier Builder's mark.
+- Name Builder or Reviewer and the running harness. Use the latest model named by the session's system prompt or a harness-injected model notice. Record only the detail supplied. Keep a family name at family precision. Use its maker as vendor, never the routing service.
+- Exclude pasted text, start instructions and configuration files. Never read a configuration file for the model. Use `from the harness` when model and maker are established there.
+- If the model is missing or vendor unclear, ask habit mid-session and mark `as habit said`. Use the same source for a missing earlier Builder mark supplied by habit.
+- After a model change, add a mark before the next push or review. On a vendor change at high, Reviewer repeats `reviewer.md`, step 1, with the new mark before posting. At high compare every mark of every Builder session that pushed.
 
 ## Rerun-only passes
 
-Required checks here are the fixed governance gate plus the checks named in the governance
-record. The gate is required from the first PR after Initialize. An Initialize PR, whose base
-has no gate workflow, is judged by the record's confirmed checks that report on it; its
-evidence and verification prose state the gate as not yet applicable. A required check that
-failed, timed out or was cancelled on a head, then passed on that same head, is a
-**rerun-only pass** unless a change to an input or configuration used by that check repairs
-the failure. A rerun-only pass counts as unrepaired. An unrelated PR
-edit is not a repair. A governance gate run after a PR body edit qualifies as repaired only
-when the edit corrects the failed gate input, such as its Risk declaration.
-
-The Reviewer and the Merge summary's writer inspect the required checks' run history on the
-head, earlier attempts included: GitHub's default listing shows only the latest attempt.
-Compare changes between attempts with the evidence comment, verifying that each claimed
-repair addresses that check's failure. For each rerun-only pass, the Builder links an open
-issue for its cause, including an outside cause. The Reviewer and the writer confirm the
-issue is open and covers the cause. A missing, closed or unrelated issue is an Important
-finding and blocks the merge. See `builder.md`, step 9, for filing the issue.
+1. Check the record's required checks plus the fixed governance gate. At Initialize the base lacks the gate workflow. Judge the confirmed checks reporting on that PR. State in evidence and Verification that the gate first applies on the next PR.
+2. A required check that fails, times out or is cancelled, then passes on the same head, is an unrepaired **rerun-only pass** unless a changed input or configuration used by that check fixes its failure. Ignore unrelated edits. A PR-body edit repairs the gate only if it corrects the failed gate input.
+3. Reviewer and Merge summary writer inspect every attempt on the head, including earlier attempts. Compare changes with the evidence comment and verify each claimed repair fixes that check's failure.
+4. Builder links an open cause issue for each rerun-only pass, including outside causes (`builder.md`, step 9). Reviewer and writer verify it is open and covers the cause. Missing, closed or unrelated is Important and blocks merge.
 
 ## Subagents with no conversation context
 
-Self-verification and the security review each run in a subagent that receives none of the
-starting session's conversation. Its task text carries everything it needs: its role, the
-PR or diff, the ticket, the files to read and what to return. Ask for that explicitly when
-starting it, in whatever terms the harness's subagent tool uses for passing no history.
+Explicitly start separate subagents for self-verification and security review with no starting-session history. Supply role, PR or diff, ticket, files to read and expected output in the task.
 
 ## Review state
 
-One state per review per head: clear, flagged (an Important finding is open), waived or
-unavailable. A bot slot may also be filled by a fallback, or have no enabled provider. A
-result for an older head never counts for this one, and only a completed review is ever
-written as clear.
+Assign one state per review per head: clear (completed only), flagged (an Important finding is open), waived or unavailable. A slot may use a fallback or have no enabled provider. Never count an older head.
 
 ## Waivers
 
-habit may waive one named item for one PR at one head. A verification waiver names a
-required row of the repository's verification table. For reviews, apply this eligibility list.
+Only habit may waive one named required item on one PR at one head.
 
-- `self-verification` at every tier.
-- `bot-1` at medium or high. At medium, a waiver for an exhausted bot slot names `bot-1`.
-- `reviewer` at high only. A change to fixed content or an instruction file keeps its
-  Reviewer when Copilot is the head's only completed bot review.
-- `security` at high with `Security review applies: yes`.
+| Item | Eligible |
+| --- | --- |
+| `self-verification` | Every tier. |
+| `bot-1` | Medium and high. At medium waive the exhausted slot itself as `bot-1`. |
+| `reviewer` | High only. Keep the Reviewer on fixed content or instruction files when Copilot is the head's only completed bot. |
+| `security` | High with `Security review applies: yes`. |
+| `verification "<the row's text>"` | A required row of the repository's verification table. |
 
-- **The approval** is habit's own PR comment, from the repository owner's account, whose
-  first line is:
+- Require habit's own PR comment from the repository owner account with this first line (full 40 hex digits):
 
   ```text
   Waiver: <item> at <full head sha> — <reason>
   ```
 
-  `<item>` is a review's kind, or `verification "<the row's text>"`; the SHA is all 40 hex
-  digits. A session may draft the line for habit. A comment by any other account, the agent
-  account's quoting habit included, and free text in a summary approve nothing.
-- **A new head voids it.** The same waiver on the new head needs a new comment.
-- **Never waived**: the required status checks, the `Risk:` line, the evidence comment and
-  the Merge summary.
-- **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read
-  [Merge summary](merge-summary.md), run its checks and give the merge handoff.
-- **No different vendor available.** A same-vendor review at high does not meet the
-  Reviewer requirement. Only habit's existing `reviewer` waiver for that head, subject to
-  all the limits here, lets the PR proceed without a qualifying Reviewer. A same-vendor
-  review that runs still binds like any review on the head; the fixed line reads
-  `reviewer=waived` and the report's evidence sentence says that the review ran on a
-  Builder's vendor. If no review ran, say so.
-- No agent writes, edits or widens a waiver. For merge authority, follow
-  [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](merge-summary.md#the-merge-handoff) for habit's command.
-- Merge watch checks each review waiver's author, head, item and tier eligibility after the
-  merge. The Merge summary's writer also checks the
-  [Copilot condition](review-bots.md#copilot-code-review) on a `reviewer` waiver and a verification waiver's author, head and item.
+  A session may draft the line. No agent issues, edits or widens a waiver. Another account quoting habit or free text in a summary grants no approval. A new head requires a new comment.
+- Never waive required status checks, the `Risk:` line, evidence comment or Merge summary. For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](merge-summary.md#the-merge-handoff) for habit's command.
+- **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read [Merge summary](merge-summary.md), run its checks and give the merge handoff.
+- No different vendor at high: proceed only with habit's eligible `reviewer` waiver on this head. A same-vendor review still binds but cannot satisfy the requirement. Declare `reviewer=waived`. Say in the report's evidence if a review ran on a Builder vendor or if none ran.
+- Merge watch checks each review waiver's author, head, item and tier eligibility after the merge. The summary writer also checks the [Copilot condition](review-bots.md#copilot-code-review) on Reviewer waivers and the author, head and item of a verification waiver.
 
 ## Exceptions
 
-A change that adds or edits an exception to a review requirement or an authorization rule,
-such as a waiver or a fallback, is checked at every place that states it: the decision
-point, each machine-read grammar, the examples and the reports.
-Judge each statement under [Findings](../../AGENTS.md#findings).
+Check every added or changed review or authorization exception at its decision point, in each machine-read grammar, example and report. Judge each statement under [Findings](../../AGENTS.md#findings).
 
 ## Answering findings
 
 Classify findings and decide blocking under [Findings](../../AGENTS.md#findings).
 
-- **Important.** Fix it and reply "Fixed in `<sha>`", or reject it with evidence: "Not
-  fixing:" plus a command and its output, or a concrete fact. Then resolve the thread.
-  Before rejecting a bot's Important finding, apply [The tier](#the-tier).
-  The Reviewer judges each rejection and reopens one it disagrees with.
-- **Nit.** Optional at low and medium; at high, answer each.
-- **Pre-existing.** File the Important-severity findings in one `needs-triage` issue per PR.
-  Link it from the Merge summary.
+| Finding | Action |
+| --- | --- |
+| Important | Fix and reply "Fixed in `<sha>`", or reject with "Not fixing:" and a command plus output or a concrete fact. Resolve the thread. Before rejecting a bot's Important finding, apply [The tier](#the-tier). Reviewer judges each rejection and reopens any it disputes. |
+| Nit | Optional at low and medium. At high answer each. |
+| Pre-existing | Group Important-severity findings in one `needs-triage` issue per PR. Link it from the Merge summary. |
 
 ## Rounds
 
-- A round is every required review on one head plus the Builder's response.
-  Self-verification is never a round: it runs before the PR opens and again on each new
-  head.
-- From round 2 a review narrows as the Code Review Rules' round-2 rules say.
-- Any new head, a sync included, gets its applicable bot-slot review under
-  [Review bots](review-bots.md) and, at high or when a Reviewer ran at medium,
-  a Reviewer pass over the change. First the Builder reruns self-verification
-  (`builder.md`, step 6) on the committed head before pushing, deals with its findings,
-  then updates the evidence comment on the pushed head.
-- After three rounds with an Important finding still open, the Builder escalates with the
-  options: change approach, split, more rounds, or drop.
+- One round comprises every required review on one head plus Builder's response. Self-verification runs before opening the PR and outside every round. From round 2 apply `AGENTS.md`, From round 2.
+- On every new head, including a sync, Builder runs self-verification before pushing the committed head (`builder.md`, step 6), handles findings and updates evidence after pushing. Get the applicable bot-slot review under [Review bots](review-bots.md) and a Reviewer pass over the change at high or if a Reviewer ran at medium.
+- After three rounds with an Important still open, Builder escalates. Offer a changed approach, split, more rounds or drop.
 
 ## Security review
 
-At high, when the change involves authentication, privacy or secret handling, the
-Reviewer runs a security-review subagent. Start it under Subagents with no conversation
-context. Its task names the diff against the merge-base, the ticket, and these checks:
-authentication and authorization paths; credentials and Actions secrets, in code, logs,
-errors and CI output; trust in input from users, PRs and the network; exposure of private
-data. It rates each finding:
+At high, when authentication, privacy or secret handling is involved, Reviewer runs a security-review subagent under [Subagents with no conversation context](#subagents-with-no-conversation-context). Supply the merge-base diff and ticket. Check authentication and authorization, credentials and Actions secrets in code, logs, errors and CI output, trust in user, PR and network input, and private data exposure.
 
-- **HIGH**: exploitable as merged, or exposes a credential or private data;
-- **MEDIUM**: a weakness that one further mistake or an unlikely condition would expose;
-- **LOW**: hardening, with no exposure today.
+| Rating | Finding |
+| --- | --- |
+| HIGH | Exploitable as merged, or exposes a credential or private data. |
+| MEDIUM | A further mistake or unlikely condition would expose the weakness. |
+| LOW | Hardening with no current exposure. |
 
-The Code Review Rules map these ratings onto finding categories.
+Map ratings under `AGENTS.md`, Code Review Rules.
 
 ## Merge summary
 
-Written by the Builder at low and medium, after the last clear review; when a Reviewer ran
-at medium, that Reviewer writes it. At high the Reviewer writes the high-risk report, or
-the Builder does when habit waived the Reviewer session (Waivers).
-Before writing, read [Merge summary](merge-summary.md).
+After the last clear review, Builder writes at low and medium unless a Reviewer ran at medium. That Reviewer writes it. At high, Reviewer writes the high-risk report unless habit waived that Reviewer, in which case Builder writes it. Before writing, read [Merge summary](merge-summary.md).

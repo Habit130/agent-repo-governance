@@ -5,6 +5,7 @@ import re
 import support
 from govlib import store
 from merge_summary_conditions import CONDITIONS
+from merge_summary_wording import SUMMARY_WORDING
 from policy_text import Clause, PolicyRow, Section
 
 
@@ -88,31 +89,83 @@ PROCEDURE_POINTERS = {
         Clause(topic("reviewer", "## Outputs"), "[The merge handoff](merge-summary.md#the-merge-handoff)"),
         Clause(topic("handoff", "## A final handoff"), "`merge-summary.md`, The merge handoff"),
         Clause(topic("handoff", "## Only the Planner arranges what comes next"), "`merge-summary.md`, The merge handoff, item 3"),
-        Clause(topic("handoff", "## Examples"), "`merge-summary.md`, The merge handoff, item 1"),
+        Clause(topic("handoff", "## A final handoff"), "`merge-summary.md`, The merge handoff, item 1"),
     ),
 }
 
 
+# The protection command now owns these branches. Keep the row-to-fact mapping here.
+# The stand-in audit and branch_rules_recording also exercise the command and its remedies.
+AUDIT = Section(".github/governance/branch_rules.py")
+OWNER = Section(".github/governance/owner.sh")
+GATE = Section(".github/governance/gate.py")
+PROTECTION_FACTS = {
+    "Gate protections and Actions publisher": (
+        Clause(AUDIT, 'GATE_TYPES = ("deletion", "non_fast_forward", "pull_request", "required_status_checks")'),
+        Clause(AUDIT, 'all(type(p) is int and p == ACTIONS_APP for p in publishers)'),
+        Clause(GATE, 'CHECK = "governance-gate"'), Clause(GATE, "ACTIONS_APP = 15368")),
+    "Merge update restriction": (Clause(AUDIT, 'check_ruleset("Merge", ("update",)'),),
+    "Bypass capability and visible actor lists": (
+        Clause(AUDIT, 'return decision == "never" and actors_match'),
+        Clause(AUDIT, "== EXPECTED_BYPASS_ACTORS[name]")),
+    "Confirmed default-branch checks": (
+        Clause(AUDIT, "confirmed_checks = read_confirmed_checks(path, branch, private)"),
+        Clause(AUDIT, 'parse_record(data)["confirmed"]["required_checks"]')),
+    "Product check publisher and owner rerun": (
+        Clause(AUDIT, "if name not in contexts"), Clause(OWNER, 'checks.append({"context": name})')),
+    "Disabled ruleset": (Clause(AUDIT, "have habit re-enable the ruleset"),),
+    "Name occupied by tag, push or repository ruleset": (
+        Clause(AUDIT, 'OTHER_TARGETS = ("tag", "push", "repository")'),
+        Clause(AUDIT, "have habit rename the conflicting ruleset")),
+    "Scope excludes default branch": (Clause(AUDIT, "have habit correct its scope or rename it before"),),
+    "Absent ruleset, missing rule or confirmed check, wrong gate publisher": (
+        Clause(AUDIT, 'RERUN = REMEDY + "have habit rerun the owner script"'),
+        Clause(AUDIT, '"%s ruleset missing%s" % (name, RERUN)'),
+        Clause(AUDIT, '"%s missing %s%s" % (label, ", ".join(missing), RERUN)'),
+        Clause(AUDIT, '"%s missing confirmed required check: %s%s" % (label, name, RERUN)'),
+        Clause(AUDIT, '"; expected %s@%d%s" % (GATE_CONTEXT, ACTIONS_APP, RERUN)')),
+    "Bypass mismatch": (Clause(AUDIT, "confirm this command runs as the agent account, then have habit rerun the owner script"),),
+    "Hidden actor membership and owner-only verification": (
+        Clause(AUDIT, "Full bypass_actors membership is hidden from non-admins and verified by the owner script."),
+        Clause(OWNER, "can_approve_pull_request_reviews"), Clause(OWNER, "secret_scanning_push_protection"),
+        Clause(OWNER, "actions_can_run(")),
+    "Unreadable response": (Clause(AUDIT, 'RETRY = REMEDY + "check agent access and retry"'),),
+    "Private rules refused for lack of Pro": (
+        Clause(AUDIT, 'if private and "(HTTP 403)" in result.stderr and PRO_REFUSAL in result.stderr:'),
+        Clause(AUDIT, 'have habit renew student verification or make the repository " "public')),
+}
+
+
+def summary_branches(title, home, conditions):
+    for name, old in conditions:
+        if title == "Checks first" and name in PROTECTION_FACTS:
+            yield name, PROTECTION_FACTS[name]
+            continue
+        wording = SUMMARY_WORDING.get((title, name), moved_text(old))
+        texts = (wording,) if isinstance(wording, str) else wording
+        yield name, tuple(Clause(home, text) for text in texts)
+
+
 def moved_summary_rows(version):
-    # The manifest is the inventory: future topics are covered as soon as they exist.
     manifest = store.Store(support.REAL_STORE).manifest(version)
     other_files = [Section(entry["path"]) for entry in manifest["templates"] if entry["path"] != SUMMARY]
+    names = {(title, name) for title, conditions in CONDITIONS.items() for name, _ in conditions}
+    stale = set(SUMMARY_WORDING) | {("Checks first", name) for name in PROTECTION_FACTS}
+    if stale - names:
+        raise AssertionError(f"Unknown Merge summary conditions: {sorted(stale - names)}")
     for title, conditions in CONDITIONS.items():
         home = Section(SUMMARY, "## " + title)
-        pointers = READ_FIRST + PROCEDURE_POINTERS[title]
-        old_and_new = dict.fromkeys(form for _, text in conditions for form in (text, moved_text(text)))
-        red = [Clause(place, re.escape(text)) for place in other_files for text in old_and_new]
-        # Check the new file too: elsewhere in it, or twice inside its correct section.
-        for _, old in conditions:
-            new = moved_text(old)
-            if new != old:
+        branches = tuple(summary_branches(title, home, conditions))
+        current = {clause.text for _, clauses in branches for clause in clauses if clause.section == home}
+        previous = {form for _, text in conditions for form in (text, moved_text(text))}
+        red = [Clause(place, re.escape(text)) for place in other_files for text in sorted(previous | current)]
+        # Old unqualified pointers and retired examples must leave the summary. A former
+        # phrase may still be part of an active condition, including one in another section.
+        for old in sorted(previous - current):
+            if not any(old in text for text in current):
                 red.append(Clause(Section(SUMMARY), re.escape(old)))
-            red.append(Clause(Section(SUMMARY), re.escape(new) + ".*?" + re.escape(new)))
-        yield PolicyRow(
-            "389/" + title,
-            home=(Clause(home, home.heading),),
-            pointers=pointers,
-            red=tuple(red),
-            search=title,
-            branches=tuple((name, (Clause(home, moved_text(text)),)) for name, text in conditions),
-        )
+        for text in sorted(current):
+            red.append(Clause(Section(SUMMARY), re.escape(text) + ".*?" + re.escape(text)))
+        yield PolicyRow("389/" + title, home=(Clause(home, home.heading),),
+                        pointers=READ_FIRST + PROCEDURE_POINTERS[title], red=tuple(red),
+                        search=title, branches=branches)

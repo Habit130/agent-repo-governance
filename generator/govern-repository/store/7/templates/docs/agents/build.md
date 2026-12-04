@@ -1,19 +1,14 @@
 # Build and verification
 
-The commands, CI and Actions secrets that a Builder runs and checks, and that a Planner
-draws on to write a ticket's Verification. The generator wrote this file at Initialize from
-what it ran. It is repository-owned, kept current by this repository's own PRs, and it sits
-under `docs/agents/`, a sensitive path with a medium floor, so a PR that edits it is at
-least medium.
+Initialize records what the generator ran. Maintain this repository-owned file by PR (medium floor under `docs/agents/`). Builder runs and checks these procedures. Planner uses them for ticket Verification.
 
 ## Commands
 
 <!-- For product smoke and the first runnable product, follow [Product smoke](after-merge.md#product-smoke).
-     Only at Initialize with confirmed “not applicable”, write this line in place of the table:
-     There is no runnable product yet. -->
+Only at Initialize with confirmed “not applicable”, replace the table with:
+There is no runnable product yet. -->
 
-<!-- Replace with the build and test commands the generator ran successfully, in the order
-     a Builder runs them, and anything they need, such as a service or no network. -->
+<!-- List successful build and test commands in Builder order, with prerequisites such as services or offline operation. -->
 
 | Purpose | Command |
 | --- | --- |
@@ -21,19 +16,14 @@ least medium.
 
 ## CI
 
-<!-- Replace with each workflow that runs on PRs or on the default branch: its jobs,
-     triggers and path filters, and which jobs are required checks. Name the Verification
-     commands each required check runs on a PR head. If none are covered, say so.
-     With no CI, record that the governance gate is the only required check. -->
+<!-- For each PR or default-branch workflow list jobs, triggers, path filters and required checks. Name each required check's Verification commands on the PR head, or state none covered. Without CI, record the governance gate as the only required check. -->
 
 ## Actions secrets
 
-<!-- List each Actions secret a workflow uses, GITHUB_TOKEN aside, using the ticket fields
-     below. With none, say that CI uses no Actions secret. -->
+<!-- List each Actions secret a workflow uses, GITHUB_TOKEN aside. With none, say that CI uses no Actions secret. -->
 
 | Name | Purpose | Issuing service |
 | --- | --- | --- |
 | `<NAME>` | <purpose> | <issuing service> |
 
-For the owner action follow `AGENTS.md`, Secrets. Use the ticket fields from
-`planner.md`, Tickets.
+For the owner action follow `AGENTS.md`, Secrets. Use the ticket fields from `planner.md`, Tickets.

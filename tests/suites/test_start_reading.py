@@ -1,9 +1,10 @@
-"""Byte limits for the fixed text each role reads at startup, on the current draft."""
+"""Rendered fixed Markdown and role startup budgets, set from the version 7 tally render."""
 
 import re
-import unittest
 
+import support
 from draft_counterparts import draft_version
+from govlib import store
 from materialized_version_support import VersionThreeRendered, flat
 from policy_text import Section
 from test_materialized_version_six_antigravity import budgeted_bytes
@@ -27,7 +28,9 @@ REVIEWER_ORDER = (
     "Before reading the diff, check the PR's declared tier and evidence comment as step 1 says. "
     "After that check, read the diff, ticket and spec, and the review bots' findings with the Builder's answers."
 )
-LIMITS = {"Planner": 24576, "Builder": 51200, "Reviewer": 36864}
+# Literal caps allow 5% growth over the landed tally render.
+LIMITS = {"Planner": 20687, "Builder": 34616, "Reviewer": 27144}
+FIXED_MARKDOWN_LIMIT = 87742
 
 
 LATER_READING = ("Before exploring the project, read `domain.md`. "
@@ -108,18 +111,30 @@ def start_size(role, read):
     return size
 
 
-def check_limit(role, read):
-    size = start_size(role, read)
-    limit = LIMITS[role]
+def fixed_markdown_size(templates, read):
+    """Count generated Markdown, including the build skeleton. Exclude repository-owned tails."""
+    total = 0
+    for entry in templates:
+        path = entry["path"]
+        if path.endswith(".md"):
+            body = read(path)
+            total += budgeted_bytes(body) if entry["class"] == "fixed part" else len(body.encode("utf-8"))
+    return total
+
+
+def check_size(name, size, limit):
     if size > limit:
-        raise AssertionError(f"{role}: {size} bytes exceeds the {limit}-byte limit. Delete as much as was added, "
+        raise AssertionError(f"{name}: {size} bytes exceeds the {limit}-byte limit. Delete as much as was added, "
                              "or raise the limit in this PR with habit's approval quoted. "
                              "Never drop a necessary condition.")
 
 
-@unittest.skipIf(draft_version() is None, "store has no draft")
+def check_limit(role, read):
+    check_size(role, start_size(role, read), LIMITS[role])
+
+
 class StartReadingLimits(VersionThreeRendered):
-    VERSION = draft_version()
+    VERSION = draft_version() or 7
 
     def test_required_reading_fits(self):
         for role in LISTS:
@@ -143,6 +158,38 @@ class StartReadingLimits(VersionThreeRendered):
                                  f"{role}: {limit + 1} bytes exceeds the {limit}-byte limit. Delete as much as was "
                                  "added, or raise the limit in this PR with habit's approval quoted. "
                                  "Never drop a necessary condition.")
+
+    def test_fixed_markdown_fits_and_one_extra_byte_fails(self):
+        templates = store.Store(support.REAL_STORE).manifest(self.VERSION)["templates"]
+        size = fixed_markdown_size(templates, self.text)
+        check_size("Fixed Markdown", size, FIXED_MARKDOWN_LIMIT)
+        padding = "x" * (FIXED_MARKDOWN_LIMIT - size)
+
+        def padded(path):
+            text = self.text(path)
+            return text + padding if path == "docs/agents/handoff.md" else text
+
+        self.assertEqual(fixed_markdown_size(templates, padded), FIXED_MARKDOWN_LIMIT)
+        padding += "x"
+        with self.assertRaisesRegex(AssertionError, f"Fixed Markdown: {FIXED_MARKDOWN_LIMIT + 1} bytes exceeds"):
+            check_size("Fixed Markdown", fixed_markdown_size(templates, padded), FIXED_MARKDOWN_LIMIT)
+
+    def test_total_counts_new_topics_skeleton_and_only_fixed_parts_of_mixed_files(self):
+        templates = store.Store(support.REAL_STORE).manifest(self.VERSION)["templates"]
+        actual = fixed_markdown_size(templates, self.text)
+
+        def planted(path):
+            if path == "docs/agents/new-topic.md":
+                return "é"
+            text = self.text(path)
+            if path in ("AGENTS.md", ".claude/CLAUDE.md"):
+                return text.replace("<!-- governance:end -->", "é<!-- governance:end -->") + "owned"
+            if path == "docs/agents/build.md":
+                return text + "é"
+            return text
+
+        extended = templates + [{"path": "docs/agents/new-topic.md", "class": "fixed"}]
+        self.assertEqual(fixed_markdown_size(extended, planted) - actual, 8)
 
     def test_each_list_rejects_an_uncounted_required_topic(self):
         for role in LISTS:

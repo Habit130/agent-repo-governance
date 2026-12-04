@@ -7,7 +7,7 @@ import re
 import support
 
 from condition_table import condition_failures
-from materialized_version_support import VersionThreeRendered, flat
+from materialized_version_support import VersionThreeRendered, flat, label_mismatches, triage_role_failures
 from policy_text import Section
 from test_materialized_version_six_antigravity import REPOSITORY_README
 
@@ -91,11 +91,14 @@ class VersionSevenRuleHomes(VersionThreeRendered):
 
     def test_state_roles_cover_the_category_only_exceptions(self):
         labels = self.text("docs/agents/triage-labels.md")
+        manifest = json.loads((Path(support.REAL_STORE) / "7/manifest.json").read_text())
+        self.assertEqual(label_mismatches(labels, manifest["labels"]), [])
+        self.assertEqual(triage_role_failures(labels, manifest["labels"]), [])
         state = self.section("triage-labels", "## State roles")
-        for clause in ("carry only a category label", "Planning issues and issues waiting for an observation",
-                       "Specs split into tickets", "approved for whole-spec delivery keeps `ready-for-agent`",
-                       "its tickets never take it", "Parked tickets", "remove `ready-for-agent`",
-                       "comment stating what would resume them",
+        for clause in ("Category only:", "Planning issues and issues awaiting observation",
+                       "Drop `ready-for-agent` from a split spec.",
+                       "An approved whole spec keeps it and its tickets never take it.",
+                       "Parked tickets: remove `ready-for-agent` and comment what resumes them.",
                        "Every other triaged issue carries exactly one category role and one state role"):
             with self.subTest(clause=clause):
                 self.assertIn(clause, state)
@@ -108,14 +111,14 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertIn("Name sender and target in mid-session requests and final handoffs.", agents)
         self.assertNotIn("Name sender and target. Follow", agents)
         self.assertIn("Name sender and target in a mid-session request or final handoff.", handoff)
-        self.assertIn("Ordinary conversation**: discussion, answers, progress. No form.", handoff)
+        self.assertIn("| Ordinary conversation | Discussion, answers, progress. No form. |", handoff)
 
     def test_claude_start_translation(self):
         translation = flat(self.text(".claude/CLAUDE.md"))
-        self.assertIn("Without a manual skill invocation, pass the start instruction as a terminal argument", translation)
+        self.assertIn("| No manual skill | Use", translation)
         self.assertIn('claude "<start instruction>"', translation)
-        self.assertIn("With a manual skill invocation, type the `/` prefix and paste the whole block once", translation)
-        self.assertIn("Only this fresh-session first message was verified. A terminal argument is unverified", translation)
+        self.assertIn("| Manual skill | Type `/` and paste the whole start block once", translation)
+        self.assertIn("Verified only as a fresh session's first message. Terminal argument unverified.", translation)
         self.assertNotIn("for the copy block and the scope of the first-message observation", translation)
 
     def test_manual_invocations_by_harness(self):
@@ -280,9 +283,9 @@ class VersionSevenRuleHomes(VersionThreeRendered):
         self.assertIn("At high, or medium when Reviewer required ([Review bots](review-bots.md)), "
                       "give The Reviewer handoff and wait on PR.", self.section("builder", "## Steps"))
         writers = self.section("review", "## Merge summary")
-        self.assertIn("Written by the Builder at low and medium, after the last clear review; when a Reviewer ran "
-                      "at medium, that Reviewer writes it. At high the Reviewer writes the high-risk report, or "
-                      "the Builder does when habit waived the Reviewer session", writers)
+        self.assertIn("After the last clear review, Builder writes at low and medium unless a Reviewer ran at "
+                      "medium. That Reviewer writes it. At high, Reviewer writes the high-risk report unless habit "
+                      "waived that Reviewer, in which case Builder writes it.", writers)
 
     def test_on_demand_topics_are_fixed_indexed_and_gone_from_their_old_files(self):
         manifest = json.loads((Path(support.REAL_STORE) / "7/manifest.json").read_text())
@@ -321,8 +324,8 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             ("builder", "## The Reviewer handoff", "[The Codex review bot](review-bots.md#the-codex-review-bot)"),
             ("reviewer", "## Steps", "declare exhausted slot under [Review bots](review-bots.md)"),
             ("review", "## Waivers", "[Copilot condition](review-bots.md#copilot-code-review)"),
-            ("review", "## Minimum reviews", "as [Review bots](review-bots.md) gives it."),
-            ("merge-summary", "## Checks first", "substituted at medium ([Review bots](review-bots.md))"),
+            ("review", "## Minimum reviews", "same vendor allowed under [Review bots](review-bots.md)"),
+            ("merge-summary", "## Checks first", "substitution at medium ([Review bots](review-bots.md))"),
         ):
             with self.subTest(file=file, heading=heading, pointer=pointer):
                 self.assertIn(pointer, self.section(file, heading))
@@ -360,7 +363,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             with self.subTest(source=source):
                 self.assertIn(pointer, self.text(source))
 
-    def test_fixed_summary_lines_examples_and_handoff_commands_keep_their_format(self):
+    def test_only_the_canonical_header_and_handoff_commands_remain(self):
         previous = Path(support.REAL_STORE) / "6/templates/docs/agents/review.md"
         old = previous.read_text().replace("@@repository@@", "Habit130/tally")
         new = self.text("docs/agents/merge-summary.md")
@@ -371,7 +374,18 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             after = re.findall(fences, Section("merge-summary.md", "## " + title).read(new))
             with self.subTest(title=title):
                 self.assertEqual(len(before), expected_blocks)
-                self.assertEqual(after, before)
+                self.assertEqual(after, before[:1] if title == "On the PR" else before)
+
+    def test_protection_failures_use_the_branch_rules_remediation(self):
+        checks = self.section("merge-summary", "## Checks first")
+        self.assertIn("For public and private repositories, run `python3 .github/governance/branch_rules.py` "
+                      "from the repository root as the agent account.", checks)
+        self.assertIn("Report each missing, mismatched or unreadable fact to habit in Chinese "
+                      "with the remediation from the script output.", checks)
+        for internal in ("current_user_can_bypass", "bypass_actors", "integration ID 15368", "student verification"):
+            self.assertNotIn(internal, checks)
+        summary = self.section("merge-summary", "## On the PR")
+        self.assertNotRegex(summary, r"v4-to-v5|seven digits|first PR governed by v5")
 
     def test_qualified_condition_cannot_be_repeated_outside_its_home(self):
         moved = ("On the head the summary names, perform the history and issue checks in "
