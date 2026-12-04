@@ -5,6 +5,7 @@ import re
 import shlex
 import sys
 
+from govlib.secrets import redact
 
 # Keep quotes and escapes until command boundaries have been recognized. Recognize
 # only literal shell words; stop at a here-document rather than classifying its data.
@@ -63,4 +64,4 @@ if __name__ == "__main__":
         response = decision(json.load(sys.stdin)["toolCall"], [rule.split() for rule in sys.argv[1:]])
     except (KeyError, TypeError, ValueError):
         response = {"decision": "deny", "reason": "Invalid Antigravity tool input."}
-    print(json.dumps(response))
+    print(json.dumps(redact(response)))

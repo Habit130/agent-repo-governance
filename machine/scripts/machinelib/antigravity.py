@@ -2,17 +2,31 @@
 
 from contextlib import contextmanager, nullcontext
 import fcntl
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
+import re
 import shlex
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile, ZipInfo
 
 from machinelib import MachineError, rules
 
 GROUP = "agent-repo-governance"
 SCRIPT = "scripts/antigravity_guard.py"
 PYTHON = "/usr/bin/python3"
+
+
+def bundle(script, redactor):
+    """Freeze the guard and its shared output redactor in one replaceable Python zipapp."""
+    output = io.BytesIO()
+    with ZipFile(output, "w") as archive:
+        for name, data in (("__main__.py", script), ("govlib/__init__.py", b""),
+                           ("govlib/secrets.py", redactor)):
+            archive.writestr(ZipInfo(name), data)
+    return output.getvalue()
 
 
 def guard_argv(guard):
@@ -27,7 +41,7 @@ def group(guard):
 
 
 def paths(home):
-    guard = Path(home.governance, "hooks", "antigravity_guard.py")
+    guard = Path(home.governance, "hooks", "antigravity_guard.pyz")
     hooks = Path(home.gemini, "config", "hooks.json")
     for path in (guard, hooks):
         parent = path.parent
@@ -41,14 +55,11 @@ def paths(home):
 @contextmanager
 def staged(target, content):
     """Keep the old file available until the complete candidate is ready."""
-    with NamedTemporaryFile(dir=target.parent, delete=False) as handle:
-        temporary = Path(handle.name)
-        try:
-            handle.write(content)
-            handle.flush()
-            yield temporary
-        finally:
-            temporary.unlink(missing_ok=True)
+    with TemporaryDirectory(dir=target.parent) as scratch:
+        temporary = Path(scratch, target.name)
+        temporary.write_bytes(content)
+        temporary.chmod(0o600)
+        yield temporary
 
 
 def read_optional(path):
@@ -89,11 +100,14 @@ def save_groups(path, before, groups, remove_empty=False):
         updated.replace(path)
 
 
-def origin_state(receipt):
-    value = read_optional(receipt)
-    if value not in (None, b"absent", b"present"):
+def installation_record(receipt):
+    raw = read_optional(receipt)
+    if raw is None:
+        return None
+    match = re.fullmatch(rb"(absent|present) ([0-9a-f]{64})", raw)
+    if not match:
         raise MachineError("Antigravity hook 恢复记录损坏；请按外部终端手动恢复步骤核对配置")
-    return value
+    return match.groups()
 
 
 @contextmanager
@@ -137,17 +151,19 @@ def install(home, content):
         before = read_optional(hooks)
         data = parse_groups(before)
         receipt = guard.with_name("initial-hooks")
-        origin = origin_state(receipt)
+        record = installation_record(receipt)
         current = read_optional(guard)
-        if origin is None and (GROUP in data or current is not None):
+        if record is None and (GROUP in data or current is not None):
             raise MachineError("Antigravity hook 名称或脚本路径已被占用；请在外部终端核对归属后重试")
         with staged(guard, content) as candidate:
             validate(home, candidate)
             if candidate.read_bytes() != content:
                 raise MachineError("Antigravity guard 自检后内容已改变；请检查安装源码后重试")
-            if origin is None:
-                with staged(receipt, b"absent" if before is None else b"present") as initial:
-                    initial.replace(receipt)
+            initial = record[0] if record else (b"absent" if before is None else b"present")
+            digest = hashlib.sha256(content).hexdigest().encode("ascii")
+            if record != (initial, digest):
+                with staged(receipt, initial + b" " + digest) as updated:
+                    updated.replace(receipt)
             if current != content:
                 candidate.replace(guard)
         if data.get(GROUP) != group(guard):
@@ -158,15 +174,15 @@ def install(home, content):
 def recover(home):
     with edit(home) as (guard, hooks):
         receipt = guard.with_name("initial-hooks")
-        origin = origin_state(receipt)
+        record = installation_record(receipt)
         before = read_optional(hooks)
         data = parse_groups(before)
         if GROUP in data:
-            if origin is None:
+            if record is None:
                 raise MachineError("Antigravity hook 缺少恢复记录；请按外部终端手动恢复步骤核对配置")
             del data[GROUP]
-            save_groups(hooks, before, data, remove_empty=origin == b"absent")
-        if origin is not None:
+            save_groups(hooks, before, data, remove_empty=record[0] == b"absent")
+        if record is not None:
             guard.unlink(missing_ok=True)
             receipt.unlink()
 
@@ -177,10 +193,12 @@ def problems(home):
     except MachineError as error:
         return [str(error)]
     failures = []
+    record = None
     try:
         if parse_groups(read_optional(hooks)).get(GROUP) != group(guard):
             failures.append("Antigravity hook 登记缺失或已更改；请重新安装")
-        if origin_state(guard.with_name("initial-hooks")) is None:
+        record = installation_record(guard.with_name("initial-hooks"))
+        if record is None:
             failures.append("缺少恢复记录；请按外部终端手动恢复步骤核对配置")
     except MachineError as error:
         failures.append(str(error))
@@ -188,10 +206,10 @@ def problems(home):
         failures.append("无法读取登记或恢复记录；请检查访问权限并重新安装")
     try:
         installed = read_optional(guard)
-        if installed is None or installed != read_optional(Path(home.tools, SCRIPT)):
+        if installed is None or (record and hashlib.sha256(installed).hexdigest().encode("ascii") != record[1]):
             failures.append("Antigravity guard 脚本缺失或内容已改变；请重新安装")
     except (OSError, MachineError):
-        failures.append("无法读取 Antigravity guard 脚本或发布副本；请检查访问权限并重新安装")
+        failures.append("无法读取 Antigravity guard 脚本；请检查访问权限并重新安装")
     code, _, _ = home.run([PYTHON, "-I", "-B", "-S", "-c", "import json, re, shlex"], timeout=10)
     if code:
         failures.append("Antigravity guard 的 /usr/bin/python3 运行时不可用；请在外部终端修复 Python")

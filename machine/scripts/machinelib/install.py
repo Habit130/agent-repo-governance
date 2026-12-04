@@ -222,9 +222,11 @@ def run(source, home, codex=None):
 
     shown_commit = homes.withhold_url(commit)
     report = homes.Report("install %s" % shown_commit)
-    if antigravity.SCRIPT not in tools:
+    generator = skill_set[skills.GENERATOR]
+    if antigravity.SCRIPT not in tools or "scripts/govlib/secrets.py" not in generator:
         raise MachineError("源码缺少 Antigravity guard 脚本；请重新获取安装源码")
-    antigravity.install(home, tools[antigravity.SCRIPT][1])
+    guard = antigravity.bundle(tools[antigravity.SCRIPT][1], generator["scripts/govlib/secrets.py"][1])
+    antigravity.install(home, guard)
     written = _machine_skills(home, report, skill_set, installed)
     _lock_file(home, report, set(skill_set))
     _machine_rules(home, report, codex)

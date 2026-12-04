@@ -503,15 +503,17 @@ class AppGlobalFiles(InstallCase):
         self.assertEqual(self.install()[0], 0)
         old_hooks = self.read(self.HOOKS)
         old_command = json.loads(old_hooks)[self.GROUP]["PreToolUse"][0]["hooks"][0]["command"]
-        guard = next(arg for arg in shlex.split(old_command) if arg.endswith(".py"))
-        old_script = support.read_text(guard)
+        guard = next(arg for arg in shlex.split(old_command) if arg.endswith(".pyz"))
+        with open(guard, "rb") as handle:
+            old_script = handle.read()
         support.commit_tree(self.source, {**ms.source_files(), "machine/scripts/antigravity_guard.py":
                                           'print(\'{"decision":"allow"}\')\n'}, "unusable candidate")
         code, out = self.install()
         self.assertNotEqual(code, 0, out)
         self.assertIn("Antigravity", out)
         self.assertEqual(self.read(self.HOOKS), old_hooks)
-        self.assertEqual(support.read_text(guard), old_script)
+        with open(guard, "rb") as handle:
+            self.assertEqual(handle.read(), old_script)
         self.assertEqual(self.decision("run_command", {"CommandLine": "ghm"}), "deny")
         self.assertEqual(self.decision("run_command", {"CommandLine": "pwd"}), "allow")
 
@@ -522,7 +524,7 @@ class AppGlobalFiles(InstallCase):
 
     def test_external_recovery_restores_absence_and_reinstall_works(self):
         self.assertEqual(self.install()[0], 0)
-        os.unlink(self.h(".agents/governance/hooks/antigravity_guard.py"))
+        os.unlink(self.h(".agents/governance/hooks/antigravity_guard.pyz"))
         self.recover()
         self.assertFalse(os.path.lexists(self.h(self.HOOKS)))
         self.recover()
@@ -553,7 +555,7 @@ class AppGlobalFiles(InstallCase):
                 self.assertNotEqual(code, 0, out)
                 self.assertIn("外部终端", out)
                 self.assertEqual(self.read(self.HOOKS), raw)
-                self.assertFalse(os.path.exists(self.h(".agents/governance/hooks/antigravity_guard.py")))
+                self.assertFalse(os.path.exists(self.h(".agents/governance/hooks/antigravity_guard.pyz")))
 
     def test_linked_hooks_directory_is_neither_modified_nor_activated(self):
         elsewhere = self.path("personal-settings")

@@ -152,7 +152,7 @@ class EveryItem(CheckCase):
         data["agent-repo-governance"]["enabled"] = False
         with open(hooks, "w") as handle:
             json.dump(data, handle)
-        guard = self.h(".agents/governance/hooks/antigravity_guard.py")
+        guard = self.h(".agents/governance/hooks/antigravity_guard.pyz")
         with open(guard, "w") as handle:
             handle.write("raise SystemExit('damaged guard executed')\n")
         statuses, failures = self.check()

@@ -166,9 +166,9 @@ This is an account-wide file also read by the IDE and CLI. Use an exclusive inst
 or recovery window and close customization editors. The machine command serializes its
 own hook changes. Other programs can write the same file independently. [Hook contract](https://antigravity.google/docs/hooks.md)
 
-The registered command uses the absolute system Python and a standalone script in
+The registered command uses the absolute system Python and a self-contained Python archive in
 `~/.agents/governance/hooks/`, outside the directory replaced when the machine tools are
-updated. Its arguments carry the same forbidden command prefixes as the machine rules.
+updated. The archive includes the shared output redactor. Its arguments carry the same forbidden command prefixes as the machine rules.
 Install stages the candidate and feeds it inert denied and ordinary inputs before it
 atomically replaces the active script. It records whether the hooks file originally
 existed before publishing the group. Existing groups survive installation and repair.
@@ -204,13 +204,13 @@ terminal in a text editor. Verify ownership, then remove only the top-level
 file only if its original absence is known. If JSON is damaged, repair it there first.
 Keep the script in place until the group is gone. If the recovery record itself is lost
 or invalid, move the verified managed files `~/.agents/governance/hooks/initial-hooks`
-and `antigravity_guard.py` in that same directory aside before repeating install.
+and `antigravity_guard.pyz` in that same directory aside before repeating install.
 Repair Command Line Tools if system Python is unavailable.
 
-**Evidence.** Machine check reads the registration and recovery record, compares script
-bytes to the shipped copy and checks the configured Python runtime. It cannot establish
+**Evidence.** Machine check reads the registration and recovery record, compares the guard’s
+SHA-256 digest to the installation record and checks the configured Python runtime. It cannot establish
 that a running desktop session loaded the group. On desktop 2.38.0 the temporary E-2
-hook preserved the approval prompt under Default and Request Review. The separate Auto
+hook preserved the approval prompt with the Default and Request Review presets. The separate Auto
 matrix covered ordinary and research children, background and daemon launches, and
 interactive input. Missing scripts and non-zero exits blocked matched operations.
 Group precedence, UI rewriting and shell interpretation remain outside this runtime
