@@ -10,7 +10,7 @@ under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
 1. For every required or listed extra review, verify completion on this head, substitution at medium ([Review bots](review-bots.md)) or habit's waiver for this head ([Waivers](review.md#waivers)). Check a completed bot's provider and position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
 2. At high read the Builder's actual GitHub answer to every finding, including Nits. A status, resolved thread or report mention cannot answer one. A reasoned same-head answer to keep behavior can settle a Nit without a push. Hold the report and pinned command for any missing answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). When all answers and other merge requirements pass, publish and link each disposition to the Builder's answer.
-3. For public and private repositories, run `python3 .github/governance/branch_rules.py` from the repository root as the agent account. Cite the verified default branch, active Gate and Merge IDs, and effective rule types for each.
+3. For public and private repositories, run `python3 .github/governance/branch_rules.py` from the repository root as the agent account. Cite the verified default branch, active Gate and Merge IDs, and effective rule types for each. Relay any limits the script reports on what the agent can verify.
 4. Report each missing, mismatched or unreadable fact to habit in Chinese with the remediation from the script output. On Initialize, state that the owner script follows merge and the gate check applies from the next PR. Hand over the pinned merge command when the remaining merge requirements pass.
 
 ## On the PR
@@ -70,7 +70,7 @@ scratch=$(mktemp -d) &&
   pwd -P && cat ../receipt
 ```
 
-Save line 1 (absolute clone path). Copy line 2 (JSON receipt) verbatim as the English summary's one machine-readable evidence line. In Chinese report the outcome in plain words. Use `pure_revert` in [The tier](review.md#the-tier).
+Save line 1 (absolute clone path). Record line 2 (JSON receipt) verbatim in the English PR Merge summary as its one machine-readable evidence line. The Chinese terminal copy reports the outcome in plain words. Use `pure_revert` in [The tier](review.md#the-tier).
 
 Complete Checks first, including reviews, required checks and rerun history on that head. Immediately before handoff, substitute the saved clone path and confirm:
 

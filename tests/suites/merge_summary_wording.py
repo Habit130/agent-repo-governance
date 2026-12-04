@@ -152,9 +152,9 @@ SUMMARY_WORDING = {
     ("The merge handoff", "Save first line for confirmation"):
         "Save line 1 (absolute clone path).",
     ("The merge handoff", "Verbatim JSON receipt as sole machine-readable evidence"):
-        "Copy line 2 (JSON receipt) verbatim as the English summary's one machine-readable evidence line.",
+        "Record line 2 (JSON receipt) verbatim in the English PR Merge summary as its one machine-readable evidence line.",
     ("The merge handoff", "Chinese receipt result"):
-        "In Chinese report the outcome in plain words.",
+        "The Chinese terminal copy reports the outcome in plain words.",
     ("The merge handoff", "Pure revert result in tier decision"):
         "Use `pure_revert` in [The tier](review.md#the-tier).",
     ("The merge handoff", "Same-head review, required checks and rerun history"):

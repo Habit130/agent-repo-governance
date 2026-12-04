@@ -425,7 +425,7 @@ class GeneratedProtectionAudit(unittest.TestCase):
                     self.assertIn("GitHub CLI did not start", run.stdout)
                     self.assertEqual(remediation_failures(run.stdout), [], run.stdout)
 
-    def test_checks_first_documents_the_owner_scripts_blind_spot(self):
+    def test_checks_first_relays_the_protection_audits_visibility_limits_and_remediation(self):
         templates = store.Store(support.REAL_STORE)
         for version in templates.versions():
             if version < 7:
@@ -435,6 +435,10 @@ class GeneratedProtectionAudit(unittest.TestCase):
                 path = "docs/agents/merge-summary.md"
                 checks = Section(path, "## Checks first").read(Path(tree, path).read_text(encoding="utf-8"))
                 step_three, step_four = checks.split("\n3. ", 1)[1].split("\n4. ", 1)
-                self.assertIn('verifies `current_user_can_bypass` is `"never"` for both rulesets', flat(step_three))
-                self.assertIn("GitHub hides full `bypass_actors` membership from non-admins.", flat(step_four))
-                self.assertIn("The owner script verifies that membership", flat(step_four))
+                # test_bypass_posture_from_ruleset_details checks the visible decision and the
+                # owner-only membership note in actual command output, including successful reads.
+                self.assertIn("`python3 .github/governance/branch_rules.py` from the repository root as "
+                              "the agent account.", flat(step_three))
+                self.assertIn("Relay any limits the script reports on what the agent can verify.", flat(step_three))
+                self.assertIn("Report each missing, mismatched or unreadable fact to habit in Chinese with "
+                              "the remediation from the script output.", flat(step_four))

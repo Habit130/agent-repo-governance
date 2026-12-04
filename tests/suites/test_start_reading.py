@@ -30,7 +30,7 @@ REVIEWER_ORDER = (
 )
 # Literal caps allow 5% growth over the landed tally render.
 LIMITS = {"Planner": 20687, "Builder": 34616, "Reviewer": 27144}
-FIXED_MARKDOWN_LIMIT = 87742
+FIXED_MARKDOWN_LIMIT = 87845
 
 
 LATER_READING = ("Before exploring the project, read `domain.md`. "
