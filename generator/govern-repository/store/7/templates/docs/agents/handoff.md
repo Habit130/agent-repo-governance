@@ -12,9 +12,12 @@ Name sender and target in a mid-session request or final handoff.
 | --- | --- |
 | Ordinary conversation | Discussion, answers, progress. No form. |
 | Mid-session request | One thing needed to continue. Give the whole command or click location and the words to say on return. For a choice, give options and a recommendation. No headings. Usually two or three lines. |
-| Escalation | Give the full question and options in the mid-session request. Put one "Waiting on habit: …" line on the PR or ticket. |
-| Mid-session user-invoked skill | Follow the user-invoked skill rule in `AGENTS.md`. Put the invocation alone in a block. Ask habit to type it in this session. That is the entire reply. |
 | Final handoff | Use when the session has no next step, at the moments below. |
+
+For a mid-session request, apply the relevant instruction below.
+
+- **Escalation.** Give the full question and options in the mid-session request. Put one "Waiting on habit: …" line on the PR or ticket.
+- **User-invoked skill.** Follow the user-invoked skill rule in `AGENTS.md`. Put the invocation alone in a block. Ask habit to type it in this session. Typing it is habit's whole reply.
 
 ## A final handoff
 

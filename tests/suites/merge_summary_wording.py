@@ -1,7 +1,8 @@
 """Rendered v7 wording for the named Merge summary conditions that changed in ticket #408."""
 
 HIGH_ANSWERS = (
-    "2. At high read the Builder's actual GitHub answer to every finding, including Nits. A status, "
+    "2. At high, match every finding on the reviewed head, including Nits, to the Builder's actual GitHub "
+    "answer. A status, "
     "resolved thread or report mention cannot answer one. A reasoned same-head answer to keep behavior can "
     "settle a Nit without a push. Hold the report and pinned command for any missing answer. [Wait as the "
     "harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head "
@@ -25,6 +26,11 @@ MEDIUM_SUBSTITUTION = (
     "bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a "
     "known list initially empty or fully exhausted. Verify actual requests and unavailability. |"
 )
+FIRST_BOT_CLEAR = "| First enabled provider completed with no open Important finding | `clear(<bot>)` |"
+FALLBACK_CLEAR = (
+    "| Medium or high, earlier enabled providers unavailable and a later provider completed with no open "
+    "Important finding | `fallback(<bot>)` |"
+)
 # Each branch has its own witness. Join the seven items only for the ordering check.
 TERMINAL_TIER = "1. Tier and reason."
 TERMINAL_CHANGES = "2. Changes in three to five bullets."
@@ -44,10 +50,12 @@ TERMINAL_ITEMS = " ".join((
 
 SUMMARY_WORDING = {
     ("Checks first", "Required and additional reviews; medium substitution and head-bound waivers"):
-        "For every required or listed extra review, verify completion on this head, substitution at medium "
-        "([Review bots](review-bots.md)) or habit's waiver for this head ([Waivers](review.md#waivers)).",
+        "Verify each required review and each listed extra review is clear on this head. Accept a Reviewer "
+        "substitute only for an eligible medium bot slot ([Review bots](review-bots.md)), or habit's waiver "
+        "of an eligible required review for this head ([Waivers](review.md#waivers)).",
     ("Checks first", "Bot completion and enabled order"):
-        "Check a completed bot's provider and position in the enabled list.",
+        "For any bot declared complete, verify the named provider's completion on this head and its position "
+        "in the enabled list.",
     ("Checks first", "Waiver eligibility, item and exact head"):
         "Declare a waiver only for an eligible required review named in habit's exact-head comment.",
     ("Checks first", "Match every high finding and Nit to the actual answer"):
@@ -90,10 +98,7 @@ SUMMARY_WORDING = {
     ("On the PR", "Allowed self-verification, Reviewer and security states"):
         "Self-verification, Reviewer and security take `clear` or `waived`.",
     ("On the PR", "First provider and medium/high fallback"):
-        (
-            "| First enabled provider completed | `clear(<bot>)`",
-            "| Later enabled provider completed at medium or high | `fallback(<bot>)` |",
-        ),
+        (FIRST_BOT_CLEAR, FALLBACK_CLEAR),
     ("On the PR", "Waived provider and exhausted slot"):
         "| habit waived the required slot | `waived(<bot>)` for an enabled provider, `waived(none)` if none "
         "remained |",
@@ -120,7 +125,7 @@ SUMMARY_WORDING = {
             "`security=waived` on line two.",
         ),
     ("On the PR", "Medium outside-instructions fallback example and fixed lines"):
-        "| Later enabled provider completed at medium or high | `fallback(<bot>)` |",
+        FALLBACK_CLEAR,
     ("On the PR", "Medium exhausted or empty list substitution example and fixed lines"):
         MEDIUM_SUBSTITUTION,
     ("On the PR", "English first line and seven items, high additions"):
@@ -160,7 +165,7 @@ SUMMARY_WORDING = {
     ("The merge handoff", "Unaffected PR"):
         "For an unaffected PR go straight to the ordinary handoff.",
     ("The merge handoff", "Initialize bootstrap"):
-        "For Initialize apply Checks first's bootstrap.",
+        "On Initialize follow [Checks first](#checks-first), item 4.",
     ("The merge handoff", "Upgrade itself judged under its base"):
         "Judge an Upgrade under its base policy.",
     ("The merge handoff", "Named PR and full reviewed SHA in both commands"):

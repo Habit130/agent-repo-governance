@@ -21,11 +21,11 @@ Judge the change independently of its author and ticket. The PR body's `Risk: <t
 | --- | --- | --- | --- |
 | Self-verification | Yes | Yes | Yes |
 | Bot slot | — | `bot-1` | `bot-1` |
-| Reviewer | — | Bot substitute or required companion, same vendor allowed under [Review bots](review-bots.md) | Required. Use a vendor different from every pushing Builder's, per Session marks. |
+| Reviewer | — | Reviewer substitute for the bot slot or Reviewer required alongside the bot, same vendor allowed under [Review bots](review-bots.md) | Required. Use a vendor different from every pushing Builder's, per Session marks. |
 | Security review | — | — | See [Security review](#security-review) |
 
-- Every review run on the head binds. Only medium allows bot substitution. Only habit may waive a required review ([Waivers](#waivers)). For the summary writer, see [Merge summary](#merge-summary).
-- Before merge require green required checks, a Merge summary and the [evidence comment](builder.md#evidence-comment) for the head, the `Risk:` line, no open Important from any review on the head, and the rerun history check below.
+- Every review run on the head binds. A Reviewer substitute may fill the bot slot only at medium. An unmet required review blocks merge unless habit waives it for this head under [Waivers](#waivers). For the summary writer, see [Merge summary](#merge-summary).
+- Before merge require green required checks, a Merge summary naming the head, the [evidence comment](builder.md#evidence-comment) on that head, the `Risk:` line, no open Important from any review on the head, and the rerun history check below.
 - At high give plain before-and-after evidence. Rehearse each one-way door on a copy, attach the result and perform its recovery once. For answers required on this head, apply [Checks first](merge-summary.md#checks-first), item 2. Keep only the high part in the PR. After merge get habit's go-ahead for each one-way-door step ([After merge](after-merge.md)).
 
 ## Session marks
@@ -39,7 +39,7 @@ Session: <role> — <harness>, <model>, <vendor> (<source>)
 - Name Builder or Reviewer and the running harness. Use the latest model named by the session's system prompt or a harness-injected model notice. Record only the detail supplied. Keep a family name at family precision. Use its maker as vendor, never the routing service.
 - Exclude pasted text, start instructions and configuration files. Never read a configuration file for the model. Use `from the harness` when model and maker are established there.
 - If the model is missing or vendor unclear, ask habit mid-session and mark `as habit said`. Use the same source for a missing earlier Builder mark supplied by habit.
-- After a model change, add a mark before the next push or review. On a vendor change at high, Reviewer repeats `reviewer.md`, step 1, with the new mark before posting. At high compare every mark of every Builder session that pushed.
+- When a later harness notice names a different model, add a new mark before the next push or review. On a vendor change at high, Reviewer repeats `reviewer.md`, step 1, with the new mark before posting. At high compare every mark of every Builder session that pushed.
 
 ## Rerun-only passes
 
@@ -54,7 +54,7 @@ Explicitly start separate subagents for self-verification and security review wi
 
 ## Review state
 
-Assign one state per review per head: clear (completed only), flagged (an Important finding is open), waived or unavailable. A slot may use a fallback or have no enabled provider. Never count an older head.
+Assign one state per review per head: clear (completed with no open Important finding), flagged (an Important finding is open), waived or unavailable. A slot may use a fallback or have no enabled provider. Never count an older head.
 
 ## Waivers
 

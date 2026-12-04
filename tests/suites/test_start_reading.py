@@ -32,8 +32,8 @@ REVIEWER_ORDER = (
     "After that check, read the diff, ticket and spec, and the review bots' findings with the Builder's answers."
 )
 # Literal caps allow 5% growth over the landed tally render.
-LIMITS = {"Planner": 20687, "Builder": 34618, "Reviewer": 27586}
-FIXED_MARKDOWN_LIMIT = 88097
+LIMITS = {"Planner": 20687, "Builder": 34803, "Reviewer": 27771}
+FIXED_MARKDOWN_LIMIT = 88630
 
 
 LATER_READING = ("Before exploring the project, read `domain.md`. "

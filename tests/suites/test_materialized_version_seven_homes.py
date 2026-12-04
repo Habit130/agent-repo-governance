@@ -113,6 +113,11 @@ class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
         self.assertNotIn("Name sender and target. Follow", agents)
         self.assertIn("Name sender and target in a mid-session request or final handoff.", handoff)
         self.assertIn("| Ordinary conversation | Discussion, answers, progress. No form. |", handoff)
+        path = "docs/agents/handoff.md"
+        section = Section(path, "## Three kinds of message").read(self.text(path))
+        rows = [line.split("|")[1].strip() for line in section.splitlines()
+                if line.startswith("| ") and not line.startswith("| ---")]
+        self.assertEqual(rows, ["Message", "Ordinary conversation", "Mid-session request", "Final handoff"])
 
     def test_claude_start_translation(self):
         translation = flat(self.text(".claude/CLAUDE.md"))
@@ -326,7 +331,7 @@ class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
             ("reviewer", "## Steps", "declare exhausted slot under [Review bots](review-bots.md)"),
             ("review", "## Waivers", "[Copilot condition](review-bots.md#copilot-code-review)"),
             ("review", "## Minimum reviews", "same vendor allowed under [Review bots](review-bots.md)"),
-            ("merge-summary", "## Checks first", "substitution at medium ([Review bots](review-bots.md))"),
+            ("merge-summary", "## Checks first", "Reviewer substitute only for an eligible medium bot slot ([Review bots](review-bots.md))"),
         ):
             with self.subTest(file=file, heading=heading, pointer=pointer):
                 self.assertIn(pointer, self.section(file, heading))
@@ -334,6 +339,8 @@ class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
     def test_a_moved_rule_cannot_stay_behind_in_its_old_file(self):
         for path, heading, moved, row in (
             ("docs/agents/builder.md", "## After merge", "Otherwise omit the difficulty.", "20"),
+            ("docs/agents/handoff.md", "## Three kinds of message",
+             "ghm pr merge <n> --admin --squash --match-head-commit <sha>", "66"),
             ("docs/agents/review.md", "## Review state", "Only habit posts a manual request.", "07"),
             # A copy in its relocated wording, whose Waivers pointer changed with the move.
             ("docs/agents/review.md", "## Review state",
@@ -387,6 +394,24 @@ class VersionSevenRuleHomes(VersionSevenBudgetChecks, VersionThreeRendered):
             self.assertNotIn(internal, checks)
         summary = self.section("merge-summary", "## On the PR")
         self.assertNotRegex(summary, r"v4-to-v5|seven digits|first PR governed by v5")
+
+    def test_bot_completion_alone_cannot_prove_clear_on_the_head(self):
+        path = "docs/agents/merge-summary.md"
+        for original, weakened, branch in (
+            ("is clear on this head", "completed on this head", "Required and additional reviews"),
+            ("First enabled provider completed with no open Important finding", "First enabled provider completed",
+             "First provider and medium/high fallback"),
+            ("a later provider completed with no open Important finding", "a later provider completed",
+             "First provider and medium/high fallback"),
+        ):
+            def altered(name):
+                text = self.text(name)
+                return text.replace(original, weakened, 1) if name == path else text
+
+            with self.subTest(weakened=weakened):
+                self.assertIn(original, self.text(path))
+                failures = condition_failures(self.VERSION, altered)
+                self.assertTrue(any(branch in f and path in f for f in failures), failures)
 
     def test_all_seven_terminal_items_are_required_in_order(self):
         path = "docs/agents/merge-summary.md"

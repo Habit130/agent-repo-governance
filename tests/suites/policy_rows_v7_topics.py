@@ -30,9 +30,9 @@ REVIEWER_HANDOFF = (
     "session can close after handoff. |"
 )
 REVIEWER_MINIMUM = (
-    "| Reviewer | — | Bot substitute or required companion, same vendor allowed under [Review "
-    "bots](review-bots.md) | Required. Use a vendor different from every pushing Builder's, per Session "
-    "marks. |"
+    "| Reviewer | — | Reviewer substitute for the bot slot or Reviewer required alongside the bot, same "
+    "vendor allowed under [Review bots](review-bots.md) | Required. Use a vendor different from every "
+    "pushing Builder's, per Session marks. |"
 )
 RERUN_DEFINITION = (
     "2. A required check that fails, times out or is cancelled, then passes on the same head, is an "
@@ -254,9 +254,9 @@ TOPIC_CLAUSES = {
         RERUN_DEFINITION,
     "A result for an older head never counts for this one, and only a completed review is ever written as "
     "clear.":
-        "Assign one state per review per head: clear (completed only), flagged (an Important finding is open), "
-        "waived or unavailable. A slot may use a fallback or have no enabled provider. Never count an older "
-        "head.",
+        "Assign one state per review per head: clear (completed with no open Important finding), flagged "
+        "(an Important finding is open), waived or unavailable. A slot may use a fallback or have no enabled "
+        "provider. Never count an older head.",
     "a sync included":
         NEW_HEAD_REVIEWS,
     "First the Builder reruns self-verification (`builder.md`, step 6) on the committed head before pushing, "

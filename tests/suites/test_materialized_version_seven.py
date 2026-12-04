@@ -133,13 +133,24 @@ class VersionSevenWaiverPolicy(VersionThreeRendered):
             "Use `from the harness` when model and maker are established there.",
             "If the model is missing or vendor unclear, ask habit mid-session and mark `as habit said`.",
             "Use the same source for a missing earlier Builder mark supplied by habit.",
-            "After a model change, add a mark before the next push or review.",
+            "When a later harness notice names a different model, add a new mark before the next push or review.",
             "On a vendor change at high, Reviewer repeats `reviewer.md`, step 1, with the new mark before posting.",
             "At high compare every mark of every Builder session that pushed.",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, marks)
         self.assertNotIn("do not check it", marks)
+
+    def test_minimum_reviews_bind_merge_to_this_head(self):
+        path = "docs/agents/review.md"
+        minimum = flat(Section(path, "## Minimum reviews").read(self.text(path)))
+        for rule in (
+            "A Reviewer substitute may fill the bot slot only at medium.",
+            "An unmet required review blocks merge unless habit waives it for this head under [Waivers](#waivers).",
+            "a Merge summary naming the head, the [evidence comment](builder.md#evidence-comment) on that head",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, minimum)
 
     def test_waivers_define_eligible_reviews_and_conditions(self):
         for row in (
@@ -297,7 +308,7 @@ class VersionSevenReferences(VersionThreeRendered):
             "Give the whole command or click location and the words to say on return.",
             "For a choice, give options and a recommendation. No headings. Usually two or three lines.",
             'Put one "Waiting on habit: …" line on the PR or ticket.',
-            "Put the invocation alone in a block. Ask habit to type it in this session. That is the entire reply.",
+            "Put the invocation alone in a block. Ask habit to type it in this session. Typing it is habit's whole reply.",
             "Tickets approved and dispatchable, or planning round over.",
             "Reviewer handoff (vendor choice under `review.md`, Minimum reviews), merge handoff after writing "
             "the summary at any tier, after-merge report, or results-comment completion summary.",

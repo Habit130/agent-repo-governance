@@ -8,8 +8,8 @@ On the head the summary names, perform the history and issue checks in [Rerun-on
 and link each cause's open issue in the summary. For an affected PR, obtain the receipt
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
-1. For every required or listed extra review, verify completion on this head, substitution at medium ([Review bots](review-bots.md)) or habit's waiver for this head ([Waivers](review.md#waivers)). Check a completed bot's provider and position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
-2. At high read the Builder's actual GitHub answer to every finding, including Nits. A status, resolved thread or report mention cannot answer one. A reasoned same-head answer to keep behavior can settle a Nit without a push. Hold the report and pinned command for any missing answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). When all answers and other merge requirements pass, publish and link each disposition to the Builder's answer.
+1. Verify each required review and each listed extra review is clear on this head. Accept a Reviewer substitute only for an eligible medium bot slot ([Review bots](review-bots.md)), or habit's waiver of an eligible required review for this head ([Waivers](review.md#waivers)). For any bot declared complete, verify the named provider's completion on this head and its position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
+2. At high, match every finding on the reviewed head, including Nits, to the Builder's actual GitHub answer. A status, resolved thread or report mention cannot answer one. A reasoned same-head answer to keep behavior can settle a Nit without a push. Hold the report and pinned command for any missing answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). When all answers and other merge requirements pass, publish and link each disposition to the Builder's answer.
 3. For public and private repositories, run `python3 .github/governance/branch_rules.py` from the repository root as the agent account. Cite the verified default branch, active Gate and Merge IDs, and effective rule types for each. Relay any limits the script reports on what the agent can verify.
 4. Report each missing, mismatched or unreadable fact to habit in Chinese with the remediation from the script output. On Initialize, state that the owner script follows merge and the gate check applies from the next PR. Hand over the pinned merge command when the remaining merge requirements pass.
 
@@ -31,8 +31,8 @@ Security review applies: <yes|no>
 
 | Bot slot on this head | Declaration |
 | --- | --- |
-| First enabled provider completed | `clear(<bot>)` |
-| Later enabled provider completed at medium or high | `fallback(<bot>)` |
+| First enabled provider completed with no open Important finding | `clear(<bot>)` |
+| Medium or high, earlier enabled providers unavailable and a later provider completed with no open Important finding | `fallback(<bot>)` |
 | habit waived the required slot | `waived(<bot>)` for an enabled provider, `waived(none)` if none remained |
 | Low, optional slot unused | Omit the slot. |
 | Medium substitution only | Include `reviewer=clear`. For `bot-1` use `unavailable(<last enabled bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a known list initially empty or fully exhausted. Verify actual requests and unavailability. |
@@ -64,7 +64,7 @@ Neither copy includes paths, line numbers, diffs or snippets.
 
 ## The merge handoff
 
-Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an unaffected PR go straight to the ordinary handoff. For Initialize apply Checks first's bootstrap. Judge an Upgrade under its base policy.
+Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an unaffected PR go straight to the ordinary handoff. On Initialize follow [Checks first](#checks-first), item 4. Judge an Upgrade under its base policy.
 
 Use the PR number and full reviewed SHA in both commands. Verify a fresh temporary default-branch clone against the remote before running its helper. Stop on any failed command.
 

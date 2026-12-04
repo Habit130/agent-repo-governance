@@ -11,12 +11,7 @@ from policy_rows_318 import ROWS as ROWS_318
 from policy_rows_319 import ROWS as ROWS_319
 from policy_rows_summary import moved_summary_rows
 from policy_rows_v7_slim import slimmed_clauses, unused_failures
-from policy_text import Section
 
-
-HANDOFF = "docs/agents/handoff.md"
-EXAMPLES = Section(HANDOFF, "## Examples")
-FINAL_HANDOFF = Section(HANDOFF, "## A final handoff")
 
 ROWS = (*ROWS_312, *ROWS_316, *ROWS_317, *ROWS_318, *ROWS_319)
 
@@ -34,11 +29,8 @@ def condition_failures(version, read):
     for row in rows:
         for role, clauses in (("home", row.home), ("pointer", row.pointers), ("red", row.red), *row.branches):
             for raw_clause in clauses:
-                targets = (raw_clause,) if role == "red" else slimmed_clauses(raw_clause, version, used)
-                for clause in targets:
+                for clause in slimmed_clauses(raw_clause, version, used, red=role == "red"):
                     section = clause.section
-                    if version >= 7 and section == EXAMPLES:
-                        section = Section(HANDOFF) if role == "red" else FINAL_HANDOFF
                     where = f"row {row.number}, {role}, {section.path}, {section.heading or 'whole file'}"
                     try:
                         body = body_of(section)
