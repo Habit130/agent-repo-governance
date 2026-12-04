@@ -7,12 +7,14 @@ Read first; binds every harness and role with `docs/agents/`.
 
 ## How to start
 
-- **Refresh first**: before reading a role file, fetch `origin`, find default branch, fast-forward if clean and on it. Every session (no-role/read-only included) refreshes; subagents use parent tree without refreshing. If dirty, on another branch, or unable to fast-forward or reach remote: leave untouched, tell habit, read instruction files from remote default branch if reachable; reread changed instruction file. Then read `docs/agents/planner.md`, `docs/agents/builder.md` or `docs/agents/reviewer.md`.
+- **Refresh first**: before reading a role file, fetch `origin`, find default branch, fast-forward if clean and on it. Every session (no-role/read-only included) refreshes; subagents use parent tree without refreshing. If dirty, on another branch, or unable to fast-forward or reach remote: leave untouched, tell habit, read instruction files from remote default branch if reachable. If the refresh changed an instruction file, reread it. Then read `docs/agents/planner.md`, `docs/agents/builder.md` or `docs/agents/reviewer.md`.
 - **Start instructions**: habit starts sessions and invokes user-invoked skills. Block names role, target, only session-called skills in `Skills:` (same in role files, dispatch plans, terminal requests). Manual invocation: line 1 = bare skill + args; line 2 = role instruction. Otherwise role instruction only:
 
   ```text
   Role: Builder. Ticket: #<n>. Skills: tdd.
   ```
+
+  Approved whole-spec example:
 
   ```text
   implement-spec
@@ -25,7 +27,7 @@ Manual invocation: habit types harness prefix, pastes whole block once (bare ski
 
 | Harness | Start & prefix | Overrides & limits |
 | --- | --- | --- |
-| Claude Code | Terminal arg if no manual skill; `/name` | With `/name`, only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code). Machine rules block `ghm`/Actions-secret writes; generator runs; no PR-waiting limit stated. |
+| Claude Code | Terminal arg if no manual skill; `/name` | With `/name`, only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code). Machine rules block `ghm`/Actions-secret writes; generator runs; PR waiting: `.claude/CLAUDE.md`, Waiting. |
 | OpenCode | `opencode --prompt "<start instruction>"`; `@name` | Machine rules block `ghm`/Actions-secret writes; generator runs. |
 | deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; `/name`; habit picks sandbox | No generator. |
 | Codex harness | Local-mode app chat 1st message in repo dir (never Worktree mode); `$name` (app/CLI); habit picks sandbox | App fresh 1st-message paste verified; CLI paste unverified. Partial machine rules (`ghm`/Actions-secret writes). Repo trusted; no cloud tasks; no generator. Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, else polls ≤5 min or stops and says what it waits for. |
@@ -49,7 +51,7 @@ Planner prepares tickets/dispatch; habit starts Builder to implement, self-verif
 - **Agent to agent**: GitHub, English; keep later sessions' needed context there.
 - **Agent to habit**: terminal, plain Chinese (governance terms/product names in English; no code, diffs, paths). Name sender and target in mid-session requests and final handoffs. Follow `docs/agents/handoff.md`; only Planner arranges next work.
 - **References**: give an issue or PR number's type at first mention; if it's another repository's, name that repository every time (`issue-tracker.md`, Issue and PR references).
-- **User-invoked skills**: give habit How to start action. If required skill wasn't invoked, stop and request full invocation here (`handoff.md`, Three kinds of message); never read its text to substitute.
+- **User-invoked skills**: give habit How to start action. If required skill wasn't invoked, stop and request full invocation here (`handoff.md`, Three kinds of message); never read its text to follow it or to substitute for the invocation.
 - **Start requests**: leave eligible harness, model, effort to habit. "给 habit" names session location, difficulty + reason (`planner.md`, Difficulty), shared resources; state objective restriction + reason only for the step needing it (e.g. acceptance in one app). "粘贴给 agent" holds only How to start block.
 - **Decisions & summaries**: record terminal decisions on GitHub; keep English Merge summary or high-risk report on PR.
 - **Voices**: Builder never speaks for Reviewer; Reviewer never commits Builder to changes.
@@ -64,8 +66,8 @@ Planner prepares tickets/dispatch; habit starts Builder to implement, self-verif
 
 - **Never read, print, commit, or post a credential**: name only type and location (to habit and in miss records).
 - **Actions secrets**: only habit writes in browser from session's settings link and exact name; no session writes by command (machine-backed in Claude Code/OpenCode, partly in Codex).
-- **Push protection**: check staged files before commit; never bypass. On blocked push, rewrite only own unpushed commits or reshape fake fixture; else stop and give habit type and location to rotate.
-- **Exposed credential** (merged or not, private/public): tell habit type and location at once; remove where possible via new commit, deleted own comment, or body edit (never rewrite history); habit rotates whoever's it is. Open miss record (`issue-tracker.md`, Miss records) and give Planner `retro` start request (pre-governance exposures omit miss record; removal is a ticket).
+- **Push protection**: check staged files before commit; never bypass. On a blocked push, rewrite only own unpushed commits or reshape a fake fixture, else stop; either way, give habit type and location for the rotation decision.
+- **Exposed credential** (merged or not, private/public): tell habit type and location at once; remove where possible via new commit, deleted own comment, or body edit (never rewrite history); habit rotates whoever's it is. Open a miss record (`issue-tracker.md`, Miss records) and give habit a Planner start request for its `retro`. Pre-governance credentials follow this response without a miss record; removal is a ticket.
 - **Visibility**: only habit changes via session. Private→public: warn history/Actions logs become public; hand over change + owner-script rerun. Public→private: warn GitHub credential detection/blocking end.
 
 ## Code Review Rules

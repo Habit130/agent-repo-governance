@@ -1,11 +1,18 @@
 """Version 7's slimmed wording for clauses the consolidated condition table pinned in older wording.
 
 Versions 1 to 6 keep their rows untouched. From version 7, a pinned clause whose text is
-slimmed is read in its new wording below. Every entry must be applied at least once, so a
-stale mapping fails instead of silently weakening a row.
+slimmed is read in its new wording below, stating the full rule (actor, condition, quantifier,
+and scope) rather than a partial fragment. Values may be a string or a tuple of strings when
+one pre-v7 sentence splits into a default baseline plus a harness-table row. Every entry must
+be applied at least once, so a stale mapping fails instead of silently weakening a row.
 """
 
 from policy_text import Clause, Section
+
+_BASELINE_DEFAULT = (
+    "**Default** unless row overrides: one paste unverified; PR waiting unverified "
+    "(stop and say what you wait for); no machine rules against `ghm`/Actions-secret writes (instructions only)."
+)
 
 SLIMMED = {
     # AGENTS.md
@@ -26,14 +33,16 @@ SLIMMED = {
         "Review only changes since last reviewed head and open findings;",
     "Separate context. No pushes or PR, ticket or label edits.":
         "Separate context; no pushes or PR, ticket, or label edits.",
-    "Waiting on a PR is unverified: stop and say what you wait for.":
-        "PR waiting unverified (stop and say what you wait for);",
-    "The generator never runs there. Waiting is unverified: stop and say what you wait for.":
-        "habit picks sandbox | No generator. |",
+    "Waiting on a PR is unverified: stop and say what you wait for.": _BASELINE_DEFAULT,
+    "The generator never runs there. Waiting is unverified: stop and say what you wait for.": (
+        _BASELINE_DEFAULT,
+        '| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; '
+        "`/name`; habit picks sandbox | No generator. |",
+    ),
     "use the installed `wait-on-pr` skill when available; if unavailable, poll within that limit or stop "
     "and say what the session is waiting for.":
-        "Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, else polls ≤5 min or "
-        "stops and says what it waits for.",
+        "Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, "
+        "else polls ≤5 min or stops and says what it waits for.",
     "any review or authorization exception broader than its narrowest statement":
         "review/authorization exception broader than narrowest statement",
     "**Important** blocks the merge while open:": "**Important** blocks merge while open:",
@@ -52,7 +61,7 @@ SLIMMED = {
     "**habit's decisions**: record needed terminal decisions on GitHub.":
         "**Decisions & summaries**: record terminal decisions on GitHub;",
     "**Summaries**: keep an English Merge summary or high-risk report on the PR.":
-        "keep English Merge summary or high-risk report on PR.",
+        "**Decisions & summaries**: record terminal decisions on GitHub; keep English Merge summary or high-risk report on PR.",
     "**Trusted authors**: habit and the agent account; others' PRs are outside PRs":
         "**Trusted authors**: habit and agent account; others' PRs are outside PRs",
     "On GitHub use the agent account, the machine's own `gh` login.":
@@ -68,9 +77,9 @@ SLIMMED = {
         "remove where possible via new commit, deleted own comment, or body edit (never rewrite history);",
     "habit rotates it, whoever's it is.": "habit rotates whoever's it is.",
     "Open a miss record (`issue-tracker.md`, Miss records) and give habit a start request for its `retro`.":
-        "Open miss record (`issue-tracker.md`, Miss records) and give Planner `retro` start request",
+        "Open a miss record (`issue-tracker.md`, Miss records) and give habit a Planner start request for its `retro`.",
     "Pre-governance credentials follow this response without a miss record; removal is a ticket.":
-        "(pre-governance exposures omit miss record; removal is a ticket).",
+        "Pre-governance credentials follow this response without a miss record; removal is a ticket.",
     "Start instructions name role, target and only session-called skills in `Skills:`":
         "Block names role, target, only session-called skills in `Skills:`",
     "For a manual invocation, line one is the bare skill name and any arguments. Put the complete role "
@@ -78,7 +87,8 @@ SLIMMED = {
         "Manual invocation: line 1 = bare skill + args; line 2 = role instruction.",
     "Example for an approved whole-spec delivery: ```text implement-spec Role: Builder. Spec: #322. "
     "Skills: tdd, research, writing-for-agents. ```":
-        "```text implement-spec Role: Builder. Spec: #322. Skills: tdd, research, writing-for-agents. ```",
+        "Approved whole-spec example: ```text implement-spec Role: Builder. Spec: #322. "
+        "Skills: tdd, research, writing-for-agents. ```",
     "One-way doors (data migrations, destructive operations, releases, publishing)":
         "One-way doors (data migrations, destructive ops, releases, publishing);",
 
@@ -87,7 +97,7 @@ SLIMMED = {
         "**Actions secrets**: CI secrets by name, purpose, issuing service (never value);",
     "For the owner action follow `AGENTS.md`, Secrets, during ticket approval.":
         "owner action follows `AGENTS.md`, Secrets, at ticket approval.",
-    "Use the issue.": "on issue.",
+    "Use the issue.": "escalation messages follow `handoff.md`, Three kinds of message, on the issue.",
     "Only a Planner updates it, such as when a Builder or a Reviewer reports something the plan didn't foresee.":
         "only Planner updates plan (unforeseen split/order change, etc.).",
     "**The dispatch plan.** When habit approves, the Planner's final handoff (`handoff.md`) carries the "
@@ -100,7 +110,7 @@ SLIMMED = {
     "A spec approved for whole-spec delivery is one entry, with the spec's start instruction.":
         "Approved whole-spec = 1 entry with spec start block;",
     "habit dispatches from it without opening a Planner after each merge.":
-        "habit dispatches without reopening Planner.",
+        "Approved whole-spec = 1 entry with spec start block; habit dispatches without reopening Planner.",
     "The Planner also writes the plan in English, using the canonical form from `AGENTS.md`, How to start, "
     "as a comment on the effort's parent issue.":
         "Post English copy on effort's parent issue (`AGENTS.md`, How to start);",
@@ -109,10 +119,11 @@ SLIMMED = {
     "After `to-tickets`, dispatch only the tickets.": "After `to-tickets`, dispatch tickets only;",
     "Dispatch a spec approved for whole-spec delivery as one entry.":
         "dispatch approved whole-spec as 1 entry.",
-    "It is a list, never a table.": "as a list (never table)",
-    "Use the same start block on GitHub and in the terminal": "identical in terminal and GitHub;",
+    "It is a list, never a table.": "**The dispatch plan.** On approval, Planner's final handoff (`handoff.md`) gives dispatch plan as a list (never table)",
+    "Use the same start block on GitHub and in the terminal":
+        "canonical start block (`AGENTS.md`, How to start; identical in terminal and GitHub;",
     "A routine Builder may use a different eligible harness from the Planner without amending the dispatch.":
-        "routine Builder may switch eligible harness without amending plan",
+        "routine Builder may switch eligible harness without amending plan)",
     "using the canonical form from `AGENTS.md`, How to start, as a comment on the effort's parent issue.":
         "Post English copy on effort's parent issue (`AGENTS.md`, How to start);",
     "Use `AGENTS.md`, How to start, for the canonical whole-spec start instruction and the tickets' "
@@ -122,12 +133,13 @@ SLIMMED = {
         "Closure: [Closing a spec](issue-tracker.md#closing-a-spec).",
     "See `AGENTS.md`, Risk tiers, for what counts as a one-way door, `review.md`, Minimum reviews, for high "
     "PR scope and rehearsal, and [After merge](after-merge.md) for approval before execution.":
-        "(`AGENTS.md`, Risk tiers; `review.md`, Minimum reviews; [After merge](after-merge.md)).",
+        "a ticket with a one-way door always gets its own PR (`AGENTS.md`, Risk tiers; `review.md`, "
+        "Minimum reviews; [After merge](after-merge.md)).",
     "Foreseen-high tickets join it only when every ticket is high for the same reason and none holds a "
     "one-way door.":
-        "Foreseen-high joins only if high for same reason with no one-way door;",
+        "Foreseen-high tickets join only when every ticket is high for the same reason and none holds a one-way door;",
     "A ticket with a one-way door always gets its own PR.":
-        "one-way door always gets own PR",
+        "a ticket with a one-way door always gets its own PR",
     "When triage traces a bug to a merged PR, open a miss record for that PR (`issue-tracker.md`), linking "
     "the bug's own triaged issue.":
         "When triage traces bug to merged PR, open miss record (`issue-tracker.md`) linking bug's triaged issue,",
@@ -160,16 +172,18 @@ SLIMMED = {
         "each required check's rerun-only pass on head (failed run + open cause issue), or explicit statement of none;",
     "the self-verification subagent's finding count, and how each finding was handled":
         "self-verification finding count and dispositions;",
-    "each bot slot's state on this head": "each bot slot's state in",
+    "each bot slot's state on this head":
+        "each bot slot's state on this head in [Merge summary’s words](merge-summary.md#on-the-pr),",
     "and each waiver's link": "plus waiver links;",
     "whether habit requested the optional Codex security review and what it posted":
         "whether habit requested optional Codex security review and what it posted;",
     "`pr`'s before-and-after evidence": "`pr` before-and-after evidence.",
     "For the owner action follow `AGENTS.md`, Secrets.":
-        "owner writes follow `AGENTS.md`, Secrets.",
+        "owner action follows `AGENTS.md`, Secrets.",
     "Before relying on an Actions secret the ticket names, confirm it exists by name with `gh secret list`, "
     "which shows names only.":
-        "Confirm ticket-named secrets exist by name with `gh secret list` (names only);",
+        "Before relying on an Actions secret the ticket names, confirm it exists by name with "
+        "`gh secret list` (names only);",
     "**An Actions secret** the ticket names is missing, or the work needs one the ticket doesn't name.":
         "**An Actions secret** named in ticket is missing, or work needs an unnamed one.",
     "**One PR**: apply [Closing a spec](issue-tracker.md#closing-a-spec) for scope and closure. "
@@ -182,18 +196,21 @@ SLIMMED = {
         "run union of all tickets' Verification commands (each distinct command once) on each committed integration head.",
     "Their work merges onto one integration branch":
         "merging onto Builder's single integration branch",
-    "and only that branch is pushed.": "(only it is pushed).",
+    "and only that branch is pushed.": "merging onto Builder's single integration branch (only it is pushed).",
     "For a direct change request with no ticket, apply `AGENTS.md`, How to start.":
-        "Apply `AGENTS.md`, How to start",
-    "The direct request carries no difficulty": "(no difficulty: session already running):",
+        "For a direct change request with no ticket, apply `AGENTS.md`, How to start",
+    "The direct request carries no difficulty":
+        "For a direct change request with no ticket, apply `AGENTS.md`, How to start (no difficulty: session is already running):",
     "Open an issue quoting habit's request and every clarifying question and answer verbatim":
-        "open issue quoting habit's request and Q&A verbatim,",
+        "open issue quoting habit's request and every clarifying question and answer verbatim,",
     "Work that needs more than one session, a spec or further decisions: hand habit a start request for a "
     "Planner instead, and stop. A fresh Builder builds what the Planner produces.":
-        "Scope >1 session, spec, or further decisions: hand habit a Planner start request and stop.",
+        "Scope >1 session, spec, or further decisions: hand habit a Planner start request instead and stop. "
+        "A fresh Builder builds what the Planner produces.",
     "Apply the completion-difficulty rule in [After merge](after-merge.md).":
         "applying completion-difficulty rule in [After merge](after-merge.md).",
-    "Use the affected PR or ticket.": "on affected PR/ticket:",
+    "Use the affected PR or ticket.":
+        "escalation messages follow `handoff.md`, Three kinds of message, on the affected PR or ticket:",
     'For **"粘贴给 agent"**, use the start instruction in `reviewer.md`, Start.':
         '**"粘贴给 agent"**: exact start block from `reviewer.md`, Start.',
     "For the optional extra, follow [The Codex review bot](review-bots.md#the-codex-review-bot), and record "
@@ -219,7 +236,7 @@ SLIMMED = {
     "On completion, post one English results comment answering each acceptance criterion":
         "On completion: post 1 English results comment answering each acceptance criterion,",
     "Then close the ticket as completed": "close ticket as completed;",
-    "Build it as your ticket.": "build as ticket.",
+    "Build it as your ticket.": "build as your ticket.",
     "If it cannot complete, follow Escalations.": "(escalate if unable to complete).",
     "A PR by anyone but the repository owner or the agent account fails the governance gate.":
         "PRs from anyone except repo owner or agent account fail gate.",
@@ -233,9 +250,9 @@ SLIMMED = {
         "close ticket as completed; follow [Closing a spec](issue-tracker.md#closing-a-spec);",
 
     # docs/agents/reviewer.md
-    "Use the PR.": "on PR:",
+    "Use the PR.": "Escalation messages follow `handoff.md`, Three kinds of message, on the PR:",
     "If any required Builder mark is missing or a vendor matches, stop before reviewing and escalate":
-        "if any required Builder mark is missing or vendor matches, stop and escalate",
+        "if any required Builder mark is missing or vendor matches, stop before reviewing and escalate",
     "once the PR is open and its self-verification findings are dealt with":
         "after PR opens and self-verification findings are handled.",
     "Follow [Outputs](#outputs) for when to post each one.":
@@ -270,7 +287,7 @@ SLIMMED = {
     "At medium, record your own mark without comparing vendors or requiring Builder marks.":
         "Medium: state own mark without comparing vendors or requiring Builder marks.",
     "If any required Builder mark is missing or a vendor matches, stop before reviewing":
-        "if any required Builder mark is missing or vendor matches, stop and escalate",
+        "if any required Builder mark is missing or vendor matches, stop before reviewing",
     "if no different vendor is available, see `review.md`, Waivers.":
         "if none available, see `review.md`, Waivers).",
     "`failure` while an Important finding is open, `success` otherwise.":
@@ -279,7 +296,8 @@ SLIMMED = {
     # docs/agents/after-merge.md
     "When the dispatch plan gave a difficulty and the actual difficulty differed, say so in one sentence.":
         "State in 1 sentence if actual difficulty differed from dispatch plan;",
-    "Otherwise omit the difficulty.": "omit difficulty otherwise.",
+    "Otherwise omit the difficulty.":
+        "State in 1 sentence if actual difficulty differed from dispatch plan; omit difficulty otherwise.",
     "When the dispatch plan gave a difficulty and the actual difficulty differed, say so in one sentence. "
     "Otherwise omit the difficulty.":
         "State in 1 sentence if actual difficulty differed from dispatch plan; omit difficulty otherwise.",
@@ -298,14 +316,14 @@ SLIMMED = {
     "If GitHub shows a merge, confirm that habit merged it into the intended default branch, the full PR head "
     "SHA at merge matches the reviewed head pinned for habit, and GitHub identifies the resulting squash commit. "
     "Only then begin verification":
-        "Merged | Confirm habit merged into intended default branch, PR head SHA at merge matches pinned reviewed head, "
-        "GitHub names squash commit; only then begin verification",
+        "Merged | Confirm habit merged into intended default branch, the full PR head SHA at merge matches pinned "
+        "reviewed head, GitHub names squash commit; only then begin verification",
     "At high, hand over the owner script when called for or request a one-way-door step only after required "
     "smoke passes or the squash check confirms “not applicable”. Ask habit for the go-ahead one step at a "
     "time, saying what it does and whether it can be undone. When no product smoke ran, say so in the request.":
-        "**High handover**: hand over owner script when called for, or request one-way-door steps one at a time "
-        "(what each does and reversibility), only after required smoke passes or squash check confirms "
-        "`\"not applicable\"` (if no smoke ran, say so in request).",
+        "**High handover**: hand over owner script when called for, or ask habit for the go-ahead for each "
+        "one-way-door step, one at a time, saying what it does and whether it can be undone, only after required "
+        "smoke passes or squash check confirms `\"not applicable\"` (if no product smoke ran, say so in the request).",
 
     # docs/agents/review-bots.md
     "No bot left at high.** Escalate to habit, who waits or waives the slot ([Waivers](review.md#waivers)). "
@@ -319,41 +337,44 @@ SLIMMED = {
     "offered in the Builder's Reviewer handoff only on a PR that is high for authentication, privacy or secret handling.":
         "optional extra offered in Reviewer handoff only on PRs high for auth, privacy, or secret handling",
     "habit may leave the request with no waiver.": "(habit may omit without waiver).",
-    "no posted finding is not a completed clean review.": "zero comments != completed clean review.",
-    "Only habit posts a manual request.": "only habit posts manual requests",
+    "no posted finding is not a completed clean review.": "so zero comments != completed clean review.",
+    "Only habit posts a manual request.": "Only habit posts manual requests;",
     "When a request is needed, including after a repair push, the Builder hands habit the request from the "
     "provider's subsection below.":
-        "(after repair pushes included) using the provider step Builder supplies.",
+        "when needed (after repair pushes included), Builder hands habit the provider step below.",
     "Only a request comment writes a bot's trigger": "only request comments write a bot trigger;",
     '`ghm pr comment <n> --body "@codex review"`, which habit runs.':
         '`ghm pr comment <n> --body "@codex review"` (habit runs;',
     "When Codex takes the slot, first look for a completed review on the head under "
     "[The Codex review bot](#the-codex-review-bot). An automatic completion fills the slot without a manual request.":
-        "for Codex, check first for automatic completion on head (`The Codex review bot`);",
+        "when Codex takes the slot, check first for a completed review on the head ([The Codex review bot](#the-codex-review-bot)); "
+        "an automatic completion fills the slot without a manual request.",
     "its comment's `codex-review-state:v1` marker, whose `code_review.commit_sha` is the head and whose "
     "`code_review.status` is `completed`.":
         'comment\'s `codex-review-state:v1` marker has `code_review.commit_sha == <head>` and '
         '`code_review.status == "completed"`.',
-    "A completed review with findings is completed.": "review with findings counts as completed),",
-    "When it is unavailable, the next enabled bot takes the slot": "try the next enabled bot (**fallback**).",
+    "A completed review with findings is completed.": "a review with findings counts as completed),",
+    "When it is unavailable, the next enabled bot takes the slot":
+        "When unavailable (no completed review on the head within its wait after one more request, error, "
+        "or no quota; a review with findings counts as completed), try the next enabled bot (**fallback**).",
     "no completed review on the head within the bot's wait after one more request":
-        "no completed review within wait after one more request,",
+        "no completed review on the head within its wait after one more request,",
 }
 
 # Section-specific overrides where the identical pre-slim text slimmed differently by section.
 SLIMMED_BY_SECTION = {
     (Section("docs/agents/planner.md", "## The docs PR"),
      "Tier the Planner's docs PR under `AGENTS.md`, Risk tiers, using this repository's actual sensitive paths."):
-        "tiered per `AGENTS.md`, Risk tiers, using repo sensitive paths.",
+        "`GLOSSARY.md` & ADRs change only in Planner's docs PR, tiered per `AGENTS.md`, Risk tiers, using repo sensitive paths.",
     (Section("docs/agents/builder.md", "## Escalations"),
      "For the escalation message, follow `handoff.md`, Three kinds of message."):
-        "message follows `handoff.md`, Three kinds of message,",
+        "escalation messages follow `handoff.md`, Three kinds of message, on the affected PR or ticket:",
     (Section("docs/agents/planner.md", "## Escalations"),
      "For the escalation message, follow `handoff.md`, Three kinds of message."):
-        "follow `handoff.md`, Three kinds of message,",
+        "escalation messages follow `handoff.md`, Three kinds of message, on the issue.",
     (Section("docs/agents/reviewer.md", "## Escalations"),
      "For the escalation message, follow `handoff.md`, Three kinds of message."):
-        "Follow `handoff.md`, Three kinds of message,",
+        "Escalation messages follow `handoff.md`, Three kinds of message, on the PR:",
     (Section("docs/agents/reviewer.md", "## Steps"),
      "For PR waiting and the fallback, follow `AGENTS.md`, How to start."):
         "PR waiting/fallback follows `AGENTS.md`, How to start",
@@ -366,17 +387,20 @@ SLIMMED_BY_SECTION = {
 }
 
 
-def slimmed_clause(clause, version, used):
+def slimmed_clauses(clause, version, used):
     if version < 7:
-        return clause
+        return (clause,)
     by_section = (clause.section, clause.text)
     if by_section in SLIMMED_BY_SECTION:
         used.add(by_section)
-        return Clause(clause.section, SLIMMED_BY_SECTION[by_section])
-    if clause.text in SLIMMED:
+        mapped = SLIMMED_BY_SECTION[by_section]
+    elif clause.text in SLIMMED:
         used.add(clause.text)
-        return Clause(clause.section, SLIMMED[clause.text])
-    return clause
+        mapped = SLIMMED[clause.text]
+    else:
+        return (clause,)
+    texts = mapped if isinstance(mapped, tuple) else (mapped,)
+    return tuple(Clause(clause.section, text) for text in texts)
 
 
 def unused_failures(version, used):

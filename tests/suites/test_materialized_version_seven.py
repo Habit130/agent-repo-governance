@@ -54,21 +54,22 @@ class VersionSevenProductSmoke(VersionThreeRendered):
             self.assertIn(cleanup, general)
             self.assertNotIn(cleanup, smoke)
         self.assert_clauses("after-merge", "# After merge", (
+            "Merged | Confirm habit merged into intended default branch, the full PR head SHA at merge matches "
+            "pinned reviewed head, GitHub names squash commit; only then begin verification",
             "check actual squash commit and run additional ticket-required smoke:",
             '`"not applicable"` | Re-inspect squash commit:',
             'if still no runnable product, record `"not applicable"` (never `"passed"`).',
-            "If product arrived, require passing default-branch product CI on it,",
-            "or propose local smoke, confirm with habit, and run there.",
-            "Require qualifying product CI pass on squash commit, or run predetermined local smoke there.",
+            "If product arrived, require passing default-branch product CI on it;",
+            "without that CI, propose local smoke, confirm with habit, and run it on that commit.",
+            "Require qualifying product CI pass on the squash commit; in its absence, run predetermined local smoke there.",
             "Failing product CI = failed smoke;",
             "governance audits (gate, Merge watch), PR CI, and Release dispatches never verify product.",
             "If required smoke fails or cannot run, record result, escalate, leave delivery incomplete;",
             "red default-branch run also gets a miss record",
-            "**High handover**: hand over owner script when called for, or request one-way-door steps "
-            "one at a time",
-            "(what each does and reversibility), only after required smoke passes or squash check confirms "
-            '`"not applicable"`',
-            "(if no smoke ran, say so in request).",
+            "**High handover**: hand over owner script when called for, or ask habit for the go-ahead for each "
+            "one-way-door step, one at a time, saying what it does and whether it can be undone, only after "
+            "required smoke passes or squash check confirms "
+            '`"not applicable"` (if no product smoke ran, say so in the request).',
         ))
 
     def test_ticket_writer_reviewer_and_build_document_point_to_the_after_merge_topic(self):
@@ -80,8 +81,8 @@ class VersionSevenProductSmoke(VersionThreeRendered):
             "([Product smoke](after-merge.md#product-smoke)).",
         ))
         self.assert_clauses("reviewer", "## Steps", (
-            'If ticket records product smoke as `"not applicable"`, check basis on pinned head using '
-            "[Product smoke](after-merge.md#product-smoke).",
+            'If ticket records product smoke as `"not applicable"`, independently check its basis against the pinned '
+            "PR head using [Product smoke](after-merge.md#product-smoke).",
         ))
         self.assert_clauses("build", "## Commands", (
             "For product smoke and the first runnable product, follow "
@@ -257,7 +258,7 @@ class VersionSevenReferences(VersionThreeRendered):
         planner = flat(self.text("docs/agents/planner.md"))
         for condition, clause in (
             ("dispatch", 'and condition (`"after ticket #n\'s PR merges"`, `"beside ticket #n"`, '
-                         'or `"after ticket #n is complete"`).'),
+                         'or for a results-comment ticket, `"after ticket #n is complete"`).'),
             ("blocker", "schedule tester from updated default branch after blocker's PR merges."),
             ("release", "if any ticket Risk notes name a release, place class retro last "
                         "(after that ticket's PR merges);"),

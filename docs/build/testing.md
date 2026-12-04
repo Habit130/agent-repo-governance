@@ -91,6 +91,13 @@ expectations for earlier versions and select the approved change from its first 
 onward. Row 45 in `policy_rows_319.py` shows how a single branch changed for ticket #383.
 A copied later draft inherits that branch. There is no per-draft class or registration.
 
+When templates are rephrased without changing policy semantics (from version 7 onward),
+`tests/suites/policy_rows_v7_slim.py` maps each affected pre-v7 clause (`SLIMMED` or
+section-specific `SLIMMED_BY_SECTION`) to the slimmed wording (`slimmed_clauses`), leaving
+versions 1–6 rows and untransformed `red` regex checks untouched. Every mapped target states
+the full rule (actor, condition, quantifier, and scope) rather than a truncated fragment,
+and `unused_failures` fails any stale entry that never applies.
+
 The section check extends file routing with two independent target inventories. One reads
 the draft's rendered Markdown (including the PR template), script comments and docstrings,
 and workflow comments. The other reads the adopted AGENTS and Claude Code instructions,

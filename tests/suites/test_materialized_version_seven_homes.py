@@ -32,6 +32,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             self.assertNotIn(old, builder)
         self.assertIn("issue-tracker.md#changing-a-published-ticket", self.section("builder", "## Escalations"))
         self.assertIn("issue-tracker.md#closing-a-spec", self.text(".github/PULL_REQUEST_TEMPLATE.md"))
+        self.assertIn("For a direct change request with no ticket", self.section("builder", "## A direct request"))
         self.assertIn("post 1 English results comment", self.section("builder", "## Results-comment tickets"))
 
     def test_builder_owns_evidence_contents(self):
@@ -139,7 +140,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             "Claude Code": (
                 "Terminal arg if no manual skill; `/name`",
                 "With `/name`, only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code).",
-                "Machine rules block `ghm`/Actions-secret writes; generator runs; no PR-waiting limit stated.",
+                "Machine rules block `ghm`/Actions-secret writes; generator runs; PR waiting: `.claude/CLAUDE.md`, Waiting.",
             ),
             "OpenCode": (
                 '`opencode --prompt "<start instruction>"`; `@name`',
@@ -172,6 +173,7 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             for clause in clauses:
                 with self.subTest(harness=harness, clause=clause):
                     self.assertIn(clause, rows[harness])
+        self.assertIn("If the refresh changed an instruction file, reread it.", start)
 
     def test_pure_revert_keeps_builder_actions_and_points_to_the_gate(self):
         reverts = self.section("builder", "## Pure reverts")
@@ -179,13 +181,14 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             "Undoes one merged PR's squash commit on default branch via `git revert` on fresh branch,",
             "with full commit SHA in body's `Reverts:` line per PR template.",
             "[gate contract](../../.github/governance/gate.py), step 3",
-            "confirmed pure revert takes low path even on sensitive paths; unconfirmed tiers as usual.",
+            "confirmed pure revert takes low path even on sensitive paths; unconfirmed tiers as usual "
+            "(never fails gate on confirmation alone).",
             "Same issue rules apply; without `Reverts:` line, open a miss record for reverted PR when opening yours.",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, reverts)
         for internal in ("parent holding the governance record", "recomputed tree", "squash commit it is",
-                         "can't be read", "never fails the gate"):
+                         "can't be read"):
             with self.subTest(internal=internal):
                 self.assertNotIn(internal, reverts)
 
@@ -221,7 +224,8 @@ class VersionSevenRuleHomes(VersionThreeRendered):
             "give fresh no-history `self` its worktree, exclusive files/resources, focused tests",
             '(`Workspace="inherit"`, default `Model="inherit"`, main Builder\'s vendor throughout).',
             "Serialize dependencies and shared files/resources.",
-            "Main Builder merges each branch, removes its worktree, then runs `git branch -d <ticket>`.",
+            "For this delivery's workers only, the main Builder merges each branch, removes its worktree, "
+            "then runs `git branch -d <ticket>`.",
             "No native `share` or `branch` workspaces.",
             "overrides `implement-spec`;",
             "Open no PR (even draft) before self-verification.",

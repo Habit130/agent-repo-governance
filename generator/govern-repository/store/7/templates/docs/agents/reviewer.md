@@ -20,13 +20,13 @@ Before exploring the project, read `domain.md`. Before a mid-session request or 
 
 ## Steps
 
-1. **Check session marks.** Read the Builder marks in the [evidence comment](builder.md#evidence-comment) and state your own mark (`review.md`, Session marks). High: apply vendor constraint (`review.md`, Minimum reviews); if any required Builder mark is missing or vendor matches, stop and escalate (habit opens another vendor or supplies missing mark; if none available, see `review.md`, Waivers). Medium: state own mark without comparing vendors or requiring Builder marks.
-2. **Pin the head.** Record exact head SHA; if head moves during review, restart at step 1.
+1. **Check session marks.** Read the Builder marks in the [evidence comment](builder.md#evidence-comment) and state your own mark (`review.md`, Session marks). High: apply vendor constraint (`review.md`, Minimum reviews); if any required Builder mark is missing or vendor matches, stop before reviewing and escalate under Escalations (habit opens another vendor or supplies missing mark; if none available, see `review.md`, Waivers). Medium: state own mark without comparing vendors or requiring Builder marks.
+2. **Pin the head.** Record exact head SHA; everything below concerns that head, and if it moves during review, restart at step 1 for the new head.
 3. **Worktree.** Detached checkout: `git fetch origin pull/<n>/head`, then `git worktree add --detach <path> FETCH_HEAD`.
 4. **Classify the tier** independently (`AGENTS.md`, The tier challenge; `review.md`, The tier). If raised to high, post tier finding and repeat step 1 before continuing.
 5. **Review in full** with `code-review`: acceptance criteria, system fit, bugs. Judge scope with `docs/agents/build.md` and [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules); direct-request tickets follow habit's quoted words.
 6. **Judge each answer** Builder gave to findings; reopen any disagreed rejection, stating why.
-7. **Verify the ticket on the pinned head.** Read `docs/agents/build.md` and [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules). If ticket records product smoke as `"not applicable"`, check basis on pinned head using [Product smoke](after-merge.md#product-smoke). Ticket scope follows [Closing a spec](issue-tracker.md#closing-a-spec). Where build doc maps required checks to Verification commands, confirm each covering check passed on exact pinned head (excluding rerun-only passes under `review.md`, Rerun-only passes), cite covering runs, and rerun uncovered commands locally; if undocumented or any covering run fails these checks, rerun full Verification in worktree.
+7. **Verify the ticket on the pinned head.** Read `docs/agents/build.md` and [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules). If ticket records product smoke as `"not applicable"`, independently check its basis against the pinned PR head using [Product smoke](after-merge.md#product-smoke). Ticket scope follows [Closing a spec](issue-tracker.md#closing-a-spec). Where build doc maps required checks to Verification commands, confirm each covering check finished and passed on exactly the pinned head (excluding rerun-only passes under `review.md`, Rerun-only passes), cite covering runs, and rerun uncovered commands locally; if undocumented or any covering run fails these conditions, rerun full Verification in worktree.
 8. **Check the bot slot.** High: wait for completed bot review on head or habit's waiver ([Review bots](review-bots.md); `review.md`, Waivers). Medium: before substituting, verify all enabled bots are unavailable or list started empty (check actual requests/unavailability), then declare exhausted slot under [Review bots](review-bots.md) and [On the PR](merge-summary.md#on-the-pr); else review alongside completed bot if required. Judge Builder answers to bot findings. Decide security review under `review.md`, Security review, run if required, and record decision under `merge-summary.md`, On the PR.
 9. **Remove your worktree** once outputs are posted.
 
@@ -47,7 +47,7 @@ After repair push or sync, restart at step 1 before reviewing (`review.md`, Roun
 
 ## Escalations
 
-Follow `handoff.md`, Three kinds of message, on PR:
+Escalation messages follow `handoff.md`, Three kinds of message, on the PR:
 - Finding turns on product/scope decision unsettled by ticket.
 - Exhausted bot slot at high: `review-bots.md`, No bot left at high.
 - Permission problems: follow Start and escalation message above.

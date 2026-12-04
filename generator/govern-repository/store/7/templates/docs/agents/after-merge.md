@@ -11,7 +11,7 @@ Applies to PR delivery.
   | --- | --- |
   | Closed without merge / unrelated / mismatch | Report discrepancy and stop. |
   | Open | Check current head for findings lacking required Builder answer (Nits included even if `Reviewer` status is `success`). If missing, answer (`review.md`, Answering findings; repair push triggers `review.md`, Rounds); if all answered on head, resume merge wait where supported without replying again. |
-  | Merged | Confirm habit merged into intended default branch, PR head SHA at merge matches pinned reviewed head, GitHub names squash commit; only then begin verification without another habit message. |
+  | Merged | Confirm habit merged into intended default branch, the full PR head SHA at merge matches pinned reviewed head, GitHub names squash commit; only then begin verification without another habit message. |
   | Wait unsupported / interrupted / inconclusive | State pending evidence, keep worktree, stop. habit may say `“继续”` in original Builder chat to resume (repeat same GitHub checks, open-PR check included). Other sessions leave chat/worktree alone; never ask habit back solely for cleanup. |
 
 - **Reread before report**: reread from GitHub for exact PR head at merge: required review results, Comment review & `Reviewer` status if Reviewer ran, Merge summary. Report only observed facts; escalate missing evidence.
@@ -33,8 +33,8 @@ Applies to PR delivery.
 
 | Ticket record | Check on exact squash commit |
 | --- | --- |
-| `"not applicable"` | Re-inspect squash commit: if still no runnable product, record `"not applicable"` (never `"passed"`). If product arrived, require passing default-branch product CI on it, or propose local smoke, confirm with habit, and run there. |
-| Other | Require qualifying product CI pass on squash commit, or run predetermined local smoke there. Below high, if neither applies, report absence of product CI. |
+| `"not applicable"` | Re-inspect squash commit: if still no runnable product, record `"not applicable"` (never `"passed"`). If product arrived, require passing default-branch product CI on it; without that CI, propose local smoke, confirm with habit, and run it on that commit. |
+| Other | Require qualifying product CI pass on the squash commit; in its absence, run predetermined local smoke there. Below high, if neither applies, report absence of product CI. |
 
 - Failing product CI = failed smoke; governance audits (gate, Merge watch), PR CI, and Release dispatches never verify product. If required smoke fails or cannot run, record result, escalate, leave delivery incomplete; red default-branch run also gets a miss record (`issue-tracker.md`), then ticket or revert.
-- **High handover**: hand over owner script when called for, or request one-way-door steps one at a time (what each does and reversibility), only after required smoke passes or squash check confirms `"not applicable"` (if no smoke ran, say so in request).
+- **High handover**: hand over owner script when called for, or ask habit for the go-ahead for each one-way-door step, one at a time, saying what it does and whether it can be undone, only after required smoke passes or squash check confirms `"not applicable"` (if no product smoke ran, say so in the request).

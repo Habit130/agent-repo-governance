@@ -10,10 +10,10 @@ Before exploring the project, read `domain.md`. Before a mid-session request or 
 
 1. **Read** `AGENTS.md`, this file, all of `review.md`, [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules), `docs/agents/build.md`, the ticket and its spec if it has one.
 2. **Claim** under `issue-tracker.md`, Tickets. For a results-comment ticket, continue with Results-comment tickets below and stop these steps.
-3. **Worktree**: branch from latest `origin` default branch: `git fetch origin`, then `git worktree add -b <branch> <path> origin/<default branch>`.
+3. **Worktree**: your own, on a new branch from latest `origin` default branch: `git fetch origin`, then `git worktree add -b <branch> <path> origin/<default branch>`.
 4. **Implement** with `tdd` and ticket skills (`diagnosing-bugs` for bugs); run focused tests only while working.
 5. **Commit** in English Conventional Commits. Never end commit/PR title with a ticket number; GitHub adds PR number on squash. Close ticket in PR body (or name spec/map for Planner's docs PR). Title references follow `issue-tracker.md`, Issue and PR references; keep quoted revert titles unchanged.
-6. **Self-verify**: before first push and every later push (fixes/syncs included), run full Verification on committed head (fix, commit, repeat if red). Once green, run a subagent under `review.md`, Subagents with no conversation context: run `code-review` on committed diff vs default-branch merge-base against ticket (or spec + tickets for whole-spec) and `AGENTS.md`, Code Review Rules, and classify tier independently. Fix findings and adopt higher tier before opening PR.
+6. **Self-verify**: before first push and every later push (fixes/syncs included), run full Verification on committed head (fix, commit, repeat if red). Once green, run a subagent under `review.md`, Subagents with no conversation context: run `code-review` on committed diff vs default-branch merge-base against ticket (or spec + tickets for whole-spec) and `AGENTS.md`, Code Review Rules, and classify tier independently. Deal with its findings and adopt higher tier before opening PR.
 7. **Open the PR**: push, title per step 5, fill `.github/PULL_REQUEST_TEMPLATE.md` (overrides `pr` shape; Summary & Merge Danger via `pr`, `Risk:` line per `review.md`, The tier), post [Evidence comment](#evidence-comment). Later pushes follow `review.md`, Rounds, and Syncing and waiting.
 8. **Review**: from medium, fill bot slot under [Review bots](review-bots.md) on every head needing one; answer findings and run rounds under `review.md`.
 9. **Hand over**: cause issues and merge conditions follow `review.md`, Rerun-only passes (file new cause issues as `needs-triage`, naming check, failed run, outcome; record pass & issue in evidence comment). At high, or medium when Reviewer required ([Review bots](review-bots.md)), give The Reviewer handoff and wait on PR. Use writer in `review.md`, Merge summary. If selected, first read [Merge summary](merge-summary.md).
@@ -24,19 +24,19 @@ For PR delivery, read [Product smoke](after-merge.md#product-smoke) before the f
 
 ## A direct request
 
-Apply `AGENTS.md`, How to start (no difficulty: session already running):
-- Clarify vague requests with `grilling`; open issue quoting habit's request and Q&A verbatim, acceptance criteria bounded by habit's words, and Verification (high product smoke: [Product smoke](after-merge.md#product-smoke)); build as ticket.
-- Scope >1 session, spec, or further decisions: hand habit a Planner start request and stop.
+For a direct change request with no ticket, apply `AGENTS.md`, How to start (no difficulty: session is already running):
+- Clarify vague requests with `grilling`; open issue quoting habit's request and every clarifying question and answer verbatim, acceptance criteria bounded by habit's words, and Verification (high product smoke: [Product smoke](after-merge.md#product-smoke)); build as your ticket.
+- Scope >1 session, spec, or further decisions: hand habit a Planner start request instead and stop. A fresh Builder builds what the Planner produces.
 
 ## Results-comment tickets
 
-Apply [Results-comment delivery](issue-tracker.md#results-comment-delivery). After reading and claiming (steps 1 and 2), execute ticket and run Verification (escalate if unable to complete). On completion: post 1 English results comment answering each acceptance criterion, naming Verification run/result and anything not done (bound by Secrets and ticket output limits); close ticket as completed; follow [Closing a spec](issue-tracker.md#closing-a-spec); give Chinese final handoff (`handoff.md`) applying completion-difficulty rule in [After merge](after-merge.md). Separate from Planner's wayfinder tickets.
+Apply [Results-comment delivery](issue-tracker.md#results-comment-delivery). After reading and claiming (steps 1 and 2), execute ticket and run Verification (escalate if unable to complete). On completion: post 1 English results comment answering each acceptance criterion, naming Verification run/result and anything not done (bound by Secrets and the ticket's limits on what may leave the machine); close ticket as completed; follow [Closing a spec](issue-tracker.md#closing-a-spec); give Chinese final handoff (`handoff.md`) applying completion-difficulty rule in [After merge](after-merge.md). Separate from Planner's wayfinder tickets.
 
 ## Whole-spec delivery
 
 With habit's approval (`planner.md`, Delivery shape), overrides `implement-spec`; use canonical whole-spec start block (`AGENTS.md`, How to start).
 - **Claim** under `issue-tracker.md`, Tickets. Subagents build tickets in separate worktrees (task names Builder role), merging onto Builder's single integration branch (only it is pushed).
-- **Antigravity app**: from integration worktree run `git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket; give fresh no-history `self` its worktree, exclusive files/resources, focused tests (`Workspace="inherit"`, default `Model="inherit"`, main Builder's vendor throughout). Serialize dependencies and shared files/resources. Main Builder merges each branch, removes its worktree, then runs `git branch -d <ticket>`. No native `share` or `branch` workspaces.
+- **Antigravity app**: from integration worktree run `git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket; give fresh no-history `self` its worktree, exclusive files/resources, focused tests (`Workspace="inherit"`, default `Model="inherit"`, main Builder's vendor throughout). Serialize dependencies and shared files/resources. For this delivery's workers only, the main Builder merges each branch, removes its worktree, then runs `git branch -d <ticket>`. No native `share` or `branch` workspaces.
 - Subagents run focused tests only; run union of all tickets' Verification commands (each distinct command once) on each committed integration head.
 - **One PR**: apply [Closing a spec](issue-tracker.md#closing-a-spec) for scope and closure. Self-verification, evidence comment, reviews cover that PR; highest tier wins. Open no PR (even draft) before self-verification. See [Reviewer Start](reviewer.md#start) if required.
 - Ticket changes: [Changing a published ticket](issue-tracker.md#changing-a-published-ticket); dispatch changes return to Planner (`handoff.md`).
@@ -48,7 +48,7 @@ Taking over an open PR uses ticket, PR, comments as handoff: self-assign, check 
 ## Pure reverts
 
 - Undoes one merged PR's squash commit on default branch via `git revert` on fresh branch, with full commit SHA in body's `Reverts:` line per PR template.
-- Gate confirms it ([gate contract](../../.github/governance/gate.py), step 3): confirmed pure revert takes low path even on sensitive paths; unconfirmed tiers as usual.
+- Gate confirms it ([gate contract](../../.github/governance/gate.py), step 3): confirmed pure revert takes low path even on sensitive paths; unconfirmed tiers as usual (never fails gate on confirmation alone).
 - Same issue rules apply; without `Reverts:` line, open a miss record for reverted PR when opening yours.
 
 ## Outside PRs
@@ -65,14 +65,14 @@ One Builder PR comment, bound to and updated on every pushed head:
 - checks passing after repair on head: failed run, repair, why it fixes failure;
 - each required check's rerun-only pass on head (failed run + open cause issue), or explicit statement of none;
 - self-verification finding count and dispositions;
-- each bot slot's state in [Merge summary’s words](merge-summary.md#on-the-pr), plus waiver links;
+- each bot slot's state on this head in [Merge summary’s words](merge-summary.md#on-the-pr), plus waiver links;
 - whether habit requested optional Codex security review and what it posted;
 - `pr` before-and-after evidence.
 
 ## The Reviewer handoff
 
 Start request (`AGENTS.md`, Talking to habit and to other agents), as final handoff (`handoff.md`):
-- **"给 habit"**: repeat dispatch difficulty and reason (spec entry for whole-spec); at high state vendor constraint (`review.md`, Minimum reviews) listing every pushing Builder vendor from evidence comment incl. pre-takeover (medium Reviewer may share vendor; missing marks: `review.md`, Session marks); list needed bot requests ([Review bots](review-bots.md)) with provider command/browser step; offer optional extra ([The Codex review bot](review-bots.md#the-codex-review-bot)) and record request/output in evidence comment.
+- **"给 habit"**: repeat dispatch difficulty and reason (spec entry for whole-spec); at high state vendor constraint (`review.md`, Minimum reviews) listing every pushing Builder's excluded model vendor from the evidence comment incl. marks before a takeover (at medium, an independent Reviewer may use the same vendor; missing marks: `review.md`, Session marks); list needed bot requests ([Review bots](review-bots.md)) with provider command/browser step; offer optional extra ([The Codex review bot](review-bots.md#the-codex-review-bot)) and record request/output in evidence comment.
 - **"粘贴给 agent"**: exact start block from `reviewer.md`, Start.
 - State whether Builder waits on PR or stopped, with return instruction ([After merge](after-merge.md)).
 
@@ -84,19 +84,19 @@ Start request (`AGENTS.md`, Talking to habit and to other agents), as final hand
 
 ## Escalations
 
-Stop affected work; message follows `handoff.md`, Three kinds of message, on affected PR/ticket:
+Stop affected work; escalation messages follow `handoff.md`, Three kinds of message, on the affected PR or ticket:
 - **The ticket must change**: stop, escalate on ticket, follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
 - **An unforeseen high**: change is high and ticket Risk notes didn't foresee it.
 - **The round cap** (`review.md`, Rounds).
 - **An exhausted bot slot**: follow [Review bots](review-bots.md) for substitute or escalation.
 - **An Actions secret** named in ticket is missing, or work needs an unnamed one.
 - **Reverting a one-way door.**
-- **A broken gate or CI** blocking every merge (private repo out of Actions minutes included): habit disables Gate ruleset in browser, merges fix, immediately re-enables it; disabling also lifts deletion protection, PR requirement, required checks, while History ruleset still blocks force-pushes.
+- **A broken gate or CI** blocking every merge (private repo out of Actions minutes included): habit disables Gate ruleset in browser, merges fix, immediately re-enables it; tell habit that disabling it also lifts deletion protection, the PR requirement, and required checks, while the History ruleset still blocks force-pushes.
 - **A permission is denied.**
 
 ## Actions secrets
 
-Confirm ticket-named secrets exist by name with `gh secret list` (names only); owner writes follow `AGENTS.md`, Secrets.
+Before relying on an Actions secret the ticket names, confirm it exists by name with `gh secret list` (names only); owner action follows `AGENTS.md`, Secrets.
 
 ## Skills this role relies on
 

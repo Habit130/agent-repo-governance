@@ -25,8 +25,8 @@ Choose shape; habit approves with spec and tickets:
 | --- | --- | --- |
 | ≤1 Builder session | Single ticket | 1 PR unless results-comment applies. |
 | >1 Builder session | `to-spec` → `to-tickets` (1 PR/ticket default) | 1 PR/ticket. |
-| Within [Results-comment delivery](issue-tracker.md#results-comment-delivery) | Results-comment ticket | Declaration in ticket body (triaged brief too) & spec `Delivery`. |
-| Small tickets, combined diff reviewable in 1 pass | **Whole-spec delivery** (`implement-spec`, 1 PR; `builder.md`, Whole-spec delivery) | Foreseen-high joins only if high for same reason with no one-way door; one-way door always gets own PR (`AGENTS.md`, Risk tiers; `review.md`, Minimum reviews; [After merge](after-merge.md)). Record in spec `Delivery`; use `AGENTS.md`, How to start, for canonical start block and session-called skills. |
+| Within [Results-comment delivery](issue-tracker.md#results-comment-delivery) | Results-comment ticket | Declaration in ticket body (triaged agent brief too) & spec `Delivery` when a spec exists. |
+| Small tickets, combined diff reviewable in 1 pass | **Whole-spec delivery** (`implement-spec`, 1 PR; `builder.md`, Whole-spec delivery) | Foreseen-high tickets join only when every ticket is high for the same reason and none holds a one-way door; a ticket with a one-way door always gets its own PR (`AGENTS.md`, Risk tiers; `review.md`, Minimum reviews; [After merge](after-merge.md)). Record in spec `Delivery`; use `AGENTS.md`, How to start, for canonical start block and session-called skills. |
 
 ## Specs
 
@@ -39,12 +39,12 @@ Ticket = `to-tickets` body (or triaged brief) +:
 - **Delivery**: declaration from [Results-comment delivery](issue-tracker.md#results-comment-delivery) if applicable.
 - **Skills**: `habit invokes:` and `The session calls:` (skill → part, or `none`).
 - **Verification**: commands from `docs/agents/build.md` (verified per `reviewer.md`, step 7). High: record product smoke choice or `"not applicable"` basis ([Product smoke](after-merge.md#product-smoke)).
-- **Acceptance criteria**: name target source (spec section, record, etc.) and every required audit fact; state preserved behavior explicitly.
+- **Acceptance criteria**: when a ticket asks for a check or audit of a target state, name target source (spec section, record, etc.) and every required fact that source requires; a criterion to preserve a behavior states that behavior.
 - **Risk notes**: only foreseen risks invisible in diff (one-way door, production resource, etc.).
 - **Actions secrets**: CI secrets by name, purpose, issuing service (never value); owner action follows `AGENTS.md`, Secrets, at ticket approval.
 - Omit tier/difficulty from tickets; edits follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
 
-**The dispatch plan.** On approval, Planner's final handoff (`handoff.md`) gives dispatch plan as a list (never table) in dispatch order for every approved ticket of the effort (spec, map, parent issue, or release): difficulty line, canonical start block (`AGENTS.md`, How to start; identical in terminal and GitHub; routine Builder may switch eligible harness without amending plan), and condition (`"after ticket #n's PR merges"`, `"beside ticket #n"`, or `"after ticket #n is complete"`). Approved whole-spec = 1 entry with spec start block; habit dispatches without reopening Planner.
+**The dispatch plan.** On approval, Planner's final handoff (`handoff.md`) gives dispatch plan as a list (never table) in dispatch order for every approved ticket of the effort (spec, map, parent issue, or release): difficulty line, canonical start block (`AGENTS.md`, How to start; identical in terminal and GitHub; routine Builder may switch eligible harness without amending plan), and condition (`"after ticket #n's PR merges"`, `"beside ticket #n"`, or for a results-comment ticket, `"after ticket #n is complete"`). Approved whole-spec = 1 entry with spec start block; habit dispatches without reopening Planner.
 - **Dependencies**: check acceptance criteria; if one tests an interface another changes, set changer as native blocker and schedule tester from updated default branch after blocker's PR merges. Run together only with no shared files/resources; serialize when unsure.
 - **Class retro**: if any ticket Risk notes name a release, place class retro last (after that ticket's PR merges); non-releasing repos run only when habit chooses. Reuse open class retro issue or open one (link previous if any; title `Class retro after <release>` post-release; no new label); use Planner start request `retro #<issue>` and close once habit's picks are ticketed.
 - Post English copy on effort's parent issue (`AGENTS.md`, How to start); only Planner updates plan (unforeseen split/order change, etc.).
@@ -74,11 +74,11 @@ retro #<miss>
 Role: Planner. Issue: #<miss>.
 ```
 
-habit invokes `retro` once per miss record or target; read [Class retro](class-retro.md) first.
+habit invokes `retro` in a Planner session once per miss record or anything else habit names; read [Class retro](class-retro.md) first.
 
 ## Escalations
 
-Scope, delivery shape, specs, tickets, and published-ticket edits require habit's approval; follow `handoff.md`, Three kinds of message, on issue.
+Scope, delivery shape, specs, tickets, and published-ticket edits require habit's approval; escalation messages follow `handoff.md`, Three kinds of message, on the issue.
 
 ## Skills this role relies on
 
