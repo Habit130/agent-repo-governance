@@ -14,10 +14,16 @@ OPEN = PREFIX + "/issues?labels=miss&state=open"
 RUN = PREFIX + "/actions/runs/100"
 
 
-def recorded_events():
+def open_record_list(case):
+    return "repos/%s/issues?labels=miss&state=open" % case["event"]["repository"]["full_name"]
+
+
+def recorded_open_record_cases():
     for path in sorted(FIXTURES.rglob("*.json")):
         case = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(case, dict) and case.get("event_name") in ("push", "workflow_run"):
+        if not isinstance(case, dict) or case.get("event_name") not in ("push", "workflow_run"):
+            continue
+        if case["github"].get(open_record_list(case)):
             yield str(path.relative_to(FIXTURES)), case
 
 
@@ -85,7 +91,8 @@ class DeduplicationReads:
         if expected_count is not None:
             self.assertEqual(code, 0, output)
             self.assertEqual(sum(baseline.values()), expected_count, output)
-        if code or OPEN not in reads:
+            self.assertIn(open_record_list(case), reads)
+        if code or open_record_list(case) not in reads:
             return
         for index, path in enumerate(reads, 1):
             with self.subTest(case=label, read=path, call=index):
@@ -115,7 +122,7 @@ class DeduplicationReads:
                 self.assertFalse(posts, output)
 
     def check_deduplication_reads(self):
-        for label, case in recorded_events():
+        for label, case in recorded_open_record_cases():
             with self.subTest(case=label):
                 required = 0 if label == "v8/continuing-red-branch.json" else None
                 self.sweep(label, case, required)
