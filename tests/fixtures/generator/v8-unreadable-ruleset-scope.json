@@ -1,0 +1,8 @@
+{
+  "miss": "https://github.com/Habit130/agent-repo-governance/issues/438",
+  "readable_scope": {"include": ["refs/heads/elsewhere"], "exclude": []},
+  "expected_ruleset_lines": [
+    "{label} active: no effective rules",
+    "{label} scope unreadable; remediation: check agent access and retry"
+  ]
+}
