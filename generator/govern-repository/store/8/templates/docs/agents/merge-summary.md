@@ -91,7 +91,7 @@ Hand over only on successful confirmation matching the recorded receipt. Confirm
 After the summary give the writer's final terminal handoff (`handoff.md`). Its first line is the summary verdict.
 
 1. **The pinned merge command**, for habit to run:
-   `ghm pr merge <n> --admin --squash --match-head-commit <sha>`, with the full head SHA.
+   `ghm pr merge <n> --repo @@repository@@ --admin --squash --match-head-commit <sha>`, with the full head SHA.
    It is the only governed merge path.
 2. **At high**, use the original Builder's wait state ([After merge](after-merge.md)).
    A waiting Builder needs no reply. If it stopped under the wait fallback, habit may say

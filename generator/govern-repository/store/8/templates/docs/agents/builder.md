@@ -91,7 +91,7 @@ Stop affected work; escalation messages follow `handoff.md`, Three kinds of mess
 - **An exhausted bot slot**: follow [Review bots](review-bots.md) for substitute or escalation.
 - **An Actions secret** named in ticket is missing, or work needs an unnamed one.
 - **Reverting a one-way door.**
-- **A broken gate or CI** blocking every merge (private repo out of Actions minutes included): habit disables Gate ruleset in browser, merges fix, immediately re-enables it; tell habit that disabling it also lifts deletion protection, the PR requirement, and required checks, while the History ruleset still blocks force-pushes.
+- **A broken gate or CI** blocking every merge (private repo out of Actions minutes included): habit disables Gate ruleset in browser, merges fix, immediately re-enables it; tell habit that disabling it also lifts deletion protection, the PR requirement, and required checks. History blocks force-pushes by everyone except repository administrators. The agent account is blocked. As administrator, habit can bypass History.
 - **A permission is denied.**
 
 ## Actions secrets

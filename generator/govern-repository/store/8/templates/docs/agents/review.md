@@ -104,6 +104,8 @@ Classify findings and decide blocking under [Findings](../../AGENTS.md#findings)
 
 At high, when authentication, privacy or secret handling is involved, Reviewer runs a security-review subagent under [Subagents with no conversation context](#subagents-with-no-conversation-context). Supply the merge-base diff and ticket. Check authentication and authorization, credentials and Actions secrets in code, logs, errors and CI output, trust in user, PR and network input, and private data exposure.
 
+Judge findings against plausible mistakes by sessions using habit's account or the agent account. Deliberate misuse by either trusted account is outside the threat model. Outside authors, outside PRs and untrusted user, PR and network input are in scope.
+
 | Rating | Finding |
 | --- | --- |
 | HIGH | Exploitable as merged, or exposes a credential or private data. |

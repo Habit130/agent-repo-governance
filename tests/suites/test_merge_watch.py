@@ -32,6 +32,7 @@ import draft_counterparts
 import materialized
 from merge_watch_states import ReviewGrammarCases
 from merge_watch_history import EARLY, LATE, HistoricalEvidence, RecordedMerge, load_v4_case_for_v5  # noqa: F401
+from merge_watch_dedup import DeduplicationReads
 from merge_watch_push import OpenRecordFailures, PushAndOpenRecords
 from merge_watch_declarations import (  # noqa: F401
     DraftConsolidatedDeclarations,
@@ -966,6 +967,8 @@ class VersionSixHistoricalPolicy(RecordedMerge):
                      "_event_records(event_name, event, github, notes, problems)",
                      "github.post", "github.unreadable", "github.unreadable"],
         }
+        if self.VERSION >= 8:
+            routes["_red_incident"] = ["read(location)"]
         private_readers = {"_read", "_cache"} | (private_methods - {"__init__"})
         for node in tree.body:
             if node is accessor:
@@ -1201,6 +1204,16 @@ class OpenRecordsFromVersionSeven(OpenRecordFailures, support.TempDirCase):
                 with self.subTest(version=version):
                     self.watch = _load_watch(version)
                     self.check_unknown_open_records()
+
+
+class OpenRecordsFromVersionEight(DeduplicationReads, support.TempDirCase):
+    def test_each_failed_read_of_a_readable_deduplication_case(self):
+        for version in store.Store(support.REAL_STORE).versions():
+            if version >= 8:
+                with self.subTest(version=version):
+                    self.watch = _load_watch(version)
+                    self.check_deduplication_reads()
+                    self.check_unverifiable_runs()
 
 
 class WorkflowPermissions(unittest.TestCase):

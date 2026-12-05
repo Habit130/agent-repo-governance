@@ -1,0 +1,7 @@
+{
+  "source": "Miss record #431, disabling Gate while History is active",
+  "bypass_actors": [
+    {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}
+  ],
+  "escalation": "History blocks force-pushes by everyone except repository administrators. The agent account is blocked. As administrator, habit can bypass History."
+}
