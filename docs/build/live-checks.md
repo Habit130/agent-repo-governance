@@ -65,7 +65,7 @@ them. Versions 1 and 2 still require the Reviewer status. Bots are not judged by
 watch, and a `NOTE` line records the transition. Version 4's recorded cases live under
 `tests/fixtures/merge-watch/v4/`; earlier cases and expectations remain unchanged.
 
-**Version 5** follows [Review bots](../agents/review.md#review-bots) for enabled bot
+**Version 5** follows [Review bots](../agents/review-bots.md) for enabled bot
 selection. The [Merge watch module contract](../../.github/governance/merge_watch.py)
 covers historical record resolution, reviewer identity, the evidence cutoff and proof for
 the companion Reviewer.
@@ -73,7 +73,7 @@ the companion Reviewer.
 The `actions: read` permission lets the audit identify the linked Copilot workflow by its
 job, run, head and check suite. The public sandbox recording on #131 supplies the positive
 producer control. Run `python3 tests/run.py suites merge-watch` for the offline Copilot
-replay. Apply [Copilot code review](../agents/review.md#copilot-code-review) for the companion
+replay. Apply [Copilot code review](../agents/review-bots.md#copilot-code-review) for the companion
 Reviewer. The replay asserts the posted record for an omitted summary entry, a missing
 successful status, or both.
 
@@ -81,7 +81,7 @@ For the hosted check of a v5 render, pass `--version 5` to
 `prepare` with the public sandbox's `merge-watch-v4-high`, `merge-watch-v4-medium` and
 `merge-watch-v4-miss` probes. These probes exercise Codex. The prepared version selects
 the summary format for the probe PRs. Read back each v5 probe's summary title and check
-it against [On the PR](../agents/review.md#on-the-pr). Require `Security review applies: no`
+it against [On the PR](../agents/merge-summary.md#on-the-pr). Require `Security review applies: no`
 on both high probes, which change only a sandbox text file. The recorded v4-to-v5 Upgrade
 and v5 follow-on in the offline `merge-watch` suite check the transition under the
 [module contract](../../.github/governance/merge_watch.py).
@@ -218,7 +218,7 @@ not evidence that an optional-field API failure or propagation delay was reprodu
 
 Reverting files does not restore GitHub settings: habit must rerun the corresponding
 version's owner command after a revert.
-For effective rules and recovery, follow [Checks first](../agents/review.md#checks-first).
+For effective rules and recovery, follow [Checks first](../agents/merge-summary.md#checks-first).
 The gate's shared GitHub Actions publisher leaves same-SHA stale-success limitations.
 
 ## Owner recovery checks
@@ -318,7 +318,7 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
   The steps are the clean probe's: a first `live.py probe` opens the PRs and writes the
   targets; habit runs the printed steps (two Codex review bot requests, two Copilot
   requests in the browser at Lite, about 6 AI credits each by #63's measurement, and one
-  waiver comment). See [Review bots](../agents/review.md#review-bots) for provider request
+  waiver comment). See [Review bots](../agents/review-bots.md) for provider request
   steps, wait durations and the ordinary PR retry policy. For these probes, the second run
   waits once for each printed request, posts each summary and reports `READY`. A bot that
   doesn't answer stops its probe as an environment blocker. habit runs each printed pinned
