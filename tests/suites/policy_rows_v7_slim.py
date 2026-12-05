@@ -403,6 +403,9 @@ def slimmed_clauses(clause, version, used, *, red=False):
         clause = clause._replace(section=HANDOFF_FILE if red else FINAL_HANDOFF)
     if red:
         return (clause,)
+    if version >= 8 and "ghm pr merge <n> --admin" in clause.text:
+        return (Clause(clause.section, clause.text.replace("ghm pr merge <n> --admin",
+                                                          "ghm pr merge <n> --repo Habit130/tally --admin")),)
     if by_section in SLIMMED_BY_SECTION:
         used.add(by_section)
         mapped = SLIMMED_BY_SECTION[by_section]

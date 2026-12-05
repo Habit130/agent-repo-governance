@@ -49,6 +49,7 @@ from test_materialized_version_six_handoff import (
 )
 from test_materialized_version_six_retro import VersionSixPlannerPolicy
 from test_materialized_version_six_marks import VersionSixSessionMarkNotice
+from test_materialized_version_eight import VersionEightPolicy
 from test_materialized_version_seven_homes import VersionSevenRuleHomes
 from test_materialized_version_seven import VersionSevenProductSmoke, VersionSevenReferences, VersionSevenWaiverPolicy
 
