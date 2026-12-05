@@ -1,6 +1,7 @@
 """Fail each read of a fully readable open-record decision at the workflow entry."""
 
 from collections import Counter
+from itertools import chain
 import contextlib
 import io
 import json
@@ -8,6 +9,7 @@ import os
 from pathlib import Path
 from unittest import mock
 
+from merge_watch_history import merged_pr_snapshot, saved_pr_head
 from merge_watch_push import FIXTURES, PREFIX, case_file
 
 OPEN = PREFIX + "/issues?labels=miss&state=open"
@@ -27,7 +29,7 @@ def recorded_open_record_cases():
             yield str(path.relative_to(FIXTURES)), case
 
 
-def coverage_cases():
+def workflow_run_cases():
     # With no associations the newer historical-facts reader can establish the
     # negative cases too. Keep both the earlier-attempt and explicit-attempt reads.
     for attempt_link, old_red in ((False, True), (False, False), (True, True), (True, False)):
@@ -44,12 +46,69 @@ def coverage_cases():
     for field, other in (("head_sha", "a" * 40), ("head_branch", "topic"),
                          ("event", "workflow_dispatch"), ("path", ".github/workflows/merge-watch.yml")):
         case = case_file("v8/continuing-red-branch.json")
-        case["github"][RUN][field] = other
+        # Reruns retain their source. Attempt 1 is deliberately unavailable.
+        case["github"][RUN].update({"run_attempt": 2, field: other})
         yield f"unrelated run: {field}", case, 1
 
     case = case_file("v8/continuing-red-branch.json")
     case["github"][OPEN] = []
     yield "no open red record", case, 1
+
+    for source in ("cases/open-pr-is-not-a-record.json", "cases/red-push-run-while-a-record-is-open.json",
+                   "v3/existing-record.json"):
+        case = case_file("v8/continuing-red-branch.json")
+        original = case_file(source)
+        issues = original["github"][OPEN]
+        case["github"][OPEN] = issues
+        # Supply fields omitted by the older recordings at v8's evidence boundary.
+        for issue in issues:
+            if "pull_request" in issue:
+                issue["pull_request"] = {"url": f"https://api.github.com/{PREFIX}/pulls/42"}
+        if source == "v3/existing-record.json":
+            issues[0]["labels"] = ["miss"]
+            case["github"][PREFIX + "/actions/runs/101"] = dict(original["event"]["workflow_run"], id=101)
+            yield "matching cancelled run", case, 0
+        else:
+            yield source + " with readable association", case, 1
+
+
+def push_cases():
+    # One push repeats both its revert and missing-review records. Reuse the
+    # historical merge witnesses that v6+ needs to recognize this squash.
+    case = case_file("v5/qualified-copilot.json")
+    case["event_name"] = "push"
+    event, api = case["event"], case["github"]
+    prefix = "repos/" + event["repository"]["full_name"]
+    squash, reverted = event["after"], "a" * 40
+    pr, = api[f"{prefix}/commits/{squash}/pulls"]
+    number, head = pr["number"], pr["head"]["sha"]
+    pr["body"] = f"Risk: low — ordinary change\n\nReverts: {reverted}"
+    api[f"{prefix}/pulls/{number}/merge-description"] = merged_pr_snapshot(pr)
+    api[f"{prefix}/git/ref/pull/{number}/head"] = saved_pr_head(pr)
+    old = dict(pr, number=37, merge_commit_sha=reverted)
+    api[f"{prefix}/commits/{reverted}/pulls"] = [old]
+    api[f"{prefix}/pulls/37/merge-description"] = merged_pr_snapshot(old)
+    api[f"{prefix}/issues/{number}/comments"] = []
+    records = []
+    for merged, kind, category, observed in (
+        ("#37", "escape", "revert", f"#{number}, merged as {squash}, reverted {reverted}, "
+         "and its body had a `Reverts:` line."),
+        (f"#{number}", "process miss", "missing-review", f"Merged head {head}, declared low, lacks: merge-summary."),
+    ):
+        title = f"Miss: {kind}, {category} in {merged}"
+        records.append({"title": title, "labels": ["miss"], "body": (
+            f"Merged PR: {merged}\nKind: {kind}\nCategory: {category}\nObserved: {observed}\n"
+            "Found by: Merge watch\nBug issue: none\n")})
+    for n in (0, 1, 2):
+        api[open_record_list(case)] = records[:n]
+        yield f"repeat squash with {n} open records", case, 2 - n
+
+    # An earlier incomplete lookup could have posted the same revert without
+    # its PR number. A readable rerun must recognize that record as well.
+    attributed = records[0]
+    api[open_record_list(case)] = [dict(attributed, title=attributed["title"].removesuffix(" in #37"),
+                                      body=attributed["body"].replace("Merged PR: #37", "Merged PR: none"))]
+    yield "repeat squash after attribution recovers", case, 1
 
     case = case_file("cases/push-without-pr.json")
     case["github"][OPEN] = [dict(case["expected"][0], labels=["miss"])]
@@ -105,6 +164,7 @@ class DeduplicationReads:
     def check_unverifiable_runs(self):
         for field, invalid, exact in (("id", 9, False), ("head_sha", None, False),
                                       ("conclusion", None, True), ("conclusion", "", True),
+                                      ("conclusion", "unrecognized", True),
                                       ("run_attempt", None, False), ("run_attempt", 2, True)):
             with self.subTest(field=field, value=invalid, exact=exact):
                 case = case_file("v8/continuing-red-branch.json")
@@ -126,6 +186,6 @@ class DeduplicationReads:
             with self.subTest(case=label):
                 required = 0 if label == "v8/continuing-red-branch.json" else None
                 self.sweep(label, case, required)
-        for label, case, expected_count in coverage_cases():
+        for label, case, expected_count in chain(workflow_run_cases(), push_cases()):
             with self.subTest(case=label):
                 self.sweep(label, case, expected_count)

@@ -100,7 +100,8 @@ The workflow posts independently supported misses and exits 1 when a fact is inc
 If open miss records cannot be established, it exits 1 without posting records for the event.
 Copilot requires a submitted review and a successful check tied to its dynamic Actions
 workflow, same head, job and check suite. A matching open miss issue must identify the miss
-in its title and six opening fields. Exact observations deduplicate a rerun. A genuine open
+in its title and six opening fields. Exact observations deduplicate a rerun. For a revert,
+the same observation still matches when either record lacks the reverted PR number. A genuine open
 red-default-branch record covers a continuing red branch. If its run or attempt cannot be
 verified, report INCOMPLETE and withhold a new red record. Two runs at once
 can each read no open record, so two workflows failing together may open two
@@ -234,10 +235,9 @@ RECORD_OPENING = re.compile(
 RED = ("failure", "cancelled", "timed_out", "startup_failure")
 
 
-def _red_push(run, default_branch):
+def _default_branch_push(run, default_branch):
     path = run.get("path") or ""
-    return (run.get("event") == "push" and run.get("conclusion") in RED
-            and run.get("head_branch") == default_branch
+    return (run.get("event") == "push" and run.get("head_branch") == default_branch
             and isinstance(path, str) and path.partition("@")[0] != WORKFLOW)
 
 
@@ -266,26 +266,33 @@ def _red_incident(observed, repository, default_branch, read, problems):
             run = read(location)
         except ReadError:
             run = None
-        if isinstance(run, dict):
-            fields = ("event", "head_branch", "path", "conclusion")
-            # GitHub reports a null conclusion while a rerun is underway.
-            if run.get("conclusion", UNKNOWN) is None and run.get("status") in ("queued", "in_progress", "waiting",
-                                                                                 "requested", "pending"):
-                fields = ("event", "head_branch", "path")
-            if (str(run.get("id")) == run_id and is_sha(run.get("head_sha"))
-                    and all(isinstance(run.get(key), str) and run[key] for key in fields)
-                    and (number is None or (type(run.get("run_attempt")) is int
-                                            and str(run["run_attempt"]) == str(number)))):
-                return run
-        return unresolved(problems, location + ": could not verify the open red record's run")
+        if (not isinstance(run, dict) or str(run.get("id")) != run_id or not is_sha(run.get("head_sha"))
+                or not all(isinstance(run.get(key), str) and run[key] for key in ("event", "head_branch", "path"))
+                or (number is not None and (type(run.get("run_attempt")) is not int
+                                            or str(run["run_attempt"]) != str(number)))):
+            return unresolved(problems, location + ": could not verify the open red record's run")
+        return run
+
+    def red_conclusion(run, location):
+        conclusion = run.get("conclusion", UNKNOWN)
+        if conclusion in RED:
+            return True
+        if conclusion in ("success", "neutral", "skipped", "stale", "action_required"):
+            return False
+        if conclusion is None and run.get("status") in ("queued", "in_progress", "waiting", "requested", "pending"):
+            return False
+        return unresolved(problems, location + ": could not verify the open red record's conclusion")
 
     run = read_run(attempt or None)
     if run is UNKNOWN:
         return UNKNOWN
-    if run["head_sha"] != sha:
+    # The source and commit are shared by all attempts, even when an older
+    # attempt is unavailable. A run on another branch cannot cover this one.
+    if run["head_sha"] != sha or not _default_branch_push(run, default_branch):
         return False
-    if _red_push(run, default_branch):
-        return True
+    latest_red = red_conclusion(run, path + "/attempts/" + attempt if attempt else path)
+    if latest_red is not False:
+        return latest_red
     if attempt:
         return False
     # A bare run URL follows its latest attempt. A successful rerun does not close
@@ -298,9 +305,10 @@ def _red_incident(observed, repository, default_branch, read, problems):
         earlier = read_run(number)
         if earlier is UNKNOWN:
             return UNKNOWN
-        if earlier["head_sha"] != sha:
-            return unresolved(problems, "%s/attempts/%d: inconsistent run head" % (path, number))
-        return _red_push(earlier, default_branch)
+        location = "%s/attempts/%d" % (path, number)
+        if earlier["head_sha"] != sha or not _default_branch_push(earlier, default_branch):
+            return unresolved(problems, location + ": inconsistent run source")
+        return red_conclusion(earlier, location)
 
     return any_evidence(earlier_red(number) for number in range(latest - 1, 0, -1))
 
@@ -316,6 +324,22 @@ def _record_key(title, body):
     if title != expected or not observed.strip():
         return None
     return kind, category, merged, observed
+
+
+def _already_open(rec, open_records):
+    key = _record_key(rec["title"], rec["body"])
+    if key is None:
+        return False
+    if key in open_records:
+        return True
+    kind, category, merged, observed = key
+    if (kind, category) != ("escape", "revert"):
+        return False
+    # The observation identifies the reverting PR, its squash and the reverted
+    # commit. Either replay can lack the optional attribution to the reverted PR.
+    return any((open_kind, open_category, text) == (kind, category, observed)
+               and "none" in (merged, open_pr)
+               for open_kind, open_category, open_pr, text in open_records)
 
 
 def _open_records(read, repository, problems):
@@ -1305,7 +1329,7 @@ def _on_push(event, read, repository, default_branch, notes, problems):
 
 def _on_workflow_run(event, read, repository, default_branch, open_records, problems):
     run = event["workflow_run"]
-    if not _red_push(run, default_branch):
+    if not _default_branch_push(run, default_branch) or run.get("conclusion") not in RED:
         return []
     incidents = [_red_incident(observed, repository, default_branch, read, problems)
                  for kind, category, _, observed in open_records
@@ -1351,7 +1375,7 @@ def _event_records(event_name, event, read, notes, problems):
     else:
         records = _on_workflow_run(event, read, repository, default_branch, open_records, problems)
     for rec in records:
-        if _record_key(rec["title"], rec["body"]) not in open_records:
+        if not _already_open(rec, open_records):
             yield rec
 
 
