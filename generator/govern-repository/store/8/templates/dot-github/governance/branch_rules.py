@@ -85,8 +85,10 @@ def report_scope(path, label, private):
             raise ValueError("%s scope unreadable%s" % (label, RETRY))
         print("%s scope %s%sif it excludes the default branch, have habit correct its scope or rename it before "
               "rerunning the owner script" % (label, json.dumps(scope, sort_keys=True), REMEDY))
+        return True
     except (ValueError, OSError) as error:
         print(error)
+        return False
 
 
 def readable_check(check):
@@ -155,10 +157,10 @@ def check_candidate(ruleset, types, effective, path, private, confirmed_checks):
     present = [kind for kind in types if any(rule.get("type") == kind for rule in rules)]
     missing = [kind for kind in types if kind not in present]
     print("%s active: %s" % (label, ", ".join(present) or "no effective rules"))
+    if not rules and not report_scope(detail_path, label, private):
+        return False
     if missing:
         print("%s missing %s%s" % (label, ", ".join(missing), RERUN))
-    if not rules:
-        report_scope(detail_path, label, private)
     if name == "Merge" or "required_status_checks" not in present:
         return not missing
 

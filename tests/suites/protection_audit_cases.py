@@ -108,8 +108,8 @@ LISTED_UNREADABLE = f"repos/{REPO}/rulesets?includes_parents=false unreadable re
 EFFECTIVE_UNREADABLE = f"repos/{REPO}/rules/branches/{BRANCH} unreadable response"
 
 
-def changed_field(target, path, value, diagnostic):
-    """One changed copy of the passing target, with a diagnostic from the audit CLI."""
+def with_field(target, path, value):
+    """Copy the readable baseline and change exactly one field."""
     changed = copy.deepcopy(target)
     parent = changed
     for key in path[:-1]:
@@ -118,17 +118,23 @@ def changed_field(target, path, value, diagnostic):
         del parent[path[-1]]
     else:
         parent[path[-1]] = value
-    return ".".join(map(str, path)), changed, diagnostic
+    return changed
+
+
+def changed_field(target, path, value, diagnostic):
+    return ".".join(map(str, path)), with_field(target, path, value), diagnostic
 
 
 def unhandled(path):
     raise AssertionError("No protection pair or approved exemption for " + ".".join(map(str, path)))
 
 
-def check_cases(target, path, check, label):
+def check_cases(target, path, check, label, fields=False):
     context = check["context"]
     for field, value in check.items():
-        if field == "context":
+        if fields and field in ("context", "integration_id"):
+            yield path + (field,)
+        elif field == "context":
             for unread in (REMOVE, None):
                 yield changed_field(target, path + (field,), unread, f"{label}: required check details unreadable")
             if context == "governance-gate":
@@ -148,10 +154,13 @@ def check_cases(target, path, check, label):
             unhandled(path + (field,))
 
 
-def rule_cases(target, path, rule, label):
+def rule_cases(target, path, rule, label, fields=False):
     kind = rule["type"]
     for field, value in rule.items():
-        if field == "type":
+        if fields and field == "type":
+            yield path + (field,)
+            yield path + ("ruleset_id",)
+        elif field == "type":
             diagnostic = f"{label} missing {kind}"
             yield changed_field(target, path + (field,), f"other-{kind}", diagnostic)
             yield changed_field(target, path, REMOVE, diagnostic)
@@ -166,19 +175,27 @@ def rule_cases(target, path, rule, label):
                 if exemption in OWNER_CHECKED and json.dumps(wanted) == json.dumps(OWNER_CHECKED[exemption]):
                     continue
                 if exemption == ("Gate", "required_status_checks", "required_status_checks"):
+                    if fields:
+                        yield path + (field,)
+                        yield location
                     for index, check in enumerate(wanted):
-                        yield from check_cases(target, location + (index,), check, label)
+                        yield from check_cases(target, location + (index,), check, label, fields)
                 else:
                     unhandled((path[0], kind, param))
         else:
             unhandled(path + (field,))
 
 
-def scope_cases(target, path, conditions, label):
+def scope_cases(target, path, conditions, label, fields=False):
     for key, scope in conditions.items():
         if key != "ref_name":
             unhandled(path + (key,))
+        if fields:
+            yield path + (key,)
         for field in scope:
+            if fields and field in ("include", "exclude"):
+                yield path + (key, field)
+                continue
             if field == "include":
                 refs = ["refs/heads/elsewhere"]
             elif field == "exclude":
@@ -189,14 +206,18 @@ def scope_cases(target, path, conditions, label):
             yield changed_field(target, path + (key, field), refs, diagnostic)
 
 
-def actor_cases(target, path, actors, label):
+def actor_cases(target, path, actors, label, fields=False):
     diagnostic = f"{label}: bypass_actors"
-    if not actors:
+    if not fields and not actors:
         yield changed_field(target, path, [{"actor_type": "Team", "actor_id": 8, "bypass_mode": "always"}],
                             diagnostic)
     for index, actor in enumerate(actors):
-        yield changed_field(target, path + (index,), REMOVE, diagnostic)
+        if not fields:
+            yield changed_field(target, path + (index,), REMOVE, diagnostic)
         for field, value in actor.items():
+            if fields and field in ("actor_id", "actor_type", "bypass_mode"):
+                yield path + (index, field)
+                continue
             if field == "actor_id":
                 changed = value + 1
             elif field == "actor_type":
@@ -208,12 +229,21 @@ def actor_cases(target, path, actors, label):
             yield changed_field(target, path + (index, field), changed, diagnostic)
 
 
-def target_cases(target):
-    yield "target", target, None
+def target_cases(target, fields=False):
+    """Walk checked fields or generate their readable mismatch cases."""
+    if not fields:
+        yield "target", target, None
     for name, detail in target.items():
         label = f"{name} #{RULESET_IDS[name]}"
+        if fields:
+            yield (name, "id")
+            yield (name, "current_user_can_bypass")
         for field, value in detail.items():
             path = (name, field)
+            if fields:
+                yield path
+                if field in ("name", "target", "enforcement"):
+                    continue
             if field == "name":
                 yield changed_field(target, path, f"other-{name}", f"{value} ruleset missing")
                 for unread in (REMOVE, None):
@@ -226,17 +256,17 @@ def target_cases(target):
                 for unread in (REMOVE, None, f"other-{field}"):
                     yield changed_field(target, path, unread, f"{label}: {field} unreadable")
             elif field == "conditions":
-                yield from scope_cases(target, path, value, label)
+                yield from scope_cases(target, path, value, label, fields)
             elif field == "rules":
                 for index, rule in enumerate(value):
-                    yield from rule_cases(target, path + (index,), rule, label)
+                    yield from rule_cases(target, path + (index,), rule, label, fields)
             elif field == "bypass_actors":
-                yield from actor_cases(target, path, value, label)
+                yield from actor_cases(target, path, value, label, fields)
             else:
                 unhandled(path)
 
 
-def bypass_cases():
+def bypass_cases(version):
     target = {name: dict(target_ruleset(name), current_user_can_bypass="never") for name in RULESET_IDS}
     yield "admin visibility at target", target, None, None, False
 
@@ -269,21 +299,27 @@ def bypass_cases():
     org_admin = {"actor_id": None, "actor_type": "OrganizationAdmin", "bypass_mode": "always"}
     # GitHub's bypass-actor schema: actor_type is required and enumerated; Integration,
     # RepositoryRole, Team and User need an integer actor_id. Verify the returned mode.
+    # From v8 the target walk checks both unreadable states of each visible actor field.
+    legacy = []
+    if version < 8:
+        legacy = [
+            ("Merge", [dict(admin, actor_type=None)], "unreadable"),
+            ("Merge", [without(admin, "actor_id")], "unreadable"),
+            ("Merge", [without(admin, "bypass_mode")], "unreadable"),
+        ]
     for name, actors, outcome in (
+        *legacy,
         ("Gate", [admin], "differs"),
         ("Gate", [org_admin], "differs"),
         ("Gate", {}, "unreadable"),
         ("Gate", "x", "unreadable"),
         ("Merge", [], "differs"),
         ("Merge", ["x"], "unreadable"),
-        ("Merge", [dict(admin, actor_type=None)], "unreadable"),
         ("Merge", [dict(admin, actor_type="Robot")], "unreadable"),
         ("Merge", [dict(admin, bypass_mode="")], "unreadable"),
         ("Merge", [dict(admin, bypass_mode="sometimes")], "unreadable"),
         ("Merge", [dict(admin, actor_id="5")], "unreadable"),
-        ("Merge", [without(admin, "actor_id")], "unreadable"),
         ("Merge", [dict(admin, actor_id=True)], "unreadable"),
-        ("Merge", [without(admin, "bypass_mode")], "unreadable"),
         ("Merge", [deploy_key], "differs"),
         ("Merge", [without(deploy_key, "actor_id")], "differs"),
         ("Merge", [dict(deploy_key, actor_id=7)], "differs"),
@@ -304,25 +340,34 @@ def bypass_cases():
         yield f"{name} actors: {actors}", changed, None, diagnostic, False
 
 
-def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=None):
-    """Project one ruleset state onto GitHub's list, detail and effective-branch responses."""
+def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=None, partial=None):
+    """Project readable settings first, then vary the response the audit actually consumes."""
     prefix = f"repos/{REPO}"
     listed, effective = [], []
     calls = [ok(["api", "repos/{owner}/{repo}"],
                 {"full_name": REPO, "default_branch": BRANCH, "visibility": visibility})]
     for name, detail in rulesets.items():
         ident = RULESET_IDS[name]
-        listed.append(dict(id=ident, **{key: detail[key] for key in ("name", "target", "enforcement") if key in detail}))
-        args = ["api", f"{prefix}/rulesets/{ident}"]
-        if name == unreadable_detail:
-            calls.append(http_error(args, 404, "Not found"))
-        else:
-            calls.append(ok(args, detail))
+        listed_row = dict(id=ident, **{key: detail[key] for key in ("name", "target", "enforcement") if key in detail})
         scope = detail["conditions"]["ref_name"]
         refs = {"~DEFAULT_BRANCH", f"refs/heads/{BRANCH}"}
-        if (detail.get("enforcement") == "active" and detail.get("target") == "branch"
-                and refs.intersection(scope["include"]) and not refs.intersection(scope["exclude"])):
-            effective.extend({"ruleset_id": ident, **rule} for rule in detail["rules"])
+        rows = [{"ruleset_id": ident, **rule} for rule in detail["rules"]]
+        if (detail.get("enforcement") != "active" or detail.get("target") != "branch"
+                or not refs.intersection(scope["include"]) or refs.intersection(scope["exclude"])):
+            rows = []
+        if partial and partial[0][0] == name:
+            path, value = partial
+            field = path[1]
+            if field in ("id", "name", "target", "enforcement"):
+                listed_row = with_field(listed_row, path[1:], value)
+            elif field == "rules" and len(path) > 2:
+                rows = with_field(rows, path[2:], value)
+            else:
+                detail = with_field(detail, path[1:], value)
+        listed.append(listed_row)
+        effective.extend(rows)
+        args = ["api", f"{prefix}/rulesets/{ident}"]
+        calls.append(http_error(args, 404, "Not found") if name == unreadable_detail else ok(args, detail))
     pages = ["api", "--paginate", "--slurp"]
     calls.extend([
         ok(pages + [prefix + "/rulesets?includes_parents=false"], [listed]),
@@ -338,7 +383,102 @@ def audit_command(tree, rulesets, visibility, record_bytes, unreadable_detail=No
                               capture_output=True, text=True)
 
 
+# The expected whole report comes from the target and the API field's meaning. In
+# particular, an unreadable field cannot add a second line advising a settings change.
+RETRY = "; remediation: check agent access and retry"
+GATE_ACTIVE = "Gate #41 active: deletion, non_fast_forward, pull_request, required_status_checks"
+GATE_PIN = "Gate #41: governance-gate@15368"
+MERGE_ACTIVE = "Merge #42 active: update"
+
+
+def partial_report(target, path, value, scope_fixture):
+    name, field = path[:2]
+    label = f"{name} #{RULESET_IDS[name]}"
+    shown = "absent" if value is REMOVE else "null"
+    gate, merge = [GATE_ACTIVE, GATE_PIN], [MERGE_ACTIVE]
+    section = gate if name == "Gate" else merge
+    tail = []
+    passed = False
+    if field == "name":
+        return 1, [LISTED_UNREADABLE + RETRY]
+    if field == "id":
+        section[:] = [f"{name} ruleset ID unreadable" + RETRY]
+    elif field in ("target", "enforcement"):
+        section[:] = [f"{label}: {field} unreadable ({shown}; expected {target[name][field]})" + RETRY]
+    elif field == "conditions":
+        section[:] = [line.format(label=label) for line in scope_fixture["expected_ruleset_lines"]]
+    elif field == "current_user_can_bypass":
+        section.append(f"{label}: current_user_can_bypass unreadable ({shown})" + RETRY)
+    elif field == "bypass_actors":
+        if len(path) == 2:
+            passed = True
+            tail.append(BYPASS_NOTE)
+        else:
+            actors = with_field(target[name][field], path[2:], value)
+            section.append(f"{label}: bypass_actors unreadable ({json.dumps(actors)})" + RETRY)
+    elif field == "rules":
+        if len(path) == 2:
+            # The detail's rules list is redundant with the independently readable effective endpoint.
+            passed = True
+        elif path[-1] in ("type", "ruleset_id"):
+            return 1, [EFFECTIVE_UNREADABLE + RETRY]
+        elif path[-1] == "integration_id":
+            rule = target[name]["rules"][path[2]]
+            check = rule["parameters"]["required_status_checks"][path[-2]]
+            if check["context"] == "governance-gate":
+                gate[-1] = ("Gate #41: governance-gate@unspecified; expected governance-gate@15368; "
+                            "remediation: have habit rerun the owner script")
+            else:
+                passed = True
+        elif path[-1] in ("context", "parameters", "required_status_checks"):
+            gate[-1] = "Gate #41: required check details unreadable" + RETRY
+        else:
+            unhandled(path)
+    else:
+        unhandled(path)
+    if passed:
+        tail.append("Protection verified")
+    return int(not passed), gate + merge + tail
+
+
 class GeneratedProtectionAudit(unittest.TestCase):
+    def test_omitted_and_null_fields_on_each_response(self):
+        templates = store.Store(support.REAL_STORE)
+        confirmed = dict(record.parse(FIXTURE.read_bytes())["confirmed"], review_bots=[])
+        target = {name: target_ruleset(name, confirmed["required_checks"]) for name in RULESET_IDS}
+        # Start each product check with a readable publisher so both mutations change the input.
+        for check in required_checks(target):
+            check.setdefault("integration_id", 42)
+        visible = {name: dict(detail, current_user_can_bypass="never") for name, detail in target.items()}
+        fixture = Path(support.FIXTURES, "generator", "v8-unreadable-ruleset-scope.json")
+        scope_fixture = json.loads(fixture.read_text(encoding="utf-8"))
+        for version in templates.versions():
+            if version < 8:
+                continue
+            with tempfile.TemporaryDirectory() as tree:
+                render.render(templates, tree, REPO, BRANCH, confirmed, version, allow_unreleased=True)
+                data = Path(tree, RECORD).read_bytes()
+                for visibility in ("public", "private"):
+                    header = f"{REPO} ({visibility}), default branch {BRANCH}\n"
+                    baseline = audit_command(tree, visible, visibility, data)
+                    self.assertEqual((baseline.returncode, baseline.stderr, baseline.stdout),
+                                     (0, "", header + "\n".join([GATE_ACTIVE, GATE_PIN, MERGE_ACTIVE,
+                                                                "Protection verified", ""])))
+                    for path in target_cases(target, fields=True):
+                        source = visible
+                        if path[1] == "conditions":
+                            # Scope is checked only when this ID has no effective rules. Preserve that
+                            # independent response while omitting one field from its readable detail.
+                            source = copy.deepcopy(visible)
+                            source[path[0]]["conditions"]["ref_name"] = scope_fixture["readable_scope"]
+                        for value in (REMOVE, None):
+                            with self.subTest(version=version, visibility=visibility, field=path,
+                                              state="omitted" if value is REMOVE else "null"):
+                                status, lines = partial_report(target, path, value, scope_fixture)
+                                run = audit_command(tree, source, visibility, data, partial=(path, value))
+                                self.assertEqual((run.returncode, run.stderr, run.stdout),
+                                                 (status, "", header + "\n".join(lines) + "\n"))
+
     def test_target_fields_require_a_case_or_an_approved_exemption(self):
         for field, value in (("new_parameter", False), ("required_approving_review_count", 1),
                              ("required_approving_review_count", False), ("allowed_merge_methods", ["merge"])):
@@ -397,7 +537,7 @@ class GeneratedProtectionAudit(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tree:
                 render.render(templates, tree, REPO, BRANCH, EMPTY_CONFIRMED, version, allow_unreleased=True)
                 record_bytes = Path(tree, RECORD).read_bytes()
-                for case, rulesets, unreadable, diagnostic, hidden in bypass_cases():
+                for case, rulesets, unreadable, diagnostic, hidden in bypass_cases(version):
                     for visibility in ("public", "private"):
                         with self.subTest(version=version, case=case, visibility=visibility):
                             run = audit_command(tree, rulesets, visibility, record_bytes, unreadable)
