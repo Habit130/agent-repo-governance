@@ -6,7 +6,7 @@ habit-only commands. This reference describes the current state.
 ## Merge watch
 
 The rendered `.github/workflows/merge-watch.yml` and `.github/governance/merge_watch.py`
-come from version 6's fixed templates under `generator/govern-repository/store/6/templates/`
+come from version 7's fixed templates under `generator/govern-repository/store/7/templates/`
 (#41 §9). For what the audit records, its evidence and enforcement boundary, see the
 [Merge watch module contract](../../.github/governance/merge_watch.py).
 
@@ -139,8 +139,8 @@ the evidence the workflow could not establish and appears in the probe result.
 
 ## The owner script and live checks
 
-The rendered `.github/governance/owner.sh` comes from version 6's fixed template
-`generator/govern-repository/store/6/templates/dot-github/governance/owner.sh` (#44 §7). Its
+The rendered `.github/governance/owner.sh` comes from version 7's fixed template
+`generator/govern-repository/store/7/templates/dot-github/governance/owner.sh` (#44 §7). Its
 docstring gives the preconditions, the order of writes and the exit codes (0 in place, 1 an
 item failed or missing, 2 stopped before any write).
 

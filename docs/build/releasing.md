@@ -89,7 +89,7 @@ describes one review bot slot and habit confirms the enabled list during Initial
    marked as fixed with its commit. Triage then handles each finding under `planner.md`,
    [Misses](../agents/planner.md#misses).
 
-The cutting PR follows this repository's adopted version, version 6: one bot slot and a
+The cutting PR follows this repository's adopted version, version 7: one bot slot and a
 Reviewer whose vendor differs from every Builder session that pushed to the PR.
 After the merge, verify the squash commit's push CI on Linux and macOS and link its
 Merge watch result. Once push CI passes, habit runs the install (README.md) and confirms
