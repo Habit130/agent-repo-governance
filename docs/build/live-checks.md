@@ -344,7 +344,7 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
   - `merge-watch-v4-miss`: high, no `Reviewer` status, and a summary omitting `reviewer`;
     exactly one `missing-review` record lacking `reviewer, merge-summary`.
 
-  For a manual request follow Review → Review bots, including the rule for counting an
+  For a manual request follow [Review bots](../agents/review-bots.md), including the rule for counting an
   existing completion. Rerun the same probe command to collect reviews, post the summaries and
   report `READY`. A requested bot has its 30-minute wait; no answer is an environment
   blocker. habit alone runs each printed pinned merge after `READY`. After all three
