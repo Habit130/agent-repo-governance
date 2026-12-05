@@ -125,7 +125,8 @@ For the owner action follow `AGENTS.md`, Secrets. Use the ticket fields from
   `/cut:govern-repository` in that Claude Code session. See [Releasing](../build/releasing.md).
 - **Review requests, pinned merges, waivers and settings:** habit follows each printed
   command or browser step in [live checks](../build/live-checks.md) and
-  [Releasing](../build/releasing.md). The normal delivery handoff is in `review.md`.
+  [Releasing](../build/releasing.md). The normal delivery handoff is in `merge-summary.md`,
+  The merge handoff.
   Generator `preconditions` remains habit-run: it invokes the machine check against habit's home.
 
 ## Operational constraints

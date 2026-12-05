@@ -61,9 +61,9 @@ describes one review bot slot and habit confirms the enabled list during Initial
    for the owner script to replace and, from version 3, the review bots to enable in preference
    order. Then habit follows that run's Builder through the high path. Version 3 takes two bot
    slots, each covered by a review or the owner's waiver for the head. From version 4,
-   choose the provider under [Review bots](../agents/review.md#review-bots) and follow the
+   choose the provider under [Review bots](../agents/review-bots.md) and follow the
    Builder's request instructions. For the provider's position in the summary, see
-   [On the PR](../agents/review.md#on-the-pr). Start the Reviewer with exactly the start
+   [On the PR](../agents/merge-summary.md#on-the-pr). Start the Reviewer with exactly the start
    instruction the Builder gives (#149). At version 3 its model vendor differs from the
    Builder's. From version 4 it differs from every Builder session that pushed to the PR.
    Read the high-risk report and run the pinned merge. Through version 4, say merged in the
@@ -89,7 +89,7 @@ describes one review bot slot and habit confirms the enabled list during Initial
    marked as fixed with its commit. Triage then handles each finding under `planner.md`,
    [Misses](../agents/planner.md#misses).
 
-The cutting PR follows this repository's adopted version, version 6: one bot slot and a
+The cutting PR follows this repository's adopted version, version 7: one bot slot and a
 Reviewer whose vendor differs from every Builder session that pushed to the PR.
 After the merge, verify the squash commit's push CI on Linux and macOS and link its
 Merge watch result. Once push CI passes, habit runs the install (README.md) and confirms

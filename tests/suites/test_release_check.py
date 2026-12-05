@@ -69,15 +69,15 @@ class RepositoryInstructions(unittest.TestCase):
              ("[Governance files](#governance-files) for this repository's rendered governance.",)),
             (57, "AGENTS.md", "### Verification by change",
              ("All offline checks, CI, live checks, reviews and after-merge smoke remain required.",),
-             ("Record checks under `review.md`, Evidence comment.",)),
+             ("Record checks under `builder.md`, Evidence comment.",)),
             (58, "AGENTS.md", "### Verification by change",
              ("the Builder repairs it before handing over",),
              ("`review.md`, Minimum reviews, and `builder.md`, Escalations.",)),
             (28, "docs/build/releasing.md", "## Cut a version",
              ("try the next enabled bot only when the current one is unavailable",
               "the first confirmed bot for one slot",),
-             ("choose the provider under [Review bots](../agents/review.md#review-bots)",
-              "[On the PR](../agents/review.md#on-the-pr).",)),
+             ("choose the provider under [Review bots](../agents/review-bots.md)",
+              "[On the PR](../agents/merge-summary.md#on-the-pr).",)),
             (59, "docs/build/generator.md", "# Generator command line",
              ("It leaves the confirmed values, which are the repository's own",),
              ("For changes to confirmed values, follow [Governance "
@@ -87,24 +87,24 @@ class RepositoryInstructions(unittest.TestCase):
              ("**Harness eligibility** follows [How to start](../../AGENTS.md#how-to-start).",)),
             (27, "docs/build/live-checks.md", "## Merge watch",
              ("when Copilot alone completed a bot review on fixed content or an instruction file",),
-             ("[Copilot code review](../agents/review.md#copilot-code-review) for the companion "
+             ("[Copilot code review](../agents/review-bots.md#copilot-code-review) for the companion "
               "Reviewer",
               "proof for the companion Reviewer.",)),
             (29, "docs/build/live-checks.md", "## Merge watch",
              ("At Initialize it reads the introduced record after a confirmed path 404",
               "reads the policy version, agent account and ordered bots from the squash commit's "
               "parent",),
-             ("[Review bots](../agents/review.md#review-bots) for enabled bot selection",
+             ("[Review bots](../agents/review-bots.md) for enabled bot selection",
               "[Merge watch module contract](../../.github/governance/merge_watch.py) covers "
               "historical record resolution",)),
             (49, "docs/build/live-checks.md", "## Owner permission verification",
              ("The current gate still uses shared GitHub Actions App 15368",),
              ("For effective rules and recovery, follow [Checks "
-              "first](../agents/review.md#checks-first).",)),
+              "first](../agents/merge-summary.md#checks-first).",)),
             (50, "docs/build/live-checks.md", "## Merge watch",
              ("Read back all 40 head digits on each v5 probe",),
              ("Read back each v5 probe's summary title and check it against "
-              "[On the PR](../agents/review.md#on-the-pr).",
+              "[On the PR](../agents/merge-summary.md#on-the-pr).",
               "suite check the transition under the [module "
               "contract](../../.github/governance/merge_watch.py).",)),
             (52, "docs/build/live-checks.md", "## Merge watch",
@@ -126,7 +126,7 @@ class RepositoryInstructions(unittest.TestCase):
               "contract](../../.github/governance/merge_watch.py).",)),
             (71, "docs/build/live-checks.md", "## The gate's live check",
              ("30 minutes for the Codex review bot, 15 for Copilot",),
-             ("[Review bots](../agents/review.md#review-bots) for provider request steps, wait "
+             ("[Review bots](../agents/review-bots.md) for provider request steps, wait "
               "durations and the ordinary PR retry policy.",)),
             (43, "docs/build/testing.md", "## Parsers",
              ("requires the historical record to be a regular file in the parent tree",
@@ -210,7 +210,7 @@ class RepositoryInstructions(unittest.TestCase):
             "Changes to those files alone need neither of the last two rows.",
             "[ADR 0030](docs/adr/0030-no-model-scenarios-releases-checked-by-real-runs.md)",
             "Prior candidate runs are historical evidence, not final-head passes.",
-            "Record checks under `review.md`, Evidence comment.",
+            "Record checks under `builder.md`, Evidence comment.",
             "Offline checks and after-merge smoke remain required.",
             "The Builder runs the live checks, posts results naming the commit they ran on, and reruns them "
             "after a later push that touches the second or third row.",
