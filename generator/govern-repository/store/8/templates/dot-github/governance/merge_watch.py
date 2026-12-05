@@ -101,8 +101,10 @@ If open miss records cannot be established, it exits 1 without posting records f
 Copilot requires a submitted review and a successful check tied to its dynamic Actions
 workflow, same head, job and check suite. A matching open miss issue must identify the miss
 in its title and six opening fields. Exact observations deduplicate a rerun. For a revert,
-the same observation still matches when either record lacks the reverted PR number. A genuine open
-red-default-branch record covers a continuing red branch. If its run or attempt cannot be
+the same observation still matches when either record lacks the reverted PR number. A missing-review
+record on the same PR and merged head covers a subset of its missing kinds when the declarations
+agree or the new tier is indeterminate. Newly proved missing kinds still open a record. A genuine
+open red-default-branch record covers a continuing red branch. If its run or attempt cannot be
 verified, report INCOMPLETE and withhold a new red record. Two runs at once
 can each read no open record, so two workflows failing together may open two
 `red-default-branch` records: a concurrency group would cancel a pending run and lose its
@@ -326,6 +328,18 @@ def _record_key(title, body):
     return kind, category, merged, observed
 
 
+def _review_gaps(observed):
+    match = re.fullmatch(
+        r"Merged head ([0-9a-f]{40}), (declared (?:low|medium|high|no readable tier .+, judged at high)"
+        r"|risk tier indeterminate), lacks: ([a-z0-9-]+(?:, [a-z0-9-]+)*)\.", observed)
+    if match:
+        head, declaration, missing = match.groups()
+        kinds = set(missing.split(", "))
+        if kinds.issubset(KINDS + (MERGE_SUMMARY,)):
+            return head, declaration, kinds
+    return None
+
+
 def _already_open(rec, open_records):
     key = _record_key(rec["title"], rec["body"])
     if key is None:
@@ -333,13 +347,26 @@ def _already_open(rec, open_records):
     if key in open_records:
         return True
     kind, category, merged, observed = key
-    if (kind, category) != ("escape", "revert"):
-        return False
-    # The observation identifies the reverting PR, its squash and the reverted
-    # commit. Either replay can lack the optional attribution to the reverted PR.
-    return any((open_kind, open_category, text) == (kind, category, observed)
-               and "none" in (merged, open_pr)
-               for open_kind, open_category, open_pr, text in open_records)
+    if (kind, category) == ("escape", "revert"):
+        # The observation identifies the reverting PR, its squash and the reverted
+        # commit. Either replay can lack the optional attribution to the reverted PR.
+        return any((open_kind, open_category, text) == (kind, category, observed)
+                   and "none" in (merged, open_pr)
+                   for open_kind, open_category, open_pr, text in open_records)
+    if (kind, category) == ("process miss", "missing-review"):
+        gaps = _review_gaps(observed)
+        if gaps:
+            head, declaration, kinds = gaps
+            for open_kind, open_category, open_pr, text in open_records:
+                if (open_kind, open_category, open_pr) != (kind, category, merged):
+                    continue
+                prior = _review_gaps(text)
+                if prior:
+                    old_head, old_declaration, old_kinds = prior
+                    if (head == old_head and declaration in (old_declaration, "risk tier indeterminate")
+                            and kinds <= old_kinds):
+                        return True
+    return False
 
 
 def _open_records(read, repository, problems):

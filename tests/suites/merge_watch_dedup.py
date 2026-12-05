@@ -110,6 +110,31 @@ def push_cases():
                                       body=attributed["body"].replace("Merged PR: #37", "Merged PR: none"))]
     yield "repeat squash after attribution recovers", case, 1
 
+    # A failed evidence read can narrow a missing-review observation. Register
+    # the full readable record, then sweep both the bot and Reviewer reads.
+    pr["body"] = pr["body"].replace("Risk: low", "Risk: high")
+    api[f"{prefix}/pulls/{number}/merge-description"] = merged_pr_snapshot(pr)
+    api[f"{prefix}/commits/{head}/statuses"] = []
+    api[f"{prefix}/pulls/{number}/reviews"] = []
+    full = dict(records[1], body=records[1]["body"].replace(
+        "declared low, lacks: merge-summary", "declared high, lacks: bot-1, reviewer, merge-summary"))
+    api[open_record_list(case)] = [attributed, full]
+    yield "repeat high squash with multiple missing reviews", case, 0
+    # If a later run can establish another missing kind, the older subset
+    # alone cannot account for the full observation.
+    subset = dict(full, body=full["body"].replace("bot-1, reviewer, ", ""))
+    api[open_record_list(case)] = [attributed, subset]
+    yield "newly proven review kinds", case, 1
+
+    for other in (
+        dict(full, title=full["title"].replace(f"#{number}", "#17"),
+             body=full["body"].replace(f"Merged PR: #{number}", "Merged PR: #17")),
+        dict(full, body=full["body"].replace(head, "f" * 40)),
+        dict(full, body=full["body"].replace("declared high", "declared medium")),
+    ):
+        api[open_record_list(case)] = [attributed, other]
+        yield "different PR, head or known declaration: " + other["body"].splitlines()[3], case, 1
+
     case = case_file("cases/push-without-pr.json")
     case["github"][OPEN] = [dict(case["expected"][0], labels=["miss"])]
     yield "repeat direct push", case, 0
