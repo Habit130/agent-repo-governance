@@ -93,13 +93,11 @@ class VersionSevenProductSmoke(VersionThreeRendered):
         self.assertNotIn("when none exists, predetermine an executable local smoke",
                          flat(self.text("docs/agents/planner.md")))
 
-    def test_first_initialize_explains_the_version_boundary_for_owner_handover(self):
+    def test_first_initialize_explains_the_smoke_outcomes_for_owner_handover(self):
         steps = Section("README.md", "### 第一次 Initialize").read(support.read_text(REPOSITORY_README))
-        released, _, v7 = steps.partition("从 version 7 起")
-        self.assertIn("Install 带来已发布的 version", released)
-        self.assertIn("合并后的 product smoke 通过后", released)
-        self.assertIn("在实际的 squash commit 上复查", v7)
-        self.assertIn("product smoke 通过，或复查确认仍然不适用，Builder 才交给 habit 运行 owner script 的命令", v7)
+        self.assertIn("如果仓库没有可运行的产品，且 Initialize 也没有新增产品", steps)
+        self.assertIn("在实际的 squash commit 上复查", steps)
+        self.assertIn("product smoke 通过，或复查确认仍然不适用，Builder 才交给 habit 运行 owner script 的命令", steps)
 
     def test_runnable_product_is_judged_from_repository_contents(self):
         self.assert_clauses("after-merge", "# After merge", (

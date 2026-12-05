@@ -2,7 +2,6 @@
 """Read-only gate judgment for the Merge summary writer, from the verified default checkout."""
 
 import argparse
-import hashlib
 import json
 import re
 import subprocess
@@ -39,9 +38,8 @@ def snapshot(number, reviewed):
     author, body = pull["user"]["login"], pull["body"]
     if not gate.is_text(author) or (body is not None and not isinstance(body, str)):
         raise ValueError("PR author or body unreadable")
-    metadata = json.dumps([owner, author, body], ensure_ascii=True).encode("ascii")
     facts = dict(repository=repository, repository_id=repo["id"], pr=number, target=branch,
-                 base=base, head=head, metadata=hashlib.sha256(metadata).hexdigest())
+                 base=base, head=head, metadata=gate.metadata_digest(owner, author, body))
     return facts, owner, author, body
 
 
@@ -54,7 +52,7 @@ CHECKS_QUERY = """query($owner:String!, $repo:String!, $head:GitObjectID!, $pr:I
         pageInfo { hasNextPage endCursor }
         nodes {
           ... on CheckRun {
-            name status conclusion completedAt isRequired(pullRequestNumber:$pr)
+            id name status conclusion completedAt isRequired(pullRequestNumber:$pr)
             checkSuite { app { databaseId } commit { oid } workflowRun { event file { path } workflow { id } } }
           }
           ... on StatusContext { name:context state createdAt isRequired(pullRequestNumber:$pr) }
@@ -97,6 +95,7 @@ def check_required(facts):
     if not isinstance(pages, list) or not pages:
         raise ValueError("required checks unreadable")
     latest = {}
+    gate_checks = set()
     for index, page in enumerate(pages):
         commit = page["data"]["repository"]["object"]
         if page.get("errors") or commit["oid"] != facts["head"]:
@@ -109,6 +108,8 @@ def check_required(facts):
                 raise ValueError("required check attribution unreadable")
             if row["isRequired"]:
                 producer, order, passed = check_result(row, facts["head"])
+                if passed and producer[0] == gate.CHECK and producer[-1] is True:
+                    gate_checks.add(row["id"])
                 if producer not in latest or order > latest[producer][0]:
                     latest[producer] = order, passed
                 elif order == latest[producer][0] and not passed:
@@ -122,6 +123,77 @@ def check_required(facts):
             required.discard(producer[0])
     if required:
         raise ValueError("missing required check: " + ", ".join(sorted(required)))
+    return gate_checks
+
+
+def latest_gate(facts):
+    """Include queued runs (which can have no check yet) and disambiguate PRs sharing a head."""
+    head, number = facts["head"], facts["pr"]
+    workflow = gate.GATE_WORKFLOW.rsplit("/", 1)[-1]
+    path = (f"repos/{REPOSITORY}/actions/workflows/{workflow}/runs"
+            f"?event={gate.GATE_EVENT}&head_sha={head}&per_page=100")
+    runs = {}
+    page = 1
+    while True:
+        response = read(f"{path}&page={page}")
+        rows, count = response["workflow_runs"], response["total_count"]
+        if not isinstance(rows, list) or type(count) is not int or count < 0:
+            raise ValueError("unreadable gate run history")
+        for row in rows:
+            if (not gate.is_gate_workflow(row["path"], row["event"]) or row["head_sha"] != head
+                    or type(row["id"]) is not int or row["id"] <= 0 or row["id"] in runs):
+                raise ValueError("inconsistent gate run history")
+            runs[row["id"]] = row
+        if len(runs) == count:
+            break
+        if len(rows) != 100 or len(runs) > count or page >= 10:
+            raise ValueError("incomplete gate run history for the reviewed head")
+        page += 1
+    matches = [r for r in runs.values() if r["display_title"] == f"Gate PR {number}"]
+    if not matches or any(type(r["run_number"]) is not int or r["run_number"] <= 0 for r in matches):
+        raise ValueError("no identifiable gate run for this PR and head; request a fresh gate event")
+    if len({r["run_number"] for r in matches}) != len(matches):
+        raise ValueError("ambiguous gate run order")
+    run = max(matches, key=lambda r: r["run_number"])
+    if (run["status"] != "completed" or run["conclusion"] != "success"
+            or type(run["run_attempt"]) is not int or run["run_attempt"] < 1
+            or type(run["check_suite_id"]) is not int or run["check_suite_id"] <= 0):
+        raise ValueError("latest gate run or attempt has not completed successfully")
+    return run["id"], run["run_attempt"], run["check_suite_id"]
+
+
+def verify_gate_job(facts, required_check_ids, run_id, attempt, suite_id):
+    actions = f"repos/{REPOSITORY}/actions"
+    jobs = read(f"{actions}/runs/{run_id}/attempts/{attempt}/jobs?per_page=100")
+    if jobs["total_count"] != 1 or len(jobs["jobs"]) != 1:
+        raise ValueError("expected one native gate job")
+    job, = jobs["jobs"]
+    if (job["run_id"] != run_id or job["run_attempt"] != attempt or job["head_sha"] != facts["head"]
+            or job["name"] != gate.CHECK or job["status"] != "completed" or job["conclusion"] != "success"
+            or type(job["id"]) is not int or job["id"] <= 0):
+        raise ValueError("required check does not identify the successful native gate job and attempt")
+    # The job and the Checks API own separate identifiers. Follow only this
+    # repository's check-run link, and join the REST CheckRun to GraphQL by node ID.
+    path = f"repos/{REPOSITORY}/check-runs"
+    link = re.fullmatch(re.escape("https://api.github.com/" + path) + r"/([1-9][0-9]*)",
+                        job["check_run_url"], re.IGNORECASE)
+    if not link:
+        raise ValueError("native job does not link to a check in this repository")
+    check = read(path + "/" + link[1])
+    if (check["id"] != int(link[1]) or check["node_id"] not in required_check_ids
+            or check["check_suite"]["id"] != suite_id or check["head_sha"] != facts["head"]
+            or check["name"] != gate.CHECK or check["status"] != "completed" or check["conclusion"] != "success"):
+        raise ValueError("required check differs from the gate job's linked check run")
+    log = subprocess.run(["gh", "api", "--allow-escape-sequences", f"{actions}/jobs/{job['id']}/logs"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if log.returncode:
+        raise ValueError("native gate job log unavailable")
+    # GitHub prefixes each job log line with an ISO timestamp. Only the digest is evidence.
+    proofs = re.findall(rb"(?m)^\d{4}-\d\d-\d\dT[0-9:.]+Z Gate receipt ([0-9a-f]{64})\r?$", log.stdout)
+    expected = gate.receipt_digest(REPOSITORY, facts["pr"], facts["target"], facts["head"],
+                                   facts["metadata"], run_id, attempt)
+    if proofs != [expected.encode("ascii")]:
+        raise ValueError("native gate receipt missing, ambiguous or stale for current PR inputs and policy")
 
 
 def run(args):
@@ -154,9 +226,11 @@ def run(args):
     if args.mode == "confirm":
         if sys.stdin.read().strip() != receipt:
             raise ValueError("recorded passing receipt missing or changed; evaluate again")
-        check_required(facts)
+        gate_ids = check_required(facts)
+        latest = latest_gate(facts)
+        verify_gate_job(facts, gate_ids, *latest)
         current, _, _, _ = snapshot(args.number, args.reviewed)
-        if current != facts:
+        if current != facts or latest_gate(facts) != latest:
             raise ValueError("inputs changed during confirmation; evaluate again")
     print(receipt)
 

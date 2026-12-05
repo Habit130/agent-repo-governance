@@ -44,7 +44,9 @@ from test_materialized_version_five import (
 from test_materialized_version_six import DraftConditionTable, DraftPolicyGate, VersionSixPolicy
 from test_materialized_version_six_antigravity import VersionSixAntigravityApp
 from test_materialized_version_six_checks import DraftProtectionAudit, VersionSixProtectionAudit
-from test_materialized_version_six_handoff import DraftHandoffRecheck, VersionSixHandoffRecheck
+from test_materialized_version_six_handoff import (
+    DraftGateReceipt, DraftHandoffRecheck, VersionSevenGateReceipt, VersionSixHandoffRecheck,
+)
 from test_materialized_version_six_retro import VersionSixPlannerPolicy
 from test_materialized_version_six_marks import VersionSixSessionMarkNotice
 from test_materialized_version_seven_homes import VersionSevenRuleHomes

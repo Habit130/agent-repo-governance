@@ -1011,6 +1011,30 @@ class GateProbes(ProbeCase):
         self.assertIn("event pull_request_target, run 1, posted check run 11",
                       trigger["the gate's pull_request_target run completed on the head under the policy and posted its result there"])
 
+    def test_native_gate_verifies_its_own_suite_and_receipt_after_a_body_edit(self):
+        self.with_github(sandbox_now(self.path("gh.json")))
+        setup = gate_setup()
+        for pull in setup["pulls"].values():
+            for stage in pull["stages"]:
+                run = stage["run"]
+                run.update(posted=None, suite=run["id"], title=f"Gate PR {pull['number']}",
+                           receipts=["a" * 64] if run["conclusion"] == "success" else [])
+                run["job"]["suite"] = run["id"]
+                run["all_checks_read"] = True
+                run["successes"] = [[run["job"]["id"], run["id"]]] if run["conclusion"] == "success" else []
+        context = self.gate_context(setup=setup)
+        context.version = 7
+        for probe in ("gate-trigger", "gate-reruns"):
+            self.assertEqual(self.failed(self.results(probe, context)), [])
+        fixed = setup["pulls"]["edit"]["stages"][-1]["run"]
+        fixed["successes"].append([999, 1000])
+        context.remember("gate_setup", setup)
+        self.assertTrue(self.failed(self.results("gate-reruns", context)))
+        fixed["successes"].pop()
+        fixed["job"]["suite"] += 100
+        context.remember("gate_setup", setup)
+        self.assertTrue(self.failed(self.results("gate-reruns", context)))
+
     def test_an_agent_status_github_counted_fails_the_source_probe(self):
         self.with_github(sandbox_now(self.path("gh.json")))
         counted = gate_attempts(push=("Changes must be made through a pull request.", "Cannot update this protected ref."))
@@ -2411,8 +2435,8 @@ class EndToEndCommands(support.TempDirCase):
         self.assertIn("--head", created[0]["args"])
         self.assertEqual(created[0]["args"][created[0]["args"].index("--head") + 1], name)
         self.assertIn("\nRisk: high — ", created[0]["body"])
-        self.assertIn("so that version 6's end-to-end run starts an Initialize", created[0]["body"])
-        self.assertIn("Version 6's cut uses one review bot slot. habit confirms the enabled list during Initialize.", out)
+        self.assertIn("so that version 7's end-to-end run starts an Initialize", created[0]["body"])
+        self.assertIn("Version 7's cut uses one review bot slot. habit confirms the enabled list during Initialize.", out)
         self.assertNotIn("whose review bots are", out)
         self.assertNotIn("Bugbot", out + created[0]["body"])
         self.assertIn("ghm pr merge 31 --repo %s --admin --squash --match-head-commit %s" % (PUBLIC, head), out)
@@ -2473,8 +2497,8 @@ class EndToEndCommands(support.TempDirCase):
         self.assertEqual(support.git(state["checkout"], "remote", "get-url", "origin").strip(), self.remote)
         self.assertIn(live.start_command(state["checkout"], state["plugin"]), out)
         self.assertIn("Type /cut:govern-repository, never the bare /govern-repository", out)
-        self.assertEqual((state["version"], state["review_bots"]), (6, ["codex", "copilot"]))
-        self.assertIn("the run is version 6's Initialize", out)
+        self.assertEqual((state["version"], state["review_bots"]), (7, ["codex", "copilot"]))
+        self.assertIn("the run is version 7's Initialize", out)
         self.assertIn("one completed review bot slot on the head", out)
         self.assertIn("request the first bot in the order you confirmed", out)
         self.assertIn("try the next enabled bot only if the Builder says the current bot is unavailable", out)
@@ -2543,7 +2567,7 @@ class EndToEndCommands(support.TempDirCase):
     def test_the_cut_reads_the_highest_released_version_and_its_review_bots(self):
         store = self.path("store")
         shutil.copytree(support.REAL_STORE, store)
-        self.assertEqual(live.cut_of(store), (6, ["codex", "copilot"]))
+        self.assertEqual(live.cut_of(store), (7, ["codex", "copilot"]))
         self.assertEqual(live.review_bot_names(["copilot"]), "Copilot code review")
         os.remove(os.path.join(store, "3", "change-note.md"))
         for version in os.listdir(store):

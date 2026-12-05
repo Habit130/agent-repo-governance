@@ -60,6 +60,16 @@ class ReviewCase:
         self.comments.append(row)
         return row
 
+    def unedited_boundary_comment(self, author, body):
+        node = "IC_boundary" + str(len(self.comments))
+        time = self.pr["merged_at"]
+        row = self.comment(author, body)
+        row.update(created_at=time, updated_at=time, node_id=node)
+        history = {"id": node, "body": body, "createdAt": time, "lastEditedAt": None,
+                   "repository": {"nameWithOwner": self.repo}, "userContentEdits": {"totalCount": 0}}
+        self.api[f"repos/{self.repo}/issues/comments/{node}/edit-history"] = {"data": {"node": history}}
+        return row, history
+
     def waiver(self, item):
         return self.comment(self.owner, f"Waiver: {item} at {self.head} — fixture approval")
 
@@ -100,6 +110,159 @@ class ReviewGrammarCases:
         for version in parsers.TEMPLATES.versions():
             if version >= 5:
                 yield version, self.load_watch(version)
+
+    def test_evidence_before_at_and_after_the_merge_second(self):
+        # Same recording, identity and declaration throughout. Only the witnessed time changes.
+        fixture = json.loads((FIXTURE.parents[1] / "v7/evidence-order.json").read_text())
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for field in ("created_at", "updated_at", "submitted_at", "completed_at", "status"):
+                for example in fixture["cases"]:
+                    with self.subTest(version=version, field=field, time=example["time"]):
+                        case = ReviewCase(version, "high")
+                        case.declare(items(watch, "high"))
+                        witnesses = {"created_at": case.summary, "updated_at": case.summary,
+                                     "submitted_at": case.reviews[0], "completed_at": case.checks[0],
+                                     "status": case.statuses[0]}
+                        key = "created_at" if field == "status" else field
+                        self.assertEqual(case.pr["merged_at"], fixture["merged_at"])
+                        time = example["time"]
+                        witnesses[field][key] = time
+                        if field == "created_at":
+                            case.summary["updated_at"] = time
+                        problems = []
+                        records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+                        expected = example["edit" if field == "updated_at" else "creation"]
+                        if expected == "incomplete":
+                            self.assertTrue(problems)
+                            self.assertEqual(records, [])
+                        elif expected == "present":
+                            self.assertEqual((problems, records), ([], []))
+                        else:
+                            self.assertFalse(problems)
+                            self.assertEqual(len(records), 1)
+
+    def test_equal_time_does_not_displace_independent_bot_evidence(self):
+        for version, watch in self.versions():
+            if version >= 7:
+                case = ReviewCase(version, "high")
+                case.declare(items(watch, "high"))
+                case.reviews.insert(0, dict(case.reviews[0], submitted_at=case.pr["merged_at"]))
+                case.check(self, watch)
+
+    def test_equal_time_waiver_leaves_separately_missing_evidence_provable(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            case = ReviewCase(version, "high")
+            case.declare(items(watch, "high", {"reviewer": "waived"}))
+            case.statuses.clear()
+            case.reviews.clear()
+            waiver = case.waiver("reviewer")
+            waiver.update(created_at=case.pr["merged_at"], updated_at=case.pr["merged_at"])
+            problems = ["earlier audit read was incomplete"]
+            records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+            self.assertTrue(any("#54 reviewer:" in item for item in problems), problems)
+            self.assertEqual(len(records), 1)
+            self.assertIn("lacks: bot-1.", records[0]["body"])
+            case.waiver("reviewer")
+            case.check(self, watch, missing=("bot-1",))
+
+    def test_equal_time_status_that_cannot_change_the_outcome_is_conclusive(self):
+        for version, watch in self.versions():
+            if version >= 7:
+                for state in ("success", "failure"):
+                    case = ReviewCase(version, "high")
+                    case.declare(items(watch, "high"))
+                    case.statuses[0]["state"] = state
+                    case.statuses.insert(0, dict(case.statuses[0], created_at=case.pr["merged_at"]))
+                    case.check(self, watch, missing=() if state == "success" else ("reviewer",))
+                case.checks[0]["completed_at"] = case.pr["merged_at"]
+                run = next(v for k, v in case.api.items() if "/actions/runs/" in k)
+                run["path"] = "another workflow"
+                case.check(self, watch, missing=("bot-1", "reviewer"))
+
+    def test_proven_unedited_equal_time_comments_are_filtered_by_text_and_head(self):
+        for version, watch in self.versions():
+            if version >= 7:
+                case = ReviewCase(version, "high")
+                case.declare(items(watch, "high", {"reviewer": "waived"}))
+                case.statuses.clear()
+                case.unedited_boundary_comment(case.summary["user"]["login"], "Deployment notes")
+                _, history = case.unedited_boundary_comment(case.owner, "Waiver: reviewer at " + "f" * 40 + " — other PR")
+                case.check(self, watch, missing=("reviewer",))
+                # If the owner edited the text in the merge second, the former
+                # body could have waived this head. Current text cannot settle it.
+                history.update(lastEditedAt=case.pr["merged_at"], userContentEdits={"totalCount": 1})
+                problems = []
+                self.assertEqual(watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems), [])
+                self.assertTrue(problems)
+
+    def test_equal_time_equivalent_summaries_keep_proved_misses_under_each_base_policy(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for base in (3, 4, 7):
+                with self.subTest(template=version, base=base):
+                    case = ReviewCase(base, "high")
+                    case.declare(items(watch, "high"), decision="yes",
+                                 title_head=case.head if base >= 5 else case.head[:7])
+                    case.statuses.clear()
+                    missing = ("reviewer",) if base < 5 else ("reviewer", "security", "merge-summary")
+                    case.check(self, watch, missing=missing)
+                    header, reviews, decision = case.summary["body"].splitlines()
+                    if base < 4:
+                        reviews = "Required reviews: historical provider"
+                    if base < 5:
+                        decision = "This legacy base does not read this line."
+                    text = "\n".join((header + "\t", reviews + "  ", decision + "\t", "Other details."))
+                    row, history = case.unedited_boundary_comment(case.summary["user"]["login"], text)
+                    problems = []
+                    case.check(self, watch, missing=missing)
+                    if base >= 5:
+                        # Changing applicability really could remove the security miss.
+                        row["body"] = text.replace("Security review applies: yes", "Security review applies: no")
+                        history["body"] = row["body"]
+                        records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+                        self.assertTrue(problems)
+                        self.assertNotIn("security", str(records))
+
+    def test_possible_declarations_keep_misses_shared_by_the_actual_historical_judgments(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for base in (4, 5, 7):
+                case = ReviewCase(base, "high")
+                case.declare(items(watch, "high", {"self-verification": "waived"}), decision="no",
+                             title_head=case.head if base >= 5 else case.head[:7])
+                author = case.summary["user"]["login"]
+                header, reviews, security = case.summary["body"].splitlines()
+                row, history = case.unedited_boundary_comment(author, "\n".join((header, reviews + ", security=clear", security)))
+                with self.subTest(template=version, base=base):
+                    case.check(self, watch, missing=("self-verification",))
+                    # A missing owner waiver for security changes only that kind. The
+                    # self-verification miss is proved under either possible summary.
+                    row["body"] = history["body"] = row["body"].replace("security=clear", "security=waived")
+                    problems = []
+                    records = watch.decide("push", case.event, "CheckoutAccount", case.read, problems=problems)
+                    self.assertTrue(problems)
+                    self.assertEqual(len(records), 1)
+                    self.assertIn("lacks: self-verification.", records[0]["body"])
+
+    def test_legacy_required_review_prefix_keeps_its_significant_space(self):
+        for version, watch in self.versions():
+            if version < 7:
+                continue
+            for base in (1, 2, 3):
+                case = ReviewCase(base, "low")
+                if base < 3:
+                    case.order(None)
+                title = f"## Merge summary: low at {case.head[:7]}"
+                # The transition audit for these bases checks the literal prefix only.
+                for reviews, missing in (("Required reviews: ", ()), ("Required reviews:", ("merge-summary",))):
+                    case.summary["body"] = title + "\n" + reviews
+                    case.check(self, watch, missing=missing)
 
     def test_title_and_required_kinds(self):
         for version, watch in self.versions():
@@ -578,8 +741,10 @@ class ReviewGrammarCases:
                 self.assertIn("fetch-depth: 0", gate)
                 self.assertNotIn("ref:", gate.split("steps:", 1)[1])
                 self.assertEqual(gate.count("permissions:"), 1)
-                self.assertEqual(section(gate, "permissions").splitlines(),
-                                 ["  contents: read", "  pull-requests: read", "  checks: write"])
+                gate_permissions = ["  contents: read", "  pull-requests: read"]
+                if version < 7:
+                    gate_permissions.append("  checks: write")
+                self.assertEqual(section(gate, "permissions").splitlines(), gate_permissions)
                 audit_events = section(audit, "on")
                 self.assertEqual(audit_events, "  push:\n    branches:\n      - @@default_branch@@\n  workflow_run:\n"
                                  "    types: [completed]\n    branches:\n      - @@default_branch@@\n    workflows:\n"

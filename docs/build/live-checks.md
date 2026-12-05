@@ -88,7 +88,8 @@ and v5 follow-on in the offline `merge-watch` suite check the transition under t
 On incomplete evidence the workflow prints `INCOMPLETE`, posts independently supported
 miss records and exits 1.
 
-For **version 6**, prepare the same three public-sandbox probes with `--version 6`. The
+For **version 6 and later**, prepare the same three public-sandbox probes with the version
+under test (for the v7 cut, `--version 7`). The
 planted high-risk miss must name the probe's head, its declared tier and the missing
 `reviewer, merge-summary` in the squash commit's push run. This exercises the workflow
 token's read of the merge-time PR description. An `INCOMPLETE` line identifies
@@ -246,6 +247,15 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
   the check fails with one line advising a rerun, on the event's head. The check's title
   names the declared tier (`Passed: declared <tier>`, `Passed: a pure revert, declared
   <tier>`, `Failed: <n> rule(s), declared <tier>` or `Failed: <n> rule(s), no valid Risk: line`).
+- **From version 7**, the native gate job alone supplies the required check. On the successful replacement
+  after a same-head body edit, verify the native job, suite and receipt, then inspect the independent
+  ruleset result below. Run the rendered Merge summary's read-only judge and confirm commands on that
+  probe PR and its final head from a fresh verified clone of the sandbox default branch. Record both
+  outcomes on the cutting PR. After collecting the probe outcomes, save the passing receipt. Make a
+  benign clarification to that probe PR's body, preserving its Risk declaration and head. The old
+  receipt must hold handoff. Once the replacement run passes, judge and confirm again from a fresh
+  verified clone and record the new receipt and run/attempt. Only the native job may account for
+  the first passing required check in the earlier probe. The sandbox Initialize has no gate run.
 - **Two steps after habit's merge and owner-script run:** habit runs `gate-rulesets`' one
   command, which sets the check up as the agent account and then makes the attempts; then
   `live.py probe --post` judges. No agent step comes between `prepare` and habit's command.

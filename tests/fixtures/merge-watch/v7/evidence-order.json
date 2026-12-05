@@ -1,0 +1,21 @@
+{
+  "source_issue": 427,
+  "merged_at": "2026-11-10T09:45:00Z",
+  "cases": [
+    {
+      "time": "2026-11-10T09:44:59Z",
+      "creation": "present",
+      "edit": "present"
+    },
+    {
+      "time": "2026-11-10T09:45:00Z",
+      "creation": "incomplete",
+      "edit": "incomplete"
+    },
+    {
+      "time": "2026-11-10T09:45:01Z",
+      "creation": "absent",
+      "edit": "incomplete"
+    }
+  ]
+}

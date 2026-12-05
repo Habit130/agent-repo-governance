@@ -5,7 +5,7 @@
 ## Checks first
 
 On the head the summary names, perform the history and issue checks in [Rerun-only passes](review.md#rerun-only-passes)
-and link each cause's open issue in the summary. For an affected PR, obtain the receipt
+and link each cause's open issue in the summary. Except at Initialize, obtain the receipt
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
 1. Verify each required review and each listed extra review is clear on this head. Accept a Reviewer substitute only for an eligible medium bot slot ([Review bots](review-bots.md)), or habit's waiver of an eligible required review for this head ([Waivers](review.md#waivers)). For any bot declared complete, verify the named provider's completion on this head and its position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
@@ -64,7 +64,7 @@ Neither copy includes paths, line numbers, diffs or snippets.
 
 ## The merge handoff
 
-Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an unaffected PR go straight to the ordinary handoff. On Initialize follow [Checks first](#checks-first), item 4. Judge an Upgrade under its base policy.
+Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an ordinary PR also run judge and confirm before handing over the pinned command. On Initialize follow [Checks first](#checks-first), item 4. Judge an Upgrade under its base policy.
 
 Use the PR number and full reviewed SHA in both commands. Verify a fresh temporary default-branch clone against the remote before running its helper. Stop on any failed command.
 
@@ -86,7 +86,7 @@ cd '<clone-path>' &&
   python3 .github/governance/handoff_recheck.py confirm '<pr-number>' '<reviewed-head>' < ../receipt
 ```
 
-Hand over only on successful confirmation matching the recorded receipt. Hold on failure, unreadable evidence or changed input. When eligible repeat from a fresh clone and update the evidence. The receipt records the last observation. The branch or PR can still change.
+Hand over only on successful confirmation matching the recorded receipt. Confirm checks the latest native gate job for this PR, head, inputs and policy. Hold on failure, unreadable evidence or changed input. If the gate evidence predates this policy or its log expired, obtain a fresh gate run on the current PR. When eligible repeat from a fresh clone and update the evidence. The receipt records the last observation. The branch or PR can still change.
 
 After the summary give the writer's final terminal handoff (`handoff.md`). Its first line is the summary verdict.
 

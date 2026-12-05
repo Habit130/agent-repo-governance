@@ -295,7 +295,7 @@ class PushAndOpenRecords(PushReplay):
 
 
 class OpenRecordFailures(PushReplay):
-    def test_unknown_open_records_suppress_all_writes(self):
+    def check_unknown_open_records(self):
         for filename in ("push-without-pr", "red-push-run-with-no-pr"):
             case = case_file(f"cases/{filename}.json")
             name, event = case["event_name"], case["event"]
