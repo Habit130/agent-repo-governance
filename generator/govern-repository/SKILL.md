@@ -64,9 +64,11 @@ in English and no code, diffs or paths. It names its sender and target.
 5. **Product smoke.** Initialize uses the version it will render, including when the record
    does not parse. Upgrade and Repair use the version already adopted on the default branch.
    Before rendering under version 7 or later, apply Product smoke in
-   `store/<version>/templates/docs/agents/after-merge.md`
-   beside this skill to the confirmation, including an Upgrade that could become high.
+   `store/<version>/templates/docs/agents/after-merge.md` beside this skill.
    For an earlier policy use [Policies before version 7](conditional.md#policies-before-version-7).
+   Under every policy, prepare the smoke item for a high run or an Upgrade that could become
+   high. If neither a smoke nor “not applicable” is available, say what is missing in the
+   confirmation.
    Only Initialize may try a proposed smoke before habit answers, in a temporary worktree.
    Try it only if local, permitted, credential-free, and free of publishing, deployment and
    production-resource access. If untried, say so. At Upgrade and Repair, propose it using
@@ -148,15 +150,17 @@ Send one plain message, never a question tool, then end the turn and wait for ha
   they mean here; confirmed values the new version newly needs, such as the enabled review
   bots when its manifest lists `review_bots` and the record holds none; each generated file
   the new version's manifest `retired`, which rendering removes, with any step that leaves
-  to habit; repository-owned content that conflicts with the new fixed rules, Antigravity's files
-  included; any ruleset or required-check change, applied after merge; the Upgrade’s smoke item from Facts; and anything
-  unverified. The Upgrade's own PR is reviewed under the policy on the default branch, the
+  to habit; repository-owned content that conflicts with the new fixed rules, including
+  [Antigravity files and rules manifests](conditional.md#antigravity-files-and-rules-manifests)
+  when found; any ruleset or required-check change, applied after merge; the Upgrade’s smoke
+  item from Facts; and anything unverified. The Upgrade's own PR is reviewed under the policy on the default branch, the
   old version's; the new version's rules bind from the first PR after it merges. The new
   version's Merge watch may leave that PR's old review bots unjudged, so its Reviewer checks
   them before the merge. Under policies before version 7, apply
   [Policies before version 7](conditional.md#policies-before-version-7).
 - **Repair with drift** holds only the drift found, how it is restored, the smoke item from Facts,
-  any Antigravity file found (listed, left as it is), and anything unverified.
+  any [Antigravity files and rules manifests](conditional.md#antigravity-files-and-rules-manifests)
+  found (listed, left as they are), and anything unverified.
 
 When the policy permits “not applicable” and the contents support it, give that finding and
 its basis in place of a smoke in Initialize item 2 (including a rebuilt record), at Repair,
@@ -228,7 +232,8 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    <branch> --confirmed <file>`. Confirmed JSON shape:
    `{"sensitive_paths": [], "required_checks": [], "review_bots": []}`. Fill the lists with
    habit's confirmed values. Include review bots only when the version's manifest lists them,
-   in habit's order. Upgrade retains confirmed values habit didn't change.
+   in habit's order. Never invent the review bot list. Upgrade retains confirmed values habit
+   didn't change.
    For `drift.markers`, first run `<entry> mend-markers --worktree <worktree>` and quote each
    `dropped` line in a comment on the issue.
    Remove a target first only where a version path holds another file, never a mixed file

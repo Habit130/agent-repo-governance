@@ -4,7 +4,7 @@
 
 Antigravity's own files follow the `removed` rule too, so its sessions read `AGENTS.md`'s
 policy. In every step, `_agents/` follows `.agents/` and `_agent/` follows `.agent/`.
-Apply the byte-identity check to every Antigravity file, including each file a
+Apply the reader's byte-identity check to every Antigravity file, including each file a
 `rules.json` selects. Name a failing file by location only. If the root `.gemini/config.json`
 passes, list it with the folder its `personal_customization_dir` names and propose removing
 the config. Throughout the run, keep files inside the named personal folder in place.

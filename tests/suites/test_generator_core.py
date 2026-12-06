@@ -610,6 +610,7 @@ class SkillFiles(unittest.TestCase):
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, facts)
+        self.assertNotIn("If no executable smoke can be determined, stop before creating the ticket", facts)
         legacy = " ".join(Path(self.SKILL, "conditional.md").read_text().split())
         self.assertIn("After merge in `store/<version>/templates/docs/agents/builder.md`", legacy)
         self.assertIn("Only version 7 or later permits “not applicable”", legacy)
@@ -620,7 +621,8 @@ class SkillFiles(unittest.TestCase):
     def test_local_smoke_selection_and_trial_respect_the_mode_and_tier(self):
         facts = self.smoke_section("1. Facts")
         for clause in (
-            "to the confirmation, including an Upgrade that could become high",
+            "Under every policy, prepare the smoke item for a high run or an Upgrade that could become high. "
+            "If neither a smoke nor “not applicable” is available, say what is missing in the confirmation.",
             "Only Initialize may try a proposed smoke before habit answers, in a temporary worktree.",
             "Try it only if local, permitted, credential-free, and free of publishing, deployment and "
             "production-resource access. If untried, say so.",
@@ -715,6 +717,7 @@ class SkillFiles(unittest.TestCase):
         text = " ".join(support.read_text(os.path.join(self.SKILL, "SKILL.md")).split())
         writing = text.split("## 5. Writing", 1)[1]
         for rule in (
+            "Never invent the review bot list.",
             "For Antigravity files, Repair stops at the listing and Upgrade applies only confirmed changes.",
             "Move the repository's own skills, including those from `_agents/skills/`, to `.agents/skills/`, "
             "with a `.claude/skills/` link.",
@@ -733,6 +736,10 @@ class SkillFiles(unittest.TestCase):
                           skill.split("Sort every rule found in instructions", 1)[0])
             self.assertIn("(conditional.md#antigravity-files-and-rules-manifests)",
                           skill.split("Sort every rule found in instructions", 1)[0])
+        confirmation = self.smoke_section("3. The confirmation")
+        for mode in ("Upgrade", "Repair with drift"):
+            item = confirmation.split("- **" + mode + "**", 1)[1].split("- **", 1)[0]
+            self.assertIn("(conditional.md#antigravity-files-and-rules-manifests)", item, mode)
         for rule in (
             "In every step, `_agents/` follows `.agents/` and `_agent/` follows `.agent/`.",
             "If the root `.gemini/config.json` passes, list it with the folder its `personal_customization_dir` "
@@ -750,7 +757,7 @@ class SkillFiles(unittest.TestCase):
     def test_a_rules_manifest_carries_the_rules_of_the_files_it_names(self):
         text = " ".join(support.read_text(os.path.join(self.SKILL, "SKILL.md")).split())
         text += " " + " ".join(Path(self.SKILL, "conditional.md").read_text().split())
-        gate = ("Apply the byte-identity check to every Antigravity file, including each file a "
+        gate = ("Apply the reader's byte-identity check to every Antigravity file, including each file a "
                 "`rules.json` selects. Name a failing file by location only.")
         fails = ("On failure, name only the location, skip sorting and keep the file until habit decides.")
         for required in (gate, fails,
