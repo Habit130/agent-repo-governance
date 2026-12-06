@@ -4,6 +4,7 @@ import ast
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
+import html
 import io
 import posixpath
 import re
@@ -123,10 +124,7 @@ class Sections:
             end = next((pos for pos, depth, _ in headings[i + 1:] if depth <= level), len(lines))
             target = Target(title, start, end)
             self.targets[name(title)].append(target)
-            visible_title = title
-            for link in reversed(list(markdown_links(title, definitions))):
-                visible_title = visible_title[:link.start] + link.label + visible_title[link.end:]
-            slug = re.sub(r"[^\w -]", "", visible_title.lower()).replace(" ", "-")
+            slug = heading_slug(title, definitions)
             anchor = slug
             suffix = 0
             while anchor in self.anchors:
@@ -257,16 +255,42 @@ def markdown_links(text, definitions):
             yield MarkdownLink(start, end, label, href)
 
 
+# Comments and code spans can cross source lines. Keep positions for diagnostics.
+LITERAL = re.compile(r"<!--.*?(?:-->|\Z)|(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
+
+
+def markdown_prose(root, path, keep_code):
+    text = "\n".join(prose(path, (root / path).read_text(encoding="utf-8")))
+
+    def mask(match):
+        if keep_code and match[1]:
+            return match[0]
+        return re.sub(r"[^\n]", " ", match[0])
+
+    return LITERAL.sub(mask, text)
+
+
+def heading_slug(title, definitions):
+    for link in reversed(list(markdown_links(title, definitions))):
+        title = title[:link.start] + link.label + title[link.end:]
+    # Preserve underscores inside code or identifiers. Only paired emphasis
+    # delimiters around words disappear from the rendered heading.
+    parts = []
+    for span in re.split(r"((?<!`)(?:`+)[^`]+`+)", title):
+        if not span.startswith("`"):
+            span = re.sub(r"(?<![\w\\])(_{1,3})(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", span)
+            span = html.unescape(re.sub(r"</?[A-Za-z][^>]*>", "", span))
+        parts.append(span)
+    return re.sub(r"[^\w -]", "", "".join(parts).lower()).strip().replace(" ", "-")
+
+
 def overview_link_failures(root):
     """Check Markdown links from the repository overview and glossary, including same-page links."""
     root = root.resolve()
+    anchors = {}
     failures = []
     for source in ("README.md", "GLOSSARY.md"):
-        lines = prose(source, (root / source).read_text(encoding="utf-8"))
-        text = "\n".join(lines)
-        # Literal link examples in code spans are not navigation. Mask comments too, preserving line offsets.
-        text = re.sub(r"<!--.*?(?:-->|\Z)|(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)",
-                      lambda span: re.sub(r"[^\n]", " ", span[0]), text, flags=re.S)
+        text = markdown_prose(root, source, keep_code=False)
         for link in markdown_links(text, link_definitions(text.splitlines())):
             url = urlsplit(link.href.removeprefix("<").removesuffix(">"))
             path = re.sub(r"\\([^\w\s])", r"\1", unquote(url.path)) or source
@@ -274,12 +298,17 @@ def overview_link_failures(root):
                 continue
             target = (root / path.lstrip("/")).resolve()
             anchor = unquote(url.fragment)
-            if not target.is_relative_to(root) or not target.is_file():
-                problem = "missing file"
-            elif anchor and anchor not in Sections(prose(path, target.read_text(encoding="utf-8"))).anchors:
+            if target.is_relative_to(root) and target.is_file():
+                if not anchor:
+                    continue
+                if target not in anchors:
+                    markup = markdown_prose(root, target.relative_to(root).as_posix(), keep_code=True)
+                    anchors[target] = Sections(markup.splitlines()).anchors
+                if anchor in anchors[target]:
+                    continue
                 problem = f"missing #{anchor}"
             else:
-                continue
+                problem = "missing file"
             line = text.count("\n", 0, link.start) + 1
             failures.append(f"{source}:{line}: {text[link.start:link.end]} → {path}: {problem}")
     return failures

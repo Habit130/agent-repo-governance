@@ -57,6 +57,19 @@ class RepositorySectionPointers(support.TempDirCase):
             "README.md:1: [See [build]](missing(v2).md) → missing(v2).md: missing file",
         ])
 
+    def test_only_rendered_heading_text_supplies_anchors(self):
+        root = Path(self.path("repo"))
+        root.mkdir()
+        (root / "README.md").write_text(
+            "[gone](GLOSSARY.md#retired) [live](GLOSSARY.md#see-terms)\n"
+            "[code](GLOSSARY.md#use_a_b) [literal](GLOSSARY.md#snake_case)\n")
+        (root / "GLOSSARY.md").write_text(
+            "<!--\n## Retired\n-->\n## See _Terms_ <!-- old name -->\n"
+            "## `use_a_b`\n## snake_case\n")
+        self.assertEqual(overview_link_failures(root), [
+            "README.md:1: [gone](GLOSSARY.md#retired) → GLOSSARY.md: missing #retired",
+        ])
+
     def test_broken_pointer_in_repository_copy(self):
         root = Path(self.path("repo"))
         for path in repository_paths(Path(support.REPO)):
