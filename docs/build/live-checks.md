@@ -261,6 +261,17 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
   `live.py probe --post` judges. No agent step comes between `prepare` and habit's command.
   The setup writes its observations to `gate_setup.json` and the attempts' targets to
   `gate_targets.txt` in the check directory, where the judgment reads them.
+- **First blocked handoff.** As soon as the Builder cannot supply habit's step, name the
+  step and the reason once. Give habit the prepared delivery commit and the current PR
+  head. For each completed check, cite its result and the revision it covered (including
+  the sandbox head for sandbox observations). List the unrun checks and the evidence
+  still needed on the current head, even after a documentation-only push.
+  Hold the merge handoff. Ask whether habit wants to wait for passing results on this
+  head or waive the eligible verification row for this head under the existing waiver
+  rule. Record any waiver separately with its row, head and owner comment link, keeping
+  each check's actual result, including “not run.” [Waivers](../agents/review.md#waivers)
+  When the report names the reviewed head and every required assertion passed, proceed
+  without requesting a decision on this check.
 - **The entry is `tests/live/gate_attempts.py`.** `gate-rulesets` prints a thin shell
   invocation of `/usr/bin/python3` with `--state` pointing at the check's `prepared.json`.
   The entry first runs the setup as `live.py probe` without `--post` ran it, with the same
