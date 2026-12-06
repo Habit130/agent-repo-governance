@@ -75,6 +75,8 @@ refusal. The forward-only check precedes all writes. `machinelib/__init__.py` na
   authentication or network call is needed. All shared shapes are present as
   inputs; `no-policy` is the listable control, and no old shape changes visibility.
   The recording normalizes only home, disposable CODEX_HOME and cwd paths as above.
+When a fixture home's skills change, re-record its output with the real Codex CLI and replace the scratch-home path with `/fixture-home`.
+
 ## Skill copies
 
 The [skill-copy manifest contract](../../skill-copies/scripts/copylib.py) defines the upstream layout and allowed local change.

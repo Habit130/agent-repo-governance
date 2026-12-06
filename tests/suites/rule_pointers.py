@@ -50,7 +50,7 @@ def prose(path, text):
                     literal = node.body[0]
                     kept[literal.lineno - 1:literal.end_lineno] = lines[literal.lineno - 1:literal.end_lineno]
         lines = kept
-    elif not path.endswith(".md"):
+    elif not path.lower().endswith(".md"):
         lines = [script_comment(line) for line in lines]
 
     marker = None
@@ -118,11 +118,15 @@ class Sections:
             short = re.sub(r" \(#\d+\)$", "", name(title))
             if short != name(title):
                 self.targets[short].append(target)
+        definitions = link_definitions(lines)
         for i, (start, level, title) in enumerate(headings):
             end = next((pos for pos, depth, _ in headings[i + 1:] if depth <= level), len(lines))
             target = Target(title, start, end)
             self.targets[name(title)].append(target)
-            slug = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+            visible_title = title
+            for link in reversed(list(markdown_links(title, definitions))):
+                visible_title = visible_title[:link.start] + link.label + visible_title[link.end:]
+            slug = re.sub(r"[^\w -]", "", visible_title.lower()).replace(" ", "-")
             anchor = slug
             suffix = 0
             while anchor in self.anchors:
@@ -153,9 +157,6 @@ class Sections:
                      if parent.start <= target.start < parent.end), None)
 
 
-LINK = re.compile(
-    r"""\[[^\[\]]*\]\(\s*(<[^>\n]+>|[^()\s]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)"""
-)
 FILE = re.compile(r"(?<![\w/.-])`?((?:[.\w-]+/)*[\w-]+\.md)`?(?=,|'s |’s )")
 NUMBER = re.compile(r"\b(?:steps?|items?)\s+(\d+(?:\s*(?:to|and|[–-])\s*\d+)*)", re.I)
 # A prose citation can run into another clause without closing punctuation.
@@ -169,22 +170,91 @@ ARROW = re.compile(r"(?<!\[)\b([A-Z][a-z]+) → (?=[A-Z])")
 
 
 DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)")
-REFERENCE_LINK = re.compile(r"\[([^\]\n]+)\](?:\[([^\]\n]*)\])?(?![(:])")
 
 
-def markdown_links(text, lines):
-    for link in LINK.finditer(text):
-        yield link, link[1]
+@dataclass(frozen=True)
+class MarkdownLink:
+    start: int
+    end: int
+    label: str
+    href: str
+
+
+BRACKETS = re.compile(r"\\[^\n]|\[|\]|\n[ \t]*\n")
+PATH_TOKEN = re.compile(r"\\[^\n]|[^()\\\s]+|[()]")
+LINK_END = re.compile(r"""(?:\s+(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\((?:\\.|[^()])*\)))?\s*\)""")
+
+
+def inline_destination(text, pos):
+    """Read an angle destination or a path with balanced parentheses, then an optional title."""
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    start = pos
+    if text.startswith("<", pos):
+        angle = re.match(r"<([^<>\n]*)>", text[pos:])
+        if not angle:
+            return None
+        href = angle[1]
+        pos += angle.end()
+    else:
+        depth = 0
+        while (token := PATH_TOKEN.match(text, pos)):
+            if token[0] == ")" and depth == 0:
+                break
+            if token[0] == "(":
+                depth += 1
+            elif token[0] == ")":
+                depth -= 1
+            pos = token.end()
+        if depth:
+            return None
+        href = text[start:pos]
+    end = LINK_END.match(text, pos)
+    if end:
+        return end.end(), href
+
+
+def link_definitions(lines):
     definitions = {}
     for line in lines:
         match = DEFINITION.match(line)
         if match:
             definitions.setdefault(name(match[1]), match[2])
-    if definitions:
-        for link in REFERENCE_LINK.finditer(text):
-            label = name(link[2] or link[1])
-            if label in definitions:
-                yield link, definitions[label]
+
+    return definitions
+
+
+def markdown_links(text, definitions):
+    openings = []
+    consumed = 0
+    for token in BRACKETS.finditer(text):
+        if token.start() < consumed:
+            continue
+        if token[0] == "[":
+            openings.append(token.start())
+        elif token[0].startswith("\n"):
+            openings.clear()
+        elif token[0] == "]" and openings:
+            start = openings.pop()
+            label = text[start + 1:token.start()]
+            end = token.end()
+            if text.startswith("(", end):
+                destination = inline_destination(text, end + 1)
+                if not destination:
+                    continue
+                end, href = destination
+            else:
+                if not definitions or text.startswith(":", end):
+                    continue
+                ref = re.match(r"\[([^\]\n]*)\]", text[end:])
+                key = name(ref[1] or label) if ref else name(label)
+                if key not in definitions:
+                    continue
+                href = definitions[key]
+                if ref:
+                    end += ref.end()
+            consumed = end
+            yield MarkdownLink(start, end, label, href)
 
 
 def overview_link_failures(root):
@@ -194,13 +264,13 @@ def overview_link_failures(root):
     for source in ("README.md", "GLOSSARY.md"):
         lines = prose(source, (root / source).read_text(encoding="utf-8"))
         text = "\n".join(lines)
-        # Literal link examples in code spans are not navigation. Preserve line offsets.
-        text = re.sub(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)",
+        # Literal link examples in code spans are not navigation. Mask comments too, preserving line offsets.
+        text = re.sub(r"<!--.*?(?:-->|\Z)|(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)",
                       lambda span: re.sub(r"[^\n]", " ", span[0]), text, flags=re.S)
-        for link, href in markdown_links(text, text.splitlines()):
-            url = urlsplit(href.removeprefix("<").removesuffix(">"))
-            path = unquote(url.path) or source
-            if url.scheme or url.netloc or not path.endswith(".md"):
+        for link in markdown_links(text, link_definitions(text.splitlines())):
+            url = urlsplit(link.href.removeprefix("<").removesuffix(">"))
+            path = re.sub(r"\\([^\w\s])", r"\1", unquote(url.path)) or source
+            if url.scheme or url.netloc or not path.lower().endswith(".md"):
                 continue
             target = (root / path.lstrip("/")).resolve()
             anchor = unquote(url.fragment)
@@ -210,26 +280,26 @@ def overview_link_failures(root):
                 problem = f"missing #{anchor}"
             else:
                 continue
-            line = text.count("\n", 0, link.start()) + 1
-            failures.append(f"{source}:{line}: {link[0]} → {path}: {problem}")
+            line = text.count("\n", 0, link.start) + 1
+            failures.append(f"{source}:{line}: {text[link.start:link.end]} → {path}: {problem}")
     return failures
 
 
 def references(text, lines, source, indexes):
     """Yield the source location, pointer, destination and any following qualifiers."""
     paths = indexes
-    for link, href in markdown_links(text, lines):
-        url = urlsplit(href.removeprefix("<").removesuffix(">"))
+    for link in markdown_links(text, link_definitions(lines)):
+        url = urlsplit(link.href.removeprefix("<").removesuffix(">"))
         if url.scheme or url.netloc:
             continue
         path = posixpath.normpath(posixpath.join(posixpath.dirname(source), url.path)) if url.path else source
-        tail = text[link.end():]
+        tail = text[link.end:]
         numbered_contract = path.endswith((".py", ".sh")) and (
-            NUMBER.match(tail.lstrip(", ")) or STEP_BEFORE.search(text[:link.start()]))
+            NUMBER.match(tail.lstrip(", ")) or STEP_BEFORE.search(text[:link.start]))
         local_fragment = (url.fragment and path.endswith(".md")
                           and not any(covers(outside, path) for outside in UNROUTED))
         if path in paths or numbered_contract or local_fragment:
-            yield link.start(), link[0], path, unquote(url.fragment), tail
+            yield link.start, text[link.start:link.end], path, unquote(url.fragment), tail
     for file in FILE.finditer(text):
         candidates = pointer_targets(source, file[1])
         path = next((p for p in candidates if p in paths), None)

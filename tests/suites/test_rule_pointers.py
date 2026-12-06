@@ -45,6 +45,18 @@ class RepositorySectionPointers(support.TempDirCase):
         self.assertIn("README.md:4:", failures[0])
         self.assertIn("GLOSSARY.md: missing #absent", failures[0])
 
+    def test_markdown_labels_and_literal_text(self):
+        root = Path(self.path("repo"))
+        root.mkdir()
+        (root / "README.md").write_text(
+            "[See [build]](missing(v2).md)\n"
+            "[Terms](GLOSSARY.md#see-terms)\n"
+            "<!-- [retired](gone.md) -->\n")
+        (root / "GLOSSARY.md").write_text("## See [Terms](README.md)\n")
+        self.assertEqual(overview_link_failures(root), [
+            "README.md:1: [See [build]](missing(v2).md) → missing(v2).md: missing file",
+        ])
+
     def test_broken_pointer_in_repository_copy(self):
         root = Path(self.path("repo"))
         for path in repository_paths(Path(support.REPO)):

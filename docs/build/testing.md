@@ -7,8 +7,8 @@ For suite selection and scheduling, see the [test runner](../../tests/run.py).
 
 ### Shards
 
-When adding, renaming or removing a scheduling unit, update [unit_durations.json](../../tests/unit_durations.json)
-with the seconds reported on its macOS unit summary line in the same change.
+When adding or renaming a scheduling unit, record its macOS summary time in [unit_durations.json](../../tests/unit_durations.json).
+Remove entries for deleted units in the same change.
 
 ## Suites
 
@@ -19,7 +19,7 @@ a repository are separate decisions. habit chooses a coherent accumulated update
 a fixed issue-count threshold; urgent bugs or severe usability problems may justify an
 earlier installation. Installation does not automatically Upgrade repositories.
 
-Follow [Releasing](releasing.md#cut-a-version) to cut the version and prepare the next draft.
+Follow [Releasing](releasing.md#cut-a-version) to cut the version and prepare the next draft. The [release check](../../tests/release_check.py) verifies the transition and copy.
 
 For an intentional draft behavior change, update the expectation in `draft_counterparts`
 and record it in the version’s change note. Preserve the released case.
