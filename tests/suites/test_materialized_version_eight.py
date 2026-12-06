@@ -1,6 +1,7 @@
 """Version 8 handoff and review rules as read by a governed repository."""
 
 import ast
+from itertools import product
 import json
 from pathlib import Path
 import re
@@ -13,7 +14,7 @@ from merge_watch_companion import _load_watch_template
 import support
 from govlib import render, store
 from materialized_version_support import (
-    TRIAGE_LABELS, VersionThreeRendered, comment_line_failures, flat, label_mismatches,
+    ROLE_FILES, TRIAGE_LABELS, VersionThreeRendered, comment_line_failures, flat, label_mismatches,
     skill_mismatches, triage_role_failures,
 )
 from policy_text import Section
@@ -22,6 +23,12 @@ from target_state import target_ruleset
 
 class VersionEightPolicy(VersionThreeRendered):
     VERSION = 8
+
+    def test_confirmed_pure_reverts_take_the_low_path(self):
+        section = Section("docs/agents/builder.md", "## Pure reverts")
+        rule = section.read(self.text(section.path))
+        self.assertIn("Use low for a confirmed pure revert, including on sensitive paths.", rule)
+        self.assertIn("[gate contract](../../.github/governance/gate.py)", rule)
 
     def test_broken_gate_escalation_names_history_bypass_actors(self):
         case = json.loads(Path(support.FIXTURES, "escalations", "history-bypass.json").read_text())
@@ -182,15 +189,35 @@ class DraftPolicyParity(VersionThreeRendered):
                 self.assertEqual(match.groups(), (item, head, "Test"))
                 self.assertIsNone(watch.WAIVER.fullmatch(line.replace(head, head[:7])))
 
-    def test_miss_record_opening_red_conclusions_and_automatic_categories(self):
+    def test_six_field_opening_accepts_each_documented_automatic_record(self):
         watch = _load_watch_template(self.templates, self.VERSION)
         section = self.section("docs/agents/issue-tracker.md", "## Miss records")
         opening, = re.findall(r"```text\n(.*?)\n```", section, re.S)
-        sample = watch.record(1, "escape", "revert", "Revert observed")["body"]
-        fields = [line.partition(": ")[0] for line in opening.splitlines()]
-        self.assertEqual(fields, [line.partition(": ")[0] for line in sample.splitlines()])
-        self.assertIsNotNone(watch.RECORD_OPENING.fullmatch(sample.rstrip("\n")))
+        fields = [line.split(": ", 1) for line in opening.splitlines()]
+        options = {key: value.removeprefix("<").removesuffix(">").split(" | ") for key, value in fields}
+        self.assertCountEqual(options["Merged PR"], ["#n", "none"])
+        self.assertCountEqual(options["Found by"], [watch.FOUND_BY, "habit", *(role.title() for role in ROLE_FILES)])
+        kinds = {kind for _, kind, _ in table_rows(section)} - {"either"}
+        self.assertCountEqual(options["Kind"], kinds)
+        # Tracker bug records may link an issue. Automatic records use the documented "none" branch.
+        self.assertCountEqual(options["Bug issue"], ["#n", "none"])
+        for merged, kind, finder in product(options["Merged PR"], options["Kind"], options["Found by"]):
+            with self.subTest(merged=merged, kind=kind, finder=finder):
+                number = 7 if merged == "#n" else None
+                record = watch.record(number, kind, "example", "Observed example")["body"]
+                values = dict(line.split(": ", 1) for line in record.splitlines())
+                self.assertEqual(list(values), [key for key, _ in fields])
+                values["Found by"] = finder
+                lines = [f"{key}: {value}" for key, value in values.items()]
+                match = watch.RECORD_OPENING.fullmatch("\n".join(lines))
+                self.assertIsNotNone(match)
+                self.assertEqual(match.groups(), (merged.replace("#n", "#7"), kind, "example", "Observed example"))
+                for i in range(len(lines)):
+                    self.assertIsNone(watch.RECORD_OPENING.fullmatch("\n".join(lines[:i] + lines[i + 1:])))
 
+    def test_red_conclusions_and_automatic_categories_match_the_tracker(self):
+        watch = _load_watch_template(self.templates, self.VERSION)
+        section = self.section("docs/agents/issue-tracker.md", "## Miss records")
         categories = {name.strip("`"): (kind, description) for name, kind, description in table_rows(section)}
         red = re.findall(r"`([a-z_]+)`", categories["red-default-branch"][1])
         self.assertCountEqual(red, watch.RED)

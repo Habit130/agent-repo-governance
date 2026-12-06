@@ -48,7 +48,7 @@ Taking over an open PR uses ticket, PR, comments as handoff: self-assign, check 
 ## Pure reverts
 
 - Undoes one merged PR's squash commit on default branch via `git revert` on fresh branch, with full commit SHA in body's `Reverts:` line per PR template.
-- Use the [gate contract](../../.github/governance/gate.py), steps 3–4, to tier the revert.
+- Use low for a confirmed pure revert, including on sensitive paths. Otherwise tier as usual. For confirmation see the [gate contract](../../.github/governance/gate.py), step 3.
 - Same issue rules apply; without `Reverts:` line, open a miss record for reverted PR when opening yours.
 
 ## Outside PRs
