@@ -22,6 +22,6 @@ Confirmed `review_bots` in the governance record lists enabled bots in preferenc
 
 - **Name**: `copilot`. **Wait**: 15 minutes.
 - **Request**: habit adds Copilot as PR reviewer at Lite effort in browser, repeating after each push (agent-account requests are silently dropped).
-- **Completed**: apply [Merge watch's Copilot evidence rules](../../.github/governance/merge_watch.py): submitted review has `is_copilot_code_review` true, `commit_id == <head>`, and state `COMMENTED`/`APPROVED`/`CHANGES_REQUESTED`, plus completed `copilot-pull-request-reviewer` check run with `conclusion == "success"` from Copilot's dynamic Actions workflow (matching head, job, check suite).
+- **Completed**: confirm the submitted review and successful workflow check on the head under [Merge watch’s Copilot evidence rules](../../.github/governance/merge_watch.py).
 - **Findings**: carry no severity; findings Copilot labels by Code Review Rules take that category, unlabelled ones are Important until answered.
 - **Never the only judge** of fixed content or instruction files (such changes are >= medium). At medium, if Copilot is head's only completed bot review, an additional Reviewer (Builder's vendor allowed) is required; at high, the required Reviewer judges it (waiver limits: [Waivers](review.md#waivers)). Sensitive-path PRs with Copilot as sole completed bot say so in Merge summary. Companion Reviewer posts successful `Reviewer` status and declares `reviewer=clear`; [Merge watch](../../.github/governance/merge_watch.py) audits medium merges.

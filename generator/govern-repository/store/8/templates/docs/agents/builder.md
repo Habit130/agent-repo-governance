@@ -48,12 +48,12 @@ Taking over an open PR uses ticket, PR, comments as handoff: self-assign, check 
 ## Pure reverts
 
 - Undoes one merged PR's squash commit on default branch via `git revert` on fresh branch, with full commit SHA in body's `Reverts:` line per PR template.
-- Gate confirms it ([gate contract](../../.github/governance/gate.py), step 3): confirmed pure revert takes low path even on sensitive paths; unconfirmed tiers as usual (never fails gate on confirmation alone).
+- Use low for a confirmed pure revert, including on sensitive paths. Otherwise tier as usual. For confirmation see the [gate contract](../../.github/governance/gate.py), step 3.
 - Same issue rules apply; without `Reverts:` line, open a miss record for reverted PR when opening yours.
 
 ## Outside PRs
 
-PRs from anyone except repo owner or agent account fail gate. When dispatched to re-land, rebuild on own branch crediting author as co-author at medium+; once open, close original linking yours.
+When dispatched to re-land an outside PR, rebuild on own branch crediting author as co-author at medium+; once open, close original linking yours.
 
 ## Evidence comment
 

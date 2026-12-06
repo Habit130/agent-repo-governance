@@ -23,6 +23,7 @@ script against a recorded `gh` that answers the PR read and takes the check run.
 
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -35,7 +36,7 @@ import draft_counterparts
 import materialized
 import parsers
 import support
-from govlib import render
+from govlib import inspection, render
 from standins import environment
 
 gate = parsers.gate
@@ -179,25 +180,33 @@ for _name in _case_names(V5_CASES):
     _add_case(_name, "v5", gate_v5, V5_CASES)
 
 
-class RenderedVersionSixRecord(GateCase):
-    """The v6 record as rendered into a repository: Antigravity's files carry a medium floor (#325)."""
+class RenderedRecordGate(GateCase):
+    """Judge one changed path with the default sensitive paths from a rendered record."""
 
-    VERSION = 6
-
-    def judge_rendered(self, path, body):
+    def setUp(self):
+        super().setUp()
         rendered = self.path("rendered")
-        confirmed = dict(materialized.tally_fixture()["confirmed"], review_bots=["codex"])
+        confirmed = dict(materialized.tally_fixture()["confirmed"], sensitive_paths=[], review_bots=["codex"])
         render.render(parsers.TEMPLATES, rendered, "Habit130/tally", "main", confirmed,
                       version=self.VERSION, allow_unreleased=True)
-        record = support.read_text(os.path.join(rendered, RECORD))
+        self.rendered_record = Path(rendered, RECORD).read_bytes()
+        self.gate = parsers.load_gate(self.VERSION)
+
+    def judge_rendered(self, path, body):
         repo = support.init_repo(tempfile.mkdtemp(prefix="repo-", dir=self.tmp))
-        default_head = apply(repo, {RECORD: record, "README.md": "readme\n"}, "base")
+        default_head = apply(repo, {RECORD: self.rendered_record.decode(), "README.md": "readme\n"}, "base")
         support.git(repo, "checkout", "-q", "-b", "pr")
         head = apply(repo, {path: "changed\n"}, "change")
         support.git(repo, "checkout", "-q", "main")
-        return parsers.load_gate(self.VERSION).verdict(
+        return self.gate.verdict(
             repo, "Habit098", "Habit130", body, default_head, head, lookup("none")
         )
+
+
+class RenderedVersionSixRecord(RenderedRecordGate):
+    """The v6 record protects Antigravity's files at medium."""
+
+    VERSION = 6
 
     def test_each_path_fails_low_and_passes_medium(self):
         for path in ("GEMINI.md", "docs/GEMINI.md", ".agent/rules/style.md", ".agent/workflows/w.md", "AGENTS.md",
@@ -214,6 +223,39 @@ class RenderedVersionSixRecord(GateCase):
 
 
 DraftRenderedRecord = draft_counterparts.draft_class(RenderedVersionSixRecord, name="DraftRenderedRecord")
+
+
+@unittest.skipIf(draft_counterparts.draft_version() is None, "store has no draft")
+class DraftInspectionPaths(RenderedRecordGate):
+    VERSION = draft_counterparts.draft_version()
+
+    def test_harness_directories_are_protected_as_entire_subtrees(self):
+        record = self.gate.parse_record(self.rendered_record)
+        subtrees = [entry["pattern"] for entry in record["sensitive_paths"]
+                    if entry["pattern"].split("/")[-1] == "**"]
+        for directory in inspection.HARNESS_DIRS:
+            with self.subTest(directory=directory):
+                self.assertTrue(any(self.gate.matches(pattern, directory) for pattern in subtrees), subtrees)
+
+    def test_new_harness_inputs_pass_at_medium(self):
+        for path in ("opencode.jsonc", "CLAUDE.local.md", "src/nested/CLAUDE.local.md"):
+            with self.subTest(path=path):
+                result = self.judge_rendered(path, "Risk: medium — example")
+                self.assertTrue(result["passed"], result)
+
+    def test_default_floors_cover_the_inspection_inventory(self):
+        entry = Path(parsers.TEMPLATES.template_path(self.VERSION, "AGENTS.md")).read_text()
+        exclusions, = [line for line in entry.splitlines() if line.startswith("- **Precedence & exclusions**")]
+        paths = set(inspection.HARNESS_FILES)
+        paths.update(directory + "/rules/example.md" for directory in inspection.HARNESS_DIRS)
+        for path in re.findall(r"`([^`]+)`", exclusions):
+            paths.add(path + "rules/example.md" if path.endswith("/") else path)
+        for name in inspection.INSTRUCTION_NAMES:
+            paths.update((name, "src/nested/" + name))
+        for path in sorted(paths):
+            with self.subTest(path=path):
+                result = self.judge_rendered(path, "Risk: low — example")
+                self.assert_verdict(result, {"passed": False, "rules": ["Floors"], "pure_revert": False})
 
 
 class FailureLines(GateCase):

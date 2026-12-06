@@ -8,6 +8,8 @@ sensitive_paths:
     floor: medium
   - pattern: "**/CLAUDE.md"
     floor: medium
+  - pattern: "**/CLAUDE.local.md"
+    floor: medium
   - pattern: "**/GEMINI.md"
     floor: medium
   - pattern: "docs/agents/**"
@@ -17,6 +19,8 @@ sensitive_paths:
   - pattern: ".opencode/**"
     floor: medium
   - pattern: "opencode.json"
+    floor: medium
+  - pattern: "opencode.jsonc"
     floor: medium
   - pattern: ".dsh/**"
     floor: medium

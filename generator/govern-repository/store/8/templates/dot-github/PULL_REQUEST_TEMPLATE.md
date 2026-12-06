@@ -4,10 +4,8 @@ Closes #<ticket>
 
 Risk: <low|medium|high> — <reason>
 
-<!-- Follow builder.md, step 7. Use one Closes line per issue (ticket included), per [Closing a spec](../docs/agents/issue-tracker.md#closing-a-spec). A Planner docs PR names its spec or map and closes no issue.
-Give the effective tier and reason separated by a spaced em dash (review.md, The tier). Keep a single risk line. The gate reads lines starting with Risk or Reverts followed by a colon, even in comments.
-For a pure revert only, add a separate line after risk: Reverts, colon, space, full reverted squash SHA (builder.md, Pure reverts).
-Post the [evidence comment](../docs/agents/builder.md#evidence-comment) and [Merge summary](../docs/agents/merge-summary.md#on-the-pr) as separate PR comments. -->
+<!-- Follow builder.md, step 7. See [Closing a spec](../docs/agents/issue-tracker.md#closing-a-spec). For a pure revert add `Reverts: <full squash SHA>`.
+Post the [evidence comment](../docs/agents/builder.md#evidence-comment) and [Merge summary](../docs/agents/merge-summary.md#on-the-pr) separately. -->
 
 ## Summary
 

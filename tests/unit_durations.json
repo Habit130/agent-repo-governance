@@ -1,6 +1,7 @@
 {
   "test_compare.ExactComparison": 3.1,
   "test_draft_coverage.DraftBehaviorCoverage": 24.3,
+  "test_gate.DraftInspectionPaths": 13.036,
   "test_gate.DraftRenderedRecord": 5.2,
   "test_gate.Entry": 1.2,
   "test_gate.EntryVersionFive": 15.7,
@@ -87,6 +88,7 @@
   "test_materialized_version.DraftGateReceipt": 8.826,
   "test_materialized_version.DraftHandoffRecheck": 24.6,
   "test_materialized_version.DraftPolicyGate": 2.1,
+  "test_materialized_version.DraftPolicyParity": 1.311,
   "test_materialized_version.DraftProtectionAudit": 14.3,
   "test_materialized_version.DraftSectionPointers": 8.899,
   "test_materialized_version.GeneratedProtectionAudit": 31.8,

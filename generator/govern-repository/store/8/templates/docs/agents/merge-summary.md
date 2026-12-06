@@ -26,7 +26,7 @@ Security review applies: <yes|no>
 
 - Use `low`, `medium` or `high` and all 40 lowercase hex digits of the PR head. Write an Upgrade's summary under the policy on its base.
 - List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: `self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each listed bot slot. See [`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines.
-- Self-verification, Reviewer and security take `clear` or `waived`. Use `waived` only for a required review that habit may waive under [Waivers](review.md#waivers).
+- Self-verification, Reviewer and security take `clear` or `waived`. Use `waived` only for [eligible required reviews](review.md#waivers).
 - At high, apply [Security review](review.md#security-review). Write `Security review applies: yes` when applicable and include `security=clear` or `security=waived` on line two. A security waiver needs habit's exact-head comment for `security`. For `Security review applies: no`, list `security=clear` only if one ran, else omit security. Record optional Codex security review separately in the evidence comment.
 
 | Bot slot on this head | Declaration |
