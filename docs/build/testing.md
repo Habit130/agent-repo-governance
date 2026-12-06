@@ -3,49 +3,16 @@
 Start with [Build and verification](../agents/build.md) for the ordered checks and
 habit-only commands. This reference describes the current state.
 
-The suites command runs each selected suite's scheduling units, each in its own child process
-using the invoking interpreter. A unit is one `unittest` test class of a suite's module, found
-by its attribute name there, imported classes included; `CHUNKS` in `tests/run.py` splits a
-long class into a given number of units, `<class>[k/n]`, dealing its sorted test methods
-round-robin. A child first lists each suite's classes, failing unless they cover the module's
-tests exactly once; a suite whose module doesn't list runs as one unit, so its load failure
-or crash is reported. Concurrency defaults to the CPU count (one if unavailable); `--workers N`
-sets a positive limit, and `--workers 1` runs serially for debugging. Units start longest
-first by their measured durations, unmeasured ones first, ties by id. Classes of one suite can
-run at the same time; tests within a unit stay serial. Completed units print their captured
-stdout and stderr as whole blocks, without interleaving. After all units finish, a summary line
-per unit in scheduling order reports its result, test count and duration, then one per suite
-in registry order sums its units, followed by the total count and wall time. Failure, error,
-load failure or worker crash makes the command fail without suppressing other units. A worker
-without a completed result reports an unknown count and the total is marked incomplete; it is
-never a pass. Selection by names, `--job linux`, `--job macos` or `--all` retains the suite
-registry's jobs; the macOS compatibility command still runs every suite under `/usr/bin/python3`.
+For suite selection and scheduling, see the [test runner](../../tests/run.py).
 
 ### Shards
 
-`--shard K/N` runs only shard K of N. The plan deals the selected units, longest first, each
-to the shard with the least measured time so far, ties by id and lower shard; every shard
-computes the same plan. `tests/unit_durations.json` holds each unit's measured seconds, taken
-from the macOS shards' per-unit summary lines. A sharded run fails before running anything
-when a selected unit has no measured duration or a measured unit no longer exists: add, rename
-or remove its entry, with the seconds its unit line reports, in the same change as the class.
-Without `--shard` an unmeasured unit still runs.
-
-`--report PATH` writes JSON: the shard, every unit planned across all shards, the units this
-shard ran with their durations, and whether it passed. `tests/run.py shard-check REPORT...`
-takes each shard's report as JSON text and fails unless every shard from 1 to N reported once,
-all planned the same units, each passed, and the units ran form an exact partition: a unit no
-shard ran, or one two shards ran, fails it. CI's `macos` job runs it on the shards' reports.
+When adding, renaming or removing a scheduling unit, update [unit_durations.json](../../tests/unit_durations.json)
+with the seconds reported on its macOS unit summary line in the same change.
 
 ## Suites
 
 ### Unpublished model development
-
-The release check permits one draft: the highest consecutive numeric version in the
-store, identified by the absence of `change-note.md`. All earlier versions must have
-valid change notes. A sole unpublished v1 remains valid for bootstrap. Draft files may
-accumulate changes across PRs; an all-released store is also valid. Multiple drafts,
-a draft below a released version, gaps, non-version entries and malformed notes fail.
 
 Merge fixes, release a model, install machine components/skills, and adopt a version in
 a repository are separate decisions. habit chooses a coherent accumulated update without
@@ -53,69 +20,14 @@ a fixed issue-count threshold; urgent bugs or severe usability problems may just
 earlier installation. Installation does not automatically Upgrade repositories.
 
 Follow [Releasing](releasing.md#cut-a-version) to cut the version and prepare the next draft.
-Once a version's note exists on the comparison base, its complete tree is frozen. Adding,
-deleting or editing a file, changing a mode, removing the version or removing its note all fail.
 
-Ordinary store/render/compare selection stays released-only. Explicit draft rendering
-and comparison require the existing per-call `--allow-unreleased` in isolated tests or
-sandboxes. Installation may copy draft bytes without advancing the installed governance
-version; this needs no filtering mechanism. Apply `AGENTS.md`'s verification-by-change
-requirements to each draft delivery, including the [standing model-scenario decision](releasing.md#scenarios).
-
-Seam E's `release-check/drafts/lifecycle.json` covers draft creation, updates, release,
-frozen-tree mutations and invalid layouts. `release-check/release-and-copy.json` covers
-cutting a version and copying its next draft in one change, plus divergent copies.
-The lifecycle and combined cut run through depth-two PR-merge and squash-push histories
-with CI's base/head contract.
-The render suite checks released-only defaults, no-write draft refusals and explicit opt-in
-against the real store. Machine-install verifies that copying draft bytes leaves the
-installed version unchanged. The live runner selects the released version for a cut and
-tests the two-slot v3 and single-slot v4/v5 Initialize instructions offline, including the
-v5 Builder wait and manual continuation. The policy-text checks
-cover version 4's session marks and skill-invocation wording. Every behavior test case pinned to
-the newest released version also runs against the draft through `draft_counterparts` (guarded by
-`draft-coverage`); a draft change meant to change behavior updates its counterpart's expectation
-rather than the frozen released case, and the version's change note records it.
+For an intentional draft behavior change, update the expectation in `draft_counterparts`
+and record it in the version’s change note. Preserve the released case.
 
 ### Condition rows and section pointers
 
-The `materialized-version` suite renders the current draft and checks every shared
-condition against its table. Each row names the complete statement, its pointers, the
-old text forbidden at those locations and the branches that must still be present.
-Failures identify the row, role, file and section. The released v6 check uses the same
-table with its original expectations.
-
-An unchanged row is a `PolicyRow` in the existing row modules. For an intended change,
-make that row a function of the version and keep it in its place in `ROWS`. Keep its old
-expectations for earlier versions and select the approved change from its first version
-onward. Row 45 in `policy_rows_319.py` shows how a single branch changed for ticket #383.
-A copied later draft inherits that branch. There is no per-draft class or registration.
-
-When templates are rephrased without changing policy semantics (from version 7 onward),
-`tests/suites/policy_rows_v7_slim.py` maps each affected pre-v7 clause (`SLIMMED` or
-section-specific `SLIMMED_BY_SECTION`) to the slimmed wording (`slimmed_clauses`).
-`policy_rows_v7_topics.py` supplies the topic clauses, and `merge_summary_wording.py` supplies named
-Merge summary conditions. The v7 mapping checks former handoff examples in their new rule section and
-applies their original `red` regexes to the whole handoff file. Versions 1–6 keep their original rows
-and scopes. Every mapped target states the full rule (actor, condition, quantifier, and scope), and
-`unused_failures` fails any stale entry that never applies.
-
-The section check extends file routing with two independent target inventories. One reads
-the draft's rendered Markdown (including the PR template), script comments and docstrings,
-and workflow comments. The other reads the adopted AGENTS and Claude Code instructions,
-agent topics and build references. Links resolve relative to their source. Prose citations
-use the file-pointer conventions. Headings, bold labels and numbered items come from the
-target text. A nested reference must resolve inside its named section. Code examples do
-not supply pointers or targets. A failure identifies the source line, pointer and missing
-target. Links outside the checked set and implicit descriptions without a named destination
-are outside this check. A standalone parenthetical shaped like a section title is read
-as a local citation, even when its author intended an aside. An acronym such as “(CI)”
-is ignored. The version-1 file-pointer checks still run independently.
-
-Both draft checks follow the store's release state. A store with no draft skips them.
-The `draft-coverage` suite copies a store through a release, checks the next draft,
-plants failures there and checks an all-released copy. The adopted-document check runs
-regardless of whether the store has a draft.
+Keep a changed `PolicyRow` in its original position and select the new expectation from the first affected version.
+A standalone parenthetical shaped like a section title counts as a local citation. Rephrase an aside to keep it unambiguous.
 
 ### Suite index
 
@@ -149,12 +61,6 @@ Register a new suite there under the job appropriate to its dependencies.
 
 ## Generated Codex policy corpus
 
-`tests/policy_corpus.py` generates inputs independently of both policy readers. The recipe
-combines explicit continuation, comment, tab and block-scalar boundaries with 32 sampled
-prefixes for each seed 1–4, then crosses them with four policy-key spellings. It retains
-valid and malformed inputs without consulting a reader. The hand-written shapes and
-their recording remain separate.
-
 To reproduce the corpus, run `python3 tests/policy_corpus.py generate`. To re-record it,
 run `python3 tests/policy_corpus.py record --codex <absolute-installed-codex-path>`.
 Use the installed CLI only; installation or upgrade requires separate authorization. The recording
@@ -186,67 +92,11 @@ a bounded contract amendment; never filter it out or change product semantics he
 
 ## Parsers
 
-One parser implementation per side (#44 §5): the generator's library holds the machine
-side's, and each stored version's gate script holds the governed repository's. The
-`parser-fixtures` suite registers the machine parser once and loads the gate from every
-numbered directory in the template store. Adding a draft directory brings its parser into
-the next run automatically. A gate that fails to load fails the suite and the error names
-the governed version. Verbose results name the machine parser or governed version and the
-individual fixture.
+Pure-revert verification follows step 3 in the [gate module contract](../../.github/governance/gate.py) for confirmation.
+For scalar and empty-list syntax, use the [gate record grammar](../../.github/governance/gate.py).
 
-- **The gate script's interface.** In a governed repository it is
-  `.github/governance/gate.py`, and a script beside it, such as Merge watch's
-  `merge_watch.py` or the owner script's embedded Python, runs `import gate`. A script run
-  by path finds it on its own directory; embedded Python first puts `.github/governance/`
-  on `sys.path`. Set
-  `sys.dont_write_bytecode = True` before the import, so no `__pycache__` lands in the
-  governed tree. The module's docstring gives the gate's rules and the pattern rules.
-  - `parse_record(data)` takes the record's bytes and returns it in the shape
-    `tests/suites/parsers.py`'s docstring gives, or raises `gate.RecordError`.
-  - `parse_body(body)` returns `{"risk": ..., "reverts": ...}` in that docstring's shapes.
-  - `matches(pattern, path)` matches a sensitive-path pattern against a root-relative path.
-  - `verdict(repo, author, owner, body, default_head, head)` is Seam 1. It returns
-    `passed`, `failures` and `pure_revert`. Each failure is one line led by its rule.
-    Version 5 also takes the `merged` callback and can return `revert_note`.
-  - **Version 4's pure revert** also requires the governance record at its fixed path
-    in the reverted commit's parent: a commit that landed on a default branch already
-    governed. One from before, the commit that first added the record included, is
-    unconfirmed like a revert with a resolved conflict: no failure line of its own, and the
-    floors judge it. When the floors then fail it, the `Floors:` line adds that the named
-    commit predates governance. It reads git objects only, with no GitHub API call. A commit
-    pushed without a PR after the record arrived still confirms; that boundary is accepted.
-    Versions 1 to 3 keep the rule without the record condition.
-  - **Version 5's pure revert** follows step 3 in the [gate module contract](../../.github/governance/gate.py)
-    for confirmation. Merge watch uses the same match criteria.
-    The gate validates the association's fields, including its merge timestamp, to tell
-    an incomplete response from a definite negative. The `merged(sha)` callback passed to
-    `verdict` returns `True`, `False` or `None` (unreadable, an exception included). The entry reads
-    `gh api "repos/<repository>/commits/<sha>/pulls?per_page=100"`, with the event's
-    `repository.default_branch`, whose checkout judges, as the branch (never the PR's current
-    target, which a retargeted PR changes). A positive association
-    confirms provenance even if another row is unreadable. With no match, a malformed
-    association or a full first page leaves provenance indeterminate. Both negative and
-    indeterminate lookups apply the ordinary floors. A failing floor includes the
-    explanation in its `Floors:` line. Otherwise `revert_note` supplies the explanation for the
-    posted summary, including when a different rule fails.
-- **Its template loads as it is**, since its one token sits in its first line, a comment:
-  `PARSERS` in `tests/suites/parsers.py` loads it by path.
-- **The record**: `govlib/record.py` defines the format in full. For scalar and empty-list
-  syntax, use the [gate record grammar](../../.github/governance/gate.py). Rendering writes
-  empty lists as bare keys and double-quotes every confirmed value.
-- **The PR body's `Risk:` and `Reverts:` lines**: `govlib/prbody.py`. Only lines that start
-  with `Risk:` or `Reverts:` count, inside comments and code fences too, and a CRLF body
-  reads as LF.
-- **The shared parser fixtures** live in `tests/fixtures/parsers/`. Every parser runs the
-  common record and PR-body cases in `expected.json`, including its inline texts for inputs
-  that `git diff --check` would flag. The machine parser and governed versions 3 and later
-  also run the `record-v3/` fixtures in `expected-v3.json` for the confirmed `review_bots`
-  format. Versions 1 and 2 predate that format and run the common cases. Add a fixture and
-  its expectation to the corresponding family to exercise it across all applicable
-  parsers. For an inline PR-body case whose grammar changed in v5, set `expected` to the
-  current result and `expected_before_v5` to the released v1–v4 result. Each adapter
-  returns the shapes described in `tests/suites/parsers.py`. A record
-  that doesn't parse expects only "doesn't parse".
+Add parser fixtures and expectations to the corresponding family in [the shared fixtures](../../tests/fixtures/parsers/).
+For inline PR-body cases changed in v5, use `expected` for the current result and `expected_before_v5` for versions 1–4.
 
 ### Reproducing the ref-pattern corpus
 

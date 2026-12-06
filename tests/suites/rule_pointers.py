@@ -153,7 +153,9 @@ class Sections:
                      if parent.start <= target.start < parent.end), None)
 
 
-LINK = re.compile(r"\[[^\]\n]*\]\(([^()\s]+)\)")
+LINK = re.compile(
+    r"""\[[^\[\]]*\]\(\s*(<[^>\n]+>|[^()\s]+)(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)"""
+)
 FILE = re.compile(r"(?<![\w/.-])`?((?:[.\w-]+/)*[\w-]+\.md)`?(?=,|'s |’s )")
 NUMBER = re.compile(r"\b(?:steps?|items?)\s+(\d+(?:\s*(?:to|and|[–-])\s*\d+)*)", re.I)
 # A prose citation can run into another clause without closing punctuation.
@@ -183,6 +185,34 @@ def markdown_links(text, lines):
             label = name(link[2] or link[1])
             if label in definitions:
                 yield link, definitions[label]
+
+
+def overview_link_failures(root):
+    """Check Markdown links from the repository overview and glossary, including same-page links."""
+    root = root.resolve()
+    failures = []
+    for source in ("README.md", "GLOSSARY.md"):
+        lines = prose(source, (root / source).read_text(encoding="utf-8"))
+        text = "\n".join(lines)
+        # Literal link examples in code spans are not navigation. Preserve line offsets.
+        text = re.sub(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)",
+                      lambda span: re.sub(r"[^\n]", " ", span[0]), text, flags=re.S)
+        for link, href in markdown_links(text, text.splitlines()):
+            url = urlsplit(href.removeprefix("<").removesuffix(">"))
+            path = unquote(url.path) or source
+            if url.scheme or url.netloc or not path.endswith(".md"):
+                continue
+            target = (root / path.lstrip("/")).resolve()
+            anchor = unquote(url.fragment)
+            if not target.is_relative_to(root) or not target.is_file():
+                problem = "missing file"
+            elif anchor and anchor not in Sections(prose(path, target.read_text(encoding="utf-8"))).anchors:
+                problem = f"missing #{anchor}"
+            else:
+                continue
+            line = text.count("\n", 0, link.start()) + 1
+            failures.append(f"{source}:{line}: {link[0]} → {path}: {problem}")
+    return failures
 
 
 def references(text, lines, source, indexes):
@@ -237,13 +267,7 @@ def references(text, lines, source, indexes):
         after = text[number.end():]
         if re.match(r" (?:of|in) (?:the )?[`\[]", after):
             continue
-        path = source
-        if source == "docs/build/live-checks.md":
-            paragraph = text[text.rfind("\n", 0, number.start()) + 1:].split("\n", 1)[0]
-            if "/bin/bash -n" in paragraph:
-                # This discussion of shell syntax checking cites the build commands.
-                path = "docs/agents/build.md"
-        yield number.start(), "", path, "", ", " + number[0]
+        yield number.start(), "", source, "", ", " + number[0]
 
 
 def standalone_scope(index, lines, source, path, line, text, start):

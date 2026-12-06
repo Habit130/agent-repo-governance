@@ -18,15 +18,6 @@ Prepare both changes in the cutting PR.
    modes. Leave the root `change-note.md` out of the copy and change the top-level
    `version` integer in the copied `manifest.json` to N+1. Preserve every other byte.
 
-When version N is a draft on the comparison base and gains its change note at the head,
-the release check requires draft N+1 at that head. If N+1 is missing or already has a
-change note, the failure names the required draft. A base containing only released
-versions can still receive ordinary changes.
-
-The copy check compares the new draft with the final version N at the head, including
-edits made in the cutting PR. It reports the first differing path. Its proof of equality
-stands in for reviewing the copy.
-
 The cutting PR's end-to-end run (#44 §11) is an Initialize of the public sandbox, after CI
 and the [core Commands](../agents/build.md#commands) pass on the head. Every result names the head, so a later push
 reruns them, the live checks and this run, with a fresh reset. The version cut is the
@@ -114,25 +105,4 @@ is a miss.
 
 Offline runner tests remain required and use no model.
 
-The retired runner description below is for reference. Model scenarios are no longer run.
-
-`python3 tests/scenarios/runner.py <scenario> --harness claude|opencode [--runs N] [--out DIR]`
-runs a scenario in a logged-in harness on habit's Mac, one run at a time. Its docstring gives
-the fixture shape. The scenarios are `initialize-planted`, `upgrade` and `repair-files` under
-`tests/scenarios/fixtures/`: each Claude Code scenario runs three times, and the OpenCode
-smoke scenario is one run of `initialize-planted`. These retired procedures are reference only; the standing prohibition above applies. Each OpenCode submission passes exactly
-`--model xai/grok-4.7`, and `opencode models --standalone` must list it first. Each Claude
-Code submission passes `--model claude-sonnet-5-5 --effort medium`, habit's choice, and a run
-fails unless every main-thread message ran on it and no message ran on Opus. A run's
-permissions are its own: `--tools` and `--allowedTools` in Claude Code, `permission` in the
-run's `OPENCODE_CONFIG_CONTENT` in OpenCode, never `--auto`. A failed resume records #40's
-fallback and stops. `tests/scenarios/headless_probe.py` holds the resume and interface-entry
-probes, and the runner reuses its clean environment. CI runs no model.
-
-For version 2, the runner applies the additive scenario data in
-`tests/fixtures/generator/scenarios-v2.json` to the unchanged original fixtures. It uses
-the actual candidate store and an isolated installed home containing this repository's
-real skill copies. Initialize starts without governance, Upgrade starts at version 1,
-and Repair damages version 2's real review policy. The recorded answer confirms product
-smoke and policy preservation; the judge checks the rendered version and the unchanged
-confirmed-record format. No additional signing configuration is used.
+The [retired scenario runner](../../tests/scenarios/runner.py) documents its historical fixture format.

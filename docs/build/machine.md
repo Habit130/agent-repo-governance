@@ -30,49 +30,9 @@ refusal. The forward-only check precedes all writes. `machinelib/__init__.py` na
    certain reset clears that uncertainty too. Residual uncertainty stops the step in Chinese.
    `fill` stops at the first helper that answers and `approve` stores to every one, so the
    step passes only with exactly gh's helper and no uncertainty (AC-48's Acceptance A1).
-   Isolated real-Git regressions cover the false resets and no-op reruns. It reads outside any repository, so a
-  repository-dependent conditional include (`includeIf`) may stay inactive. The step lists
-  every observed condition and origin and explicitly leaves repository-local routing
-  unverified. Its checklist asks habit to authorize a scoped read-only check of matching
-  repositories, including directory, branch and remote conditions, all configuration
-  scopes and nested includes; it does not perform that check or execute helpers.
-  On an uncertain stop, diagnostics name the remaining helper keys and origins, never
-  helper bodies. They prioritize preserving unrelated services and verifying an equivalent
-  correction before changing anything; meaningful URL qualifiers must be retained.
-  Metadata is quoted and known credential shapes redacted. URL fields (credential keys
-  and remote-URL include conditions) additionally hide userinfo, including bare URL forms,
-  and withhold query/fragment tails before userinfo processing, so a later `@` cannot
-  erase the delimiter that marks sensitive tail data; origins and non-URL conditions retain legal path
-  punctuation. The credential-route tests exercise the wizard with synthetic included
-  files, credential-bearing metadata and unchanged source-file assertions. The
-  `machine-wizard` suite never runs `ghm` or any `gh` inside a login shell: macOS's login
-  profile reorders PATH, so a real gh there could reach the keychain.
-- **Generated credential routes**, in `machine-wizard`'s `GeneratedCredentialCorpus1` to
-  `GeneratedCredentialCorpus3`, compare the credential step with the runner's real Git;
-  `GeneratedCredentialRoute` holds the oracle's negative controls and checks that the three
-  parts cover the corpus once. The exhaustive bounded corpus combines three schemes, eight
-  hosts and five decorations, each before/after gh's section and with/without a reset: 480
-  routes, every third URL in each part, and each part keeps every assertion.
-  Each route starts with an earlier synthetic helper. Certified routes must call only the
-  test-local gh helper on both `fill` and `approve`; certain nonmatches are checked without
-  a masking reset. Successful reruns preserve the home's bytes. Two deliberately unsafe
-  matcher substitutions prove the oracle catches false resets and storage fan-out hidden
-  by `fill`'s short circuit, with the offending helper calls pinned before the expected
-  invariant failure. An unrelated Git-action failure cannot satisfy the reset control.
-  An explicit disposable `GIT_DIR` prevents parent-repository discovery by both the
-  credential step and the oracle; a planted parent helper tests this even when the step's
-  temporary directory sits inside that repository. Helper usernames are synthetic, and
-  failed fill-field checks omit the returned fields from assertion output, with a
-  regression for both username and password failures.
-  Output names Git's version and the corpus parameters; Git
-  credential subprocesses have a ten-second timeout. All helpers, configuration, homes
-  and call logs are disposable and synthetic; no login, keychain or real configuration is
-  used. This bounded sweep is not proof for every Git URL spelling; a newly exposed
-  product mismatch returns to habit rather than relaxing the fail-closed model.
-- **Run on their own** from the installed copy: `/usr/bin/python3
-  ~/.agents/governance/machine/scripts/machine.py check` and `... list`. The installed state
-  is `~/.agents/governance/installed.json`; there the entry imports `govlib` from the
-  installed generator.
+   Repository-dependent conditional includes can stay inactive when the wizard reads outside a repository.
+   Follow the [wizard's checklist](../../machine/scripts/machinelib/wizard.py) for those routes.
+   Keep test invocations of `gh` out of macOS login shells. The login profile reorders PATH and can select a real `gh` with keychain access.
 - **Codex's real behaviour**, recorded under `tests/fixtures/machine/` from the ChatGPT app's
   CLI: `codex execpolicy check --rules <file> <words...>` takes no `--` (it would become a
   command word), exits 0 whatever the decision, and omits `decision` when no rule matches.
@@ -93,14 +53,6 @@ refusal. The forward-only check precedes all writes. `machinelib/__init__.py` na
   so the install leaves the permission settings to the UI. The separate global hook
   has its own check and [recovery procedure](#antigravity-desktop-hook). The app finds the
   machine skill root without configuration, as habit observed on #321.
-- **Personal skills**: a machine skill is a directory in
-  `~/.agents/skills` named in the machine skill set; every other skill there and every skill
-  in `~/.codex/skills` is personal. The install never writes inside a personal skill, nor
-  through a link inside one, and adds no Codex user-only key anywhere: machine skills carry
-  theirs in this repository. The check fails a machine skill's missing key, omitted entry or
-  shortened description, and reports a personal skill's as a `说明` line that never fails. A
-  machine skill whose key reads `unclear` is still looked for in Codex's list, so its omission
-  fails; a personal one's is left out.
 - **Codex's user-only key** is read by its effective value in one detector,
   `machinelib.skills.codex_policy`, which the copies share. Only `false` is user-only. Codex
   ignores an `agents/openai.yaml` that real YAML refuses (repeated keys, tabs, open quotes, a
@@ -123,27 +75,10 @@ refusal. The forward-only check precedes all writes. `machinelib/__init__.py` na
   authentication or network call is needed. All shared shapes are present as
   inputs; `no-policy` is the listable control, and no old shape changes visibility.
   The recording normalizes only home, disposable CODEX_HOME and cwd paths as above.
-- **Seam C suites** build the source tree from this checkout's `machine/` and generator with
-  synthetic copies (`tests/suites/machine_support.py`), so the real recordings stay true
-  when the copies change. They pass the Codex stand-in or a missing path, never the app,
-  and put a `ghm` tripwire first on the path. Re-record a fixture home's Codex output with
-  the real CLI when its skills change, replacing the scratch home's path with
-  `/fixture-home`.
-
 ## Skill copies
 
-`skill-copies/` holds the third-party skill copies (#44 §10, ADR 0020): upstream's `LICENSE`,
-`provenance.json`, one whole upstream skill directory per copy under `skills/<name>/`, and the
-scripts under `scripts/`. `scripts/copylib.py`'s docstring defines the manifest and the one
-allowed change, the Codex user-only key appended to a user-invoked skill whose
-`agents/openai.yaml` has no `policy` key. The copies read the key with the machine's detector
-(this document).
+The [skill-copy manifest contract](../../skill-copies/scripts/copylib.py) defines the upstream layout and allowed local change.
 
-- **The copies check**, `python3 tests/run.py copies`, fails unless the copies under
-  `skills/`, the manifest's entries and the highest version's `relied_on_skills`
-  (`govern-repository` aside) name the same skills, all from one upstream commit, and every
-  user-invoked copy reads as user-only. The `skill-copies` suite runs it on the real tree in
-  the `linux` job.
 - **An update PR** refreshes every copy from one upstream commit with
   `python3 skill-copies/scripts/refresh.py --commit <sha>`, which replaces `skills/`,
   `LICENSE` and the manifest and refuses, writing nothing, when a relied-on skill is missing,
@@ -180,24 +115,8 @@ rename the personal group to preserve it, then retry. Editing or disabling a man
 group also changes its fingerprint. If its ownership is confirmed, follow the manual
 removal procedure below and repeat install.
 
-**What is matched.** For `run_command`, the script inspects `CommandLine`. For
-`manage_task` with `Action=send_input`, it treats each `Input` as an independent text
-fragment. A literal command beginning with `ghm`, or `gh secret` followed by `set`,
-`delete` or `remove`, receives `deny`. Other ordinary operations, including
-`gh secret list`, receive `allow`, leaving the approval decision to the preset.
-The classifier recognizes quoted literal words, leading assignments, option-free
-`env`, `command` and `nohup`, and simple commands separated by a newline, semicolon,
-pipe or ampersand. Arguments containing policy text are ordinary data.
-
-The hook never executes input. Its scope excludes shell expansions, interpreter or
-script contents, aliases, complex shell grammar, options that change the command prefix,
-and commands assembled across interactive fragments. Unescaped backslash-newline pairs
-join continued lines outside single quotes and shell comments. A here-string consumes its adjacent file descriptor, if present, and its
-operand. Scanning then resumes. A here-document ends scanning at its introducer. An
-incomplete shell word denies a command launch. In interactive text, an incomplete word
-ends scanning for the line. Scanning resumes after the next remaining newline. A
-process consuming interactive text may treat it as data. The instruction
-limits still apply to all forms, including API writes.
+The [desktop guard](../../machine/scripts/antigravity_guard.py) classifies literal commands and interactive input fragments.
+Instruction limits also apply outside that matcher’s scope, including API writes.
 
 **External recovery.** From a terminal outside the app, run
 `/usr/bin/python3 ~/.agents/governance/machine/scripts/machine.py recover-antigravity`.
