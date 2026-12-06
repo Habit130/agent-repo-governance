@@ -487,11 +487,12 @@ class OwnerCommand(support.TempDirCase):
         self.assertEqual(code, 0, facts)
         return facts["command"]
 
-    def test_it_is_one_bash_line_and_build_md_quotes_its_form(self):
+    def test_it_is_one_bash_line_and_build_points_to_its_generator(self):
         line = self.command("OWNER/NAME")
         self.assertTrue(line.startswith("/bin/bash -c '") and line.endswith("'"))
         self.assertEqual(subprocess.run(["/bin/bash", "-n", "-c", line[len("/bin/bash -c '"):-1]]).returncode, 0)
-        self.assertIn(line, support.read_text(os.path.join(support.REPO, "docs", "agents", "build.md")))
+        guide = support.read_text(os.path.join(support.REPO, "docs", "agents", "build.md"))
+        self.assertIn("govern.py owner-command --repository <owner/name>", guide)
         self.assertIn('GH_CONFIG_DIR="$HOME/.config/gh-maintainer"', line)
         self.assertNotIn("ghm", line)
 

@@ -203,7 +203,7 @@ class Walkthrough(WizardCase):
 
 
 class Command(WizardCase):
-    """The one line habit runs (`machine/wizard.sh`), quoted in README.md and build.md."""
+    """The one line habit runs (`machine/wizard.sh`), quoted in README.md."""
 
     def line(self):
         with open(WIZARD) as handle:
@@ -211,10 +211,11 @@ class Command(WizardCase):
         self.assertEqual(len(lines), 1)
         return lines[0]
 
-    def test_readme_and_build_quote_it_byte_for_byte_and_it_parses_under_bash(self):
+    def test_readme_quotes_the_command_and_build_links_its_source(self):
         line = self.line()
-        for doc in ("README.md", os.path.join("docs", "agents", "build.md")):
-            self.assertIn(line, support.read_text(os.path.join(support.REPO, doc)), doc)
+        self.assertIn(line, support.read_text(os.path.join(support.REPO, "README.md")))
+        guide = support.read_text(os.path.join(support.REPO, "docs", "agents", "build.md"))
+        self.assertIn("(../../machine/wizard.sh)", guide)
         self.assertTrue(line.startswith("/bin/bash -c '") and line.endswith("'"))
         result = subprocess.run(["/bin/bash", "-n", "-c", line[len("/bin/bash -c '"):-1]], stderr=subprocess.PIPE)
         self.assertEqual(result.returncode, 0, result.stderr)

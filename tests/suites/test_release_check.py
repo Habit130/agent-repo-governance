@@ -4,6 +4,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import shutil
 import unittest
 
@@ -57,6 +58,12 @@ class RepositoryInstructions(unittest.TestCase):
         self.assertTrue(found, f"Missing section: {heading}")
         section = re.split(r"\n#{1,6} ", section, maxsplit=1)[0]
         return " ".join(section.split())
+
+    def test_readme_points_to_current_versions_without_copying_numbers(self):
+        for heading in ("## 运行", "### 第一次 Initialize", "## 项目状态"):
+            with self.subTest(heading=heading):
+                self.assertNotRegex(self.instruction_section("README.md", heading),
+                                    r"(?i)(?:version\s*|\bv|版本\s*)\d+|\d+\s*版")
 
     def test_repeated_conditions_link_to_rendered_governance(self):
         # Row numbers and sections refer to the policy inventory on #229.
@@ -222,12 +229,12 @@ class RepositoryInstructions(unittest.TestCase):
             "new fixtures with their miss records; anything not run, with the reason.",
             "The Builder fixes failing checks before handoff. Reviews flag them as Important. See "
             "`review.md`, Minimum reviews, and `builder.md`, Escalations.",
-            "Fixtures are never removed or renamed; the release check enforces it. A PR that changes an expected "
+            "A PR that changes an expected "
             "result says so in its change note when it cuts a version, otherwise in its body. A miss that generator "
             "output or the install caused adds a fixture in its fix's PR.",
             "Agents never run the install, the machine check against habit's home, the account wizard, `gh auth` "
             "commands, the owner script against real GitHub, or the gate attempts.",
-            "`docs/agents/build.md` gives each command habit runs; `docs/build/live-checks.md` gives "
+            "`docs/agents/build.md` points to habit-only commands; `docs/build/live-checks.md` gives "
             "the live-check procedures.",
             "Live checks run as the agent account, in the two sandboxes only.",
         )
@@ -252,6 +259,33 @@ class RepositoryInstructions(unittest.TestCase):
 
 
 class CIConfiguration(unittest.TestCase):
+    def test_ordered_build_commands_match_ci(self):
+        build = support.read_text(os.path.join(support.REPO, "docs", "agents", "build.md"))
+        table = build.split("\n## Commands\n", 1)[1].split("\n## ", 1)[0]
+        rows = re.findall(r"^\| ([2-6])\.[^|]+\| `([^`]+)` \|", table, re.M)
+        self.assertEqual([step for step, _ in rows], list("23456"))
+        stored, release, linux, py39, all_suites = (command for _, command in rows)
+
+        # The local base must expand in the shell. CI checks the event's first parent.
+        local_base = '--base "$(git merge-base origin/main HEAD)"'
+        self.assertIn(local_base, release)
+        release = release.replace(local_base, "--base HEAD^1")
+
+        workflow = support.read_text(os.path.join(support.REPO, ".github", "workflows", "ci.yml"))
+
+        def runner_commands(job):
+            body = workflow.split(f"\n  {job}:\n", 1)[1]
+            body = re.split(r"^  [\w-]+:$", body, maxsplit=1, flags=re.M)[0]
+            return [shlex.split(command) for command in re.findall(r"^        run: (.+)$", body, re.M)
+                    if "tests/run.py" in command]
+
+        self.assertEqual(runner_commands("linux"), [shlex.split(cmd) for cmd in (stored, release, linux)])
+        for shard in range(1, 4):
+            with self.subTest(shard=shard):
+                invocation = shlex.split(all_suites) + ["--shard", f"{shard}/3", "--report", "$RUNNER_TEMP/shard.json"]
+                expected = [shlex.split(py39), invocation] if shard == 1 else [invocation]
+                self.assertEqual(runner_commands(f"macos-shard-{shard}"), expected)
+
     def test_ci_covers_prs_and_only_main_pushes(self):
         workflow = support.read_text(os.path.join(support.REPO, ".github", "workflows", "ci.yml"))
         # This deliberately pins the small event contract, not a general YAML parser.

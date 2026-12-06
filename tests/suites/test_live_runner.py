@@ -9,7 +9,9 @@ Merge summary they post; habit's commands run against the stand-in with the `ghm
 first on the path.
 """
 
+import importlib
 import json
+import pkgutil
 import os
 import shlex
 import shutil
@@ -116,6 +118,23 @@ class ProbeCase(support.TempDirCase):
 
 
 class Registry(unittest.TestCase):
+
+    def test_public_subcommands_have_help(self):
+        support.assert_public_subcommand_help(self, live.build_parser())
+
+    def test_help_lists_every_registered_probe(self):
+        help_text = live.build_parser().format_help()
+        label = "Registered probes:"
+        self.assertIn(label, help_text)
+        self.assertCountEqual(help_text.split(label, 1)[1].split(), probes.registered())
+
+    def test_probe_modules_describe_their_checks(self):
+        for info in pkgutil.iter_modules(probes.__path__, probes.__name__ + "."):
+            module = importlib.import_module(info.name)
+            if getattr(module, "PROBES", ()):
+                with self.subTest(module=info.name):
+                    self.assertTrue((module.__doc__ or "").strip())
+
     def test_the_gate_and_owner_probes_register_in_the_one_shape(self):
         known = probes.registered()
         self.assertEqual(list(known), ["merge-watch-cancelled", "gate-trigger", "gate-reruns", "gate-source", "gate-rulesets",

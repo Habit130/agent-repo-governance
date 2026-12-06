@@ -716,7 +716,11 @@ def launch(pr, commit, repository, directory):
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="tests/live/live.py", description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        prog="tests/live/live.py", description=__doc__.splitlines()[0],
+        epilog="Registered probes:\n  " + "\n  ".join(probes.registered()),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     commands = parser.add_subparsers(dest="command", metavar="command")
     commands.required = True
     creating = commands.add_parser("sandbox-command", help="print habit's line that creates the sandboxes")

@@ -92,33 +92,23 @@ From 2026-12-02, GitHub blocks `pull_request_target` in public repositories with
   support complementing a set with `^` (same source), so a ruleset whose pattern has either is
   never removed: the report fails it and names the reason. The live probe `owner-state` asks
   `/usr/bin/ruby` itself instead of sharing the port.
-- **Live checks** run through `tests/live/live.py` as the agent account, in the two
-  sandboxes only. Its docstring lists the subcommands; `tests/live/probes/__init__.py` gives
-  the one probe shape. Probes normally add only a module; the cancelled-run probe also
-  stages its workflow in the render PR and selects version 3 during prepare. One check,
-  for a sandbox:
-  1. habit runs `live.py sandbox-command`'s line once, then connects the review bots the
-     check's version uses for both sandboxes: the Codex review bot (its connector's
-     repository list) and Copilot code review for version 3, plus, for version 2's probes
-     only, the Cursor GitHub App's repository access. `live.py seed --sandbox <s>` then accepts the invitation and
-     seeds the empty default branch from `tests/fixtures/repositories/sandbox/`, whose
-     `fixture.json` holds the sandboxes' fixed confirmed values.
-   2. `live.py prepare --pr <n> --sandbox <s> --probe <name>...`, at this checkout's pushed
-     PR head, opens the sandbox PR, with a record under `live-checks/` so one exists even
-     when the render is unchanged, and prints habit's commands: the pinned merge command,
-     the owner-script command, then each probe's commands, each saving its output in the
-     check directory. It renders the probes' own version: 2, 3 for version 3's probes, or 4 for version 4's;
-     `--version <n>` renders a later one instead, the unpublished draft included, with the
-     per-call opt-in, and refuses one below the probes' own. `prepared.json` keeps the
-     version, so the probes judge with its confirmed values. Version 4 (#169) runs the
-     gate's four probes with `owner-state` and `owner-rerun` as `--version 4`.
-  3. After habit's steps, `live.py probe --state <dir>/prepared.json --probe <name>... --post`
-     posts the result comment, naming the commit. The owner probes need one run without
-     `--post` between habit's two owner-script runs (`probes/owner.py`).
+- **Live checks** use the agent account in the two sandboxes only. List registered probes
+  with `python3 tests/live/live.py --help`.
+  1. habit runs the line from `live.py sandbox-command` once and connects the bots for the
+     checked version in both sandboxes (Codex connector, Copilot for v3, Cursor app for v2
+     probes only). Run `live.py seed --sandbox <s>` to accept the invitation and seed the empty branch.
+  2. At the pushed head, run `live.py prepare --pr <n> --sandbox <s> --probe <name>...`.
+     To check a later version, including the draft, pass `--version <n>`. habit runs the
+     printed pinned merge, owner and probe commands in order. Keep their output in the check directory.
+     For the v4 gate check, include `owner-state` and `owner-rerun` with the gate probes under `--version 4`.
+  3. Run `live.py probe --state <dir>/prepared.json --probe <name>... --post` to post results
+     for that commit. For owner reruns, select `--probe owner-state` without `--post` between habit's
+     two owner commands.
 
 ## Owner permission verification
 
-After adoption smoke, habit runs the owner command in the core build document. Capture the non-sensitive
+After adoption smoke, habit runs the printed [owner command](../agents/build.md#commands-only-habit-runs).
+Capture the non-sensitive
 `default_workflow_permissions` and `can_approve_pull_request_reviews` fields before and
 after execution as maintainer evidence, alongside the full owner report. The agent's
 readable rulesets/settings do not prove the workflow-permission postcondition. A report
@@ -140,7 +130,9 @@ The gate's shared GitHub Actions publisher leaves same-SHA stale-success limitat
 
 ## Owner recovery checks
 
-Run `owner-report`, `owner-state`, `owner-rerun` and `owner-recovery` in both sandboxes:
+Run `owner-report`, `owner-state`, `owner-rerun` and `owner-recovery` in both sandboxes.
+The separate `owner-private-secret` probe checks private-sandbox secret protection when that
+check is in scope.
 
 | Probe | Setup and evidence |
 | --- | --- |
