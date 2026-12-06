@@ -201,6 +201,14 @@ class DraftPolicyParity(VersionThreeRendered):
         self.assertCountEqual(options["Kind"], kinds)
         # Tracker bug records may link an issue. Automatic records use the documented "none" branch.
         self.assertCountEqual(options["Bug issue"], ["#n", "none"])
+        emitted = watch.record(None, "escape", "revert", "Revert observed")["body"].rstrip("\n")
+        self.assertIsNotNone(watch.RECORD_OPENING.fullmatch(emitted))
+        self.assertEqual(dict(line.split(": ", 1) for line in emitted.splitlines())["Found by"], watch.FOUND_BY)
+        for old, invalid in (("Found by: " + watch.FOUND_BY, "Found by: automation"),
+                             ("Kind: escape", "Kind: unknown"), ("Merged PR: none", "Merged PR: 0"),
+                             ("Bug issue: none", "Bug issue: #7")):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(watch.RECORD_OPENING.fullmatch(emitted.replace(old, invalid)))
         for merged, kind, finder in product(options["Merged PR"], options["Kind"], options["Found by"]):
             with self.subTest(merged=merged, kind=kind, finder=finder):
                 number = 7 if merged == "#n" else None
