@@ -30,6 +30,7 @@ from unittest import mock
 
 import draft_counterparts
 import materialized
+from policy_text import Section
 from merge_watch_states import ReviewGrammarCases
 from merge_watch_history import EARLY, LATE, HistoricalEvidence, RecordedMerge, load_v4_case_for_v5  # noqa: F401
 from merge_watch_dedup import DeduplicationReads
@@ -69,16 +70,20 @@ def _load_module(directory, version, name):
     return module
 
 
-def _load_watch(version):
+def _render_watch(version, worktree):
     # Load the version-bound script and its adjacent gate exactly as shipped.
     fixture = materialized.tally_fixture()
     confirmed = dict(fixture["confirmed"], review_bots=["codex", "copilot"])
+    render.render(store.Store(support.REAL_STORE), worktree, fixture["repository"],
+                  fixture["default_branch"], confirmed, version, allow_unreleased=True)
+    directory = os.path.join(worktree, ".github", "governance")
+    with mock.patch.dict(sys.modules, {"gate": _load_module(directory, version, "gate")}):
+        return _load_module(directory, version, "merge_watch")
+
+
+def _load_watch(version):
     with tempfile.TemporaryDirectory() as worktree:
-        render.render(store.Store(support.REAL_STORE), worktree, fixture["repository"],
-                      fixture["default_branch"], confirmed, version, allow_unreleased=True)
-        directory = os.path.join(worktree, ".github", "governance")
-        with mock.patch.dict(sys.modules, {"gate": _load_module(directory, version, "gate")}):
-            return _load_module(directory, version, "merge_watch")
+        return _render_watch(version, worktree)
 
 
 watch_v3 = _load_watch(3)
@@ -623,6 +628,53 @@ class DeclaredWaivers(unittest.TestCase):
 
 class GeneratedReviewStates(ReviewGrammarCases, WaiverEligibilityMatrix, unittest.TestCase):
     load_watch = staticmethod(_load_watch)
+
+    def waiver_rows(self, waivers):
+        rows = {}
+        header = "| Item | Eligible |\n| --- | --- |\n"
+        self.assertIn(header, waivers, "Missing Waivers eligibility table")
+        table = waivers.split(header, 1)[1].split("\n\n", 1)[0]
+        for line in table.splitlines():
+            row = re.fullmatch(r"\|?\s*`([^`]+)`\s*\|\s*([^|]+?)\s*\|?", line.strip())
+            self.assertIsNotNone(row, f"Unrecognized Waivers row: {line}")
+            kind, clause = row.groups()
+            self.assertNotIn(kind, rows, f"Duplicate Waivers row: {kind}")
+            rows[kind] = clause
+        verification = 'verification "<the row\'s text>"'
+        self.assertEqual(rows.pop(verification, None), "A required row of the repository's verification table.",
+                         f"Expected named verification row: {verification}")
+        return rows
+
+    def test_rendered_waivers_match_merge_watch_eligibility(self):
+        tiers = ("low", "medium", "high")
+        # These instructions govern the writer's handling of a waiver after tier eligibility.
+        instructions = {
+            "bot-1": " If habit waives an exhausted medium slot, name `bot-1`.",
+            "reviewer": " Keep the Reviewer on fixed content or instruction files "
+                        "when Copilot is the head's only completed bot.",
+        }
+        waivers = Section("docs/agents/review.md", "## Waivers")
+        for version in store.Store(support.REAL_STORE).versions():
+            if version < 7:
+                continue
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as worktree:
+                watch = _render_watch(version, worktree)
+                rows = self.waiver_rows(waivers.read(Path(worktree, waivers.path).read_text(encoding="utf-8")))
+                self.assertEqual(set(rows), set(watch.KINDS), "Waivers rows vs Merge watch review kinds")
+                for kind, clause in rows.items():
+                    condition = clause.removesuffix(instructions.get(kind, ""))
+                    for tier in tiers:
+                        for security_applies in (False, True):
+                            with self.subTest(kind=kind, tier=tier, security_applies=security_applies):
+                                eligible = {
+                                    "Every tier.": True,
+                                    "Medium and high.": tier in ("medium", "high"),
+                                    "High only.": tier == "high",
+                                    "High with `Security review applies: yes`.": tier == "high" and security_applies,
+                                }
+                                self.assertIn(condition, eligible, f"Unrecognized eligibility: {clause}")
+                                self.assertEqual(watch._waiver_eligible(tier, kind, security_applies), eligible[condition],
+                                                 f"Merge watch vs Waivers: {clause}")
 
 
 class VersionFour(unittest.TestCase):
