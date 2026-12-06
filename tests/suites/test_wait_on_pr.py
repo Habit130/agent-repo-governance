@@ -202,12 +202,17 @@ class WaitLifecycle(unittest.TestCase):
         message = self.sent[0].split(" (read failures:")[0]
         pattern = message.replace(self.slot.pr, "OWNER/REPO#NUMBER").replace(nonce, "UUID").replace("change", "EVENT")
         self.assertIn("`" + pattern + "`", skill)
-        events = {self.slot.stop(nonce)}
-        for result in (self.slot.stop(nonce), self.slot.stop()):
+
+        def stop(*flags):
+            return self.command({"CODEX_THREAD_ID": self.slot.thread}, "stop", "owner/repo", "268", *flags).strip()
+
+        events = {stop("--notice", nonce)}
+        for result in (stop("--notice", nonce), stop()):
             self.assertIn("`" + result + "`", skill)
         for observations in ([{"state": "MERGED"}], [{"state": "CLOSED"}], [github()]):
             with redirect_stdout(StringIO()):
-                events.add(self.slot.stop(self.replay(observations)))
+                nonce = self.replay(observations)
+            events.add(stop("--notice", nonce))
         receipt_row, = (line for line in skill.splitlines() if line.startswith("| Validated event |"))
         self.assertEqual(set(re.findall(r"`([a-z]+)`", receipt_row)), events)
 

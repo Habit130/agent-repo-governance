@@ -35,8 +35,10 @@ also a conflict; remove it only at habit's confirmation. At Repair, list each fo
 Use After merge in `store/<version>/templates/docs/agents/builder.md` beside this skill.
 Only version 7 or later permits “not applicable”. At high an older policy still requires
 product CI or a local smoke chosen in advance, including an Upgrade from version 6 to 7.
-For a proposed local smoke, confirm the command, its prerequisites, what it proves and leaves untested, and its success
-criterion with habit. Use a permitted product check.
+In version 1, count only a default-branch product build or test on the exact squash commit.
+State its absence if only governance audits, PR CI or a Release dispatch ran.
+For a proposed local smoke, confirm the permitted product check, prerequisites, success
+criterion and what it proves and leaves untested with habit.
 
 - The Upgrade to version 4 is still high.
 - When retiring the older Bugbot rule file, tell habit to disconnect the Cursor GitHub App

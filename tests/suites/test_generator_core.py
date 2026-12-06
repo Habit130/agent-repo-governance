@@ -568,14 +568,20 @@ class SkillFiles(unittest.TestCase):
         self.assertIn("render", seen)
 
     def test_skill_json_examples_match_confirmed_and_issue_fact_keys(self):
-        from govlib import record
+        from govlib import record, render
         from test_scenario_runner import FACTS, runner
 
         docs = "\n".join(path.read_text() for path in Path(self.SKILL).glob("*.md"))
         confirmed = re.findall(r"Confirmed JSON shape:\s*`([^\n`]+)`", docs)
         self.assertTrue(confirmed, "missing confirmed JSON example")
+        legacy = json.loads(Path(support.REAL_STORE, "1", "manifest.json").read_text())
+        with_bots = json.loads(Path(support.REAL_STORE, "3", "manifest.json").read_text())
         for example in confirmed:
-            self.assertEqual(set(json.loads(example)), set(record.CONFIRMED_KEYS_V3))
+            values = json.loads(example)
+            self.assertEqual(set(values), set(record.CONFIRMED_KEYS_V3))
+            render.check_confirmed(values, with_bots)
+            del values["review_bots"]
+            render.check_confirmed(values, legacy)
 
         blocks = runner.BLOCK.findall(docs)
         self.assertTrue(blocks, "missing govern-facts example")
@@ -585,7 +591,8 @@ class SkillFiles(unittest.TestCase):
             for key in ("rules", "sensitive_paths", "actions_secrets"):
                 self.assertTrue(data[key], key)
                 for item in data[key]:
-                    self.assertEqual(set(item), set(FACTS[key][0]), key)
+                    expected = record.PATH_KEYS if key == "sensitive_paths" else FACTS[key][0]
+                    self.assertEqual(set(item), set(expected), key)
 
     def smoke_section(self, heading):
         text = support.read_text(os.path.join(self.SKILL, "SKILL.md"))
@@ -607,6 +614,8 @@ class SkillFiles(unittest.TestCase):
         self.assertIn("After merge in `store/<version>/templates/docs/agents/builder.md`", legacy)
         self.assertIn("Only version 7 or later permits “not applicable”", legacy)
         self.assertIn("product CI or a local smoke chosen in advance", legacy)
+        self.assertIn("In version 1, count only a default-branch product build or test on the exact squash commit.",
+                      legacy)
 
     def test_local_smoke_selection_and_trial_respect_the_mode_and_tier(self):
         facts = self.smoke_section("1. Facts")
