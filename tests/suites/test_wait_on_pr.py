@@ -1,9 +1,11 @@
 """Offline replays at the GitHub read, local registration and queue boundaries of wait-on-pr."""
 
+import argparse
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -156,6 +158,63 @@ class WaitLifecycle(unittest.TestCase):
                 mock.patch.object(sys, "argv", ["wait_on_pr.py", *arguments]), redirect_stdout(output):
             wait.main()
         return output.getvalue()
+
+    def assert_skill_commands(self, skill):
+        parser = wait.build_parser()
+        commands, = (a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+        options = {flag for name in ("arm", "stop") for action in commands.choices[name]._actions
+                   for flag in action.option_strings if flag.startswith("--") and flag != "--help"}
+        self.assertEqual(set(re.findall(r"--[a-z][\w-]*", skill)), options)
+        examples = re.findall(r'wait_on_pr\.py" ([^\n]+)', skill)
+        self.assertEqual({line.split()[0] for line in examples}, {"arm", "stop"})
+        variants = re.findall(r"`([\w-]+ OWNER/REPO NUMBER [^`\n]+)`", skill)
+        for example in examples + variants:
+            argv = example.split()
+            samples = {"OWNER/REPO": "org/repo", "NUMBER": "1", "KIND": "merge", "UUID": self.slot.thread}
+            parser.parse_args([samples.get(arg, arg) for arg in argv])
+
+        durations = {kind: int(count) * {"minutes": 60, "hours": 3600}[unit]
+                     for kind, count, unit in re.findall(r"\| `([\w-]+)` \| (\d+) (minutes|hours) \|", skill)}
+        self.assertEqual(durations, wait.DURATIONS)
+        harnesses = set(re.findall(r"`--harness ([\w-]+)`", skill))
+        self.assertEqual(harnesses, set(wait.IDENTITIES))
+        for name in ("arm", "stop"):
+            self.assertEqual(harnesses, set(commands.choices[name]._option_string_actions["--harness"].choices))
+
+    def test_skill_matches_the_wait_cli(self):
+        skill = Path(wait.__file__).with_name("SKILL.md").read_text()
+        self.assert_skill_commands(skill)
+        without_merge = "\n".join(line for line in skill.splitlines() if not line.startswith("| `merge` |"))
+        for changed in (skill.replace("--notice", "--unknown"), without_merge):
+            with self.assertRaises(AssertionError):
+                self.assert_skill_commands(changed)
+
+    def test_skill_matches_live_notices_and_receipts(self):
+        skill = Path(wait.__file__).with_name("SKILL.md").read_text()
+        output = StringIO()
+        with redirect_stdout(output):
+            nonce = self.replay([wait.ReadFailure("offline"), github(), github(nit=True)])
+        registration, baseline, recheck, armed = output.getvalue().splitlines()
+        for prefix, line in (("Registration nonce=", registration), ("Baseline unavailable", baseline),
+                             ("Recheck GitHub", recheck), ("Armed", armed)):
+            self.assertTrue(line.startswith(prefix), line)
+            self.assertIn("`" + prefix + ("UUID" if prefix.endswith("=") else "") + "`", skill)
+        message = self.sent[0].split(" (read failures:")[0]
+        pattern = message.replace(self.slot.pr, "OWNER/REPO#NUMBER").replace(nonce, "UUID").replace("change", "EVENT")
+        self.assertIn("`" + pattern + "`", skill)
+
+        def stop(*flags):
+            return self.command({"CODEX_THREAD_ID": self.slot.thread}, "stop", "owner/repo", "268", *flags).strip()
+
+        events = {stop("--notice", nonce)}
+        for result in (stop("--notice", nonce), stop()):
+            self.assertIn("`" + result + "`", skill)
+        for observations in ([{"state": "MERGED"}], [{"state": "CLOSED"}], [github()]):
+            with redirect_stdout(StringIO()):
+                nonce = self.replay(observations)
+            events.add(stop("--notice", nonce))
+        receipt_row, = (line for line in skill.splitlines() if line.startswith("| Validated event |"))
+        self.assertEqual(set(re.findall(r"`([a-z]+)`", receipt_row)), events)
 
     def test_native_and_queued_completion_are_isolated_for_the_same_uuid_and_pr(self):
         codex = {"CODEX_THREAD_ID": self.slot.thread}

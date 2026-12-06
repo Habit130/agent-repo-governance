@@ -7,8 +7,10 @@ case also checks CRIT-5: no stand-in call is a write, except accepting habit's i
 the case that runs it, and the worktree and the machine home are byte-for-byte unchanged.
 """
 
+import argparse
 import json
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -532,6 +534,66 @@ class SkillFiles(unittest.TestCase):
 
     SKILL = os.path.dirname(os.path.dirname(support.GOVERN))
 
+    def test_public_subcommands_have_help(self):
+        import govern
+
+        commands, = (a for a in govern.build_parser()._actions if isinstance(a, argparse._SubParsersAction))
+        descriptions = {a.dest: a.help for a in commands._choices_actions}
+        for name in commands.choices:
+            with self.subTest(command=name):
+                self.assertTrue((descriptions.get(name) or "").strip())
+                self.assertNotEqual(descriptions[name], argparse.SUPPRESS)
+
+    def test_skill_commands_parse_with_the_documented_flags(self):
+        import govern
+
+        parser = govern.build_parser()
+        commands, = (a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+        seen = set()
+        flags = {option for sub in commands.choices.values() for option in sub._option_string_actions}
+        for path in Path(self.SKILL).glob("*.md"):
+            doc = path.read_text()
+            # Inline examples can wrap. Shell-block commands occupy their own line.
+            for inline, line in re.findall(r"`<entry>\s+([^`]+)`|^\s*<entry>[ \t]+([^\n]+)", doc, re.M):
+                argv = re.sub(r"<[^>]+>", "VALUE", inline or line).split()
+                with self.subTest(file=path.name, argv=argv):
+                    choices = commands.choices[argv[0]]
+                    for arg in argv[1:]:
+                        if arg.startswith("--") and arg != "--":
+                            self.assertIn(arg.partition("=")[0], choices._option_string_actions)
+                    parser.parse_args(argv)
+                seen.add(argv[0])
+            for option in re.findall(r"`(--[\w-]+)", doc):
+                self.assertIn(option, flags, path.name)
+        self.assertIn("render", seen)
+
+    def test_skill_json_examples_match_confirmed_and_issue_fact_keys(self):
+        from govlib import record, render
+        from test_scenario_runner import FACTS, runner
+
+        docs = "\n".join(path.read_text() for path in Path(self.SKILL).glob("*.md"))
+        confirmed = re.findall(r"Confirmed JSON shape:\s*`([^\n`]+)`", docs)
+        self.assertTrue(confirmed, "missing confirmed JSON example")
+        legacy = json.loads(Path(support.REAL_STORE, "1", "manifest.json").read_text())
+        with_bots = json.loads(Path(support.REAL_STORE, "3", "manifest.json").read_text())
+        for example in confirmed:
+            values = json.loads(example)
+            self.assertEqual(set(values), set(record.CONFIRMED_KEYS_V3))
+            render.check_confirmed(values, with_bots)
+            del values["review_bots"]
+            render.check_confirmed(values, legacy)
+
+        blocks = runner.BLOCK.findall(docs)
+        self.assertTrue(blocks, "missing govern-facts example")
+        for example in blocks:
+            data = runner.parse_issue("```govern-facts\n%s\n```" % example)
+            self.assertIsNotNone(data, "govern-facts keys differ from the issue parser")
+            for key in ("rules", "sensitive_paths", "actions_secrets"):
+                self.assertTrue(data[key], key)
+                for item in data[key]:
+                    expected = record.PATH_KEYS if key == "sensitive_paths" else FACTS[key][0]
+                    self.assertEqual(set(item), set(expected), key)
+
     def smoke_section(self, heading):
         text = support.read_text(os.path.join(self.SKILL, "SKILL.md"))
         body = text.split("\n## " + heading + "\n", 1)[1].split("\n## ", 1)[0]
@@ -542,31 +604,24 @@ class SkillFiles(unittest.TestCase):
         for clause in (
             "Initialize uses the version it will render, including when the record does not parse.",
             "Upgrade and Repair use the version already adopted on the default branch.",
-            "Before rendering, read After merge in `store/<version>/templates/docs/agents/builder.md` "
-            "beside this skill, using that policy version in every PR-producing mode.",
-            "From version 7, read `store/<version>/templates/docs/agents/after-merge.md` instead, "
-            "including its Product smoke section.",
-            "Only version 7 or later permits “not applicable”.",
-            "An earlier policy, including an Upgrade from version 6 to version 7, still requires "
-            "product CI or a local smoke chosen in advance at high.",
+            "Before rendering under version 7 or later, apply Product smoke in "
+            "`store/<version>/templates/docs/agents/after-merge.md`",
+            "[Policies before version 7](conditional.md#policies-before-version-7)",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, facts)
         self.assertNotIn("If no executable smoke can be determined, stop before creating the ticket", facts)
+        legacy = " ".join(Path(self.SKILL, "conditional.md").read_text().split())
+        self.assertIn("After merge in `store/<version>/templates/docs/agents/builder.md`", legacy)
+        self.assertIn("Only version 7 or later permits “not applicable”", legacy)
+        self.assertIn("product CI or a local smoke chosen in advance", legacy)
+        self.assertIn("In version 1, count only a default-branch product build or test on the exact squash commit.",
+                      legacy)
 
     def test_local_smoke_selection_and_trial_respect_the_mode_and_tier(self):
         facts = self.smoke_section("1. Facts")
         for clause in (
-            "At every tier, identify default-branch product CI that builds or tests the merged commit. "
-            "After merge, check its result for the exact squash commit, even when the same workflow also runs on PRs.",
-            "A failing qualifying run is failed smoke.",
-            "If there is no such CI, state its absence. Below high, a missing local smoke does not block the run.",
-            "For high, or an Upgrade that could become high depending on habit’s answer, prepare the high smoke item.",
-            "Use the reader in Judgment for all repository text, including runbooks and command inventories.",
-            "If no check command exists, propose a specific one with its prerequisites and success criterion.",
-            "Explain in Chinese what it proves and what it leaves untested for habit to confirm.",
-            "Any command, including one habit names, must build, run or test the product and obey "
-            "repository command prohibitions.",
+            "Under every policy, prepare the smoke item for a high run or an Upgrade that could become high. "
             "If neither a smoke nor “not applicable” is available, say what is missing in the confirmation.",
             "Only Initialize may try a proposed smoke before habit answers, in a temporary worktree.",
             "Try it only if local, permitted, credential-free, and free of publishing, deployment and "
@@ -662,6 +717,7 @@ class SkillFiles(unittest.TestCase):
         text = " ".join(support.read_text(os.path.join(self.SKILL, "SKILL.md")).split())
         writing = text.split("## 5. Writing", 1)[1]
         for rule in (
+            "Never invent the review bot list.",
             "For Antigravity files, Repair stops at the listing and Upgrade applies only confirmed changes.",
             "Move the repository's own skills, including those from `_agents/skills/`, to `.agents/skills/`, "
             "with a `.claude/skills/` link.",
@@ -674,10 +730,16 @@ class SkillFiles(unittest.TestCase):
 
     def test_antigravity_aliases_and_personal_folder_use_the_existing_file_checks(self):
         skill = support.read_text(os.path.join(self.SKILL, "SKILL.md"))
-        policy = " ".join(skill.split("Antigravity's own files", 1)[1].split("Each rule's text", 1)[0].split())
+        policy = " ".join(Path(self.SKILL, "conditional.md").read_text().split())
         with self.subTest(step="before general rule classification"):
             self.assertIn("Apply Antigravity's personal-folder exclusion before classifying any rule.",
                           skill.split("Sort every rule found in instructions", 1)[0])
+            self.assertIn("(conditional.md#antigravity-files-and-rules-manifests)",
+                          skill.split("Sort every rule found in instructions", 1)[0])
+        confirmation = self.smoke_section("3. The confirmation")
+        for mode in ("Upgrade", "Repair with drift"):
+            item = confirmation.split("- **" + mode + "**", 1)[1].split("- **", 1)[0]
+            self.assertIn("(conditional.md#antigravity-files-and-rules-manifests)", item, mode)
         for rule in (
             "In every step, `_agents/` follows `.agents/` and `_agent/` follows `.agent/`.",
             "If the root `.gemini/config.json` passes, list it with the folder its `personal_customization_dir` "
@@ -694,7 +756,8 @@ class SkillFiles(unittest.TestCase):
 
     def test_a_rules_manifest_carries_the_rules_of_the_files_it_names(self):
         text = " ".join(support.read_text(os.path.join(self.SKILL, "SKILL.md")).split())
-        gate = ("Apply the byte-identity check to every Antigravity file, including each file a "
+        text += " " + " ".join(Path(self.SKILL, "conditional.md").read_text().split())
+        gate = ("Apply the reader's byte-identity check to every Antigravity file, including each file a "
                 "`rules.json` selects. Name a failing file by location only.")
         fails = ("On failure, name only the location, skip sorting and keep the file until habit decides.")
         for required in (gate, fails,

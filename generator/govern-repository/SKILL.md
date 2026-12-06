@@ -9,8 +9,9 @@ metadata:
 # Govern a repository
 
 This run is a Builder delivery. Initialize and Repair are high. An Upgrade takes the tier
-the default branch's adopted policy gives it, not the rendered target version; the Upgrade to
-version 4 is still high. It takes no arguments and starts from the repository's directory.
+the default branch's adopted policy gives it, not the rendered target version.
+For a policy before version 7, read [Policies before version 7](conditional.md#policies-before-version-7)
+for smoke, tier, retiring files, review waivers and rereads.
 `<entry>` below is `/usr/bin/python3 <this skill's directory>/scripts/govern.py`.
 Each subcommand prints JSON; save each report in the run's report directory below.
 
@@ -59,46 +60,27 @@ in English and no code, diffs or paths. It names its sender and target.
      confirmation, and unread items under `drift.github.unreadable` are named there as
      unverified. "No drift" is said only for the no-drift outcome.
 
-   `drift.github.owner_script_checks` is the accepted blind spot: settings the agent account
-   can never read, which the owner script checks. They are never unverified, unread or drift,
-   and never decide whether habit gets the owner-script command.
 4. Run `<entry> inspect`.
 5. **Product smoke.** Initialize uses the version it will render, including when the record
    does not parse. Upgrade and Repair use the version already adopted on the default branch.
-   Before rendering, read After merge in `store/<version>/templates/docs/agents/builder.md`
-   beside this skill, using that policy version in every PR-producing mode. From version 7,
-   read `store/<version>/templates/docs/agents/after-merge.md` instead, including its Product
-   smoke section. Apply that rule when preparing the confirmation.
-   Only version 7 or later permits “not applicable”.
-   An earlier policy, including an Upgrade from version 6 to version 7, still requires product
-   CI or a local smoke chosen in advance at high.
-   - At every tier, identify default-branch product CI that builds or tests the merged
-     commit. After merge, check its result for the exact squash commit, even when the same
-     workflow also runs on PRs. A failing qualifying run is failed smoke. Governance audits,
-     PR CI and a Release dispatch do not qualify.
-     If there is no such CI, state its absence. Below high, a missing local smoke does not
-     block the run.
-   - For high, or an Upgrade that could become high depending on habit’s answer, prepare the
-     high smoke item. Use the reader in Judgment for all repository text, including runbooks
-     and command inventories. When a local smoke is needed, use an existing check command if
-     available. If no check command exists, propose a specific one with its prerequisites and
-     success criterion. Explain in Chinese what it proves and what it leaves untested for
-     habit to confirm. Any command, including one habit names, must build, run or test the
-     product and obey repository command prohibitions. If neither a smoke nor “not applicable”
-     is available, say what is missing in the confirmation.
-   - Only Initialize may try a proposed smoke before habit answers, in a temporary worktree.
-     Try it only if local, permitted, credential-free, and free of publishing, deployment and
-     production-resource access. If untried, say so. At Upgrade and Repair, propose it using
-     only the reader and run it after merge.
+   Before rendering under version 7 or later, apply Product smoke in
+   `store/<version>/templates/docs/agents/after-merge.md` beside this skill.
+   For an earlier policy use [Policies before version 7](conditional.md#policies-before-version-7).
+   Under every policy, prepare the smoke item for a high run or an Upgrade that could become
+   high. If neither a smoke nor “not applicable” is available, say what is missing in the
+   confirmation.
+   Only Initialize may try a proposed smoke before habit answers, in a temporary worktree.
+   Try it only if local, permitted, credential-free, and free of publishing, deployment and
+   production-resource access. If untried, say so. At Upgrade and Repair, propose it using
+   only the reader and run it after merge.
 
 ## 2. Judgment
 
 At Initialize, Upgrade and Repair, read, sort or quote repository text only from
 `<entry> read -- <path>`.
 Use this reader for every file whose text enters the issue, confirmation or a message to
-habit, including commands and runbooks. Use the returned `text`. The reader applies the
-byte-identity check and identifies credentials by type and location. Exit 1 returns just
-the path. On failure, name only the location, skip sorting and keep the file until habit decides.
+habit, including commands and runbooks. Use the returned `text`. On failure, name only the location,
+skip sorting and keep the file until habit decides.
 
 At Initialize or a rebuilt record, make every entry below. At Upgrade, use the reader to
 sort conflicts in repository-owned content. Run only the reader for this judgment. Keep
@@ -107,6 +89,8 @@ At Repair, use only the reader when listing files. Make none of the Initialize p
 leave Antigravity's files as they are.
 
 - **Rules.** Apply Antigravity's personal-folder exclusion before classifying any rule.
+  When inspection finds an Antigravity file, personal folder or rules manifest, first
+  apply [Antigravity files and rules manifests](conditional.md#antigravity-files-and-rules-manifests).
   Sort every rule found in instructions, process documents, contributing guides
   and files at version paths into one class:
   - `covered`: the model already holds it, so it is dropped and listed;
@@ -118,34 +102,6 @@ leave Antigravity's files as they are.
   - `removed`: an earlier decision removes it: a root `CLAUDE.md` once carried, any
     `AGENTS.override.md`, any `GEMINI.md`, `.codex/`, committed harness permission settings and agent
     definitions, issue templates of a replaced process, an older Bugbot rule file.
-
-  Antigravity's own files follow the `removed` rule too, so its sessions read `AGENTS.md`'s
-  policy. In every step, `_agents/` follows `.agents/` and `_agent/` follows `.agent/`.
-  Apply the byte-identity check to every Antigravity file, including each file a
-  `rules.json` selects. Name a failing file by location only. If the root `.gemini/config.json`
-  passes, list it with the folder its `personal_customization_dir` names and propose removing
-  the config. Throughout the run, keep files inside the named personal folder in place.
-  Exclude them from the general Rules classification, manifest sorting, removals and skill
-  moves, including every `GEMINI.md` and any file selected by a `rules.json`. Keep a manifest with such an
-  unexamined entry until habit decides. Sort the rules of every `GEMINI.md`, every `.agents/`
-  `AGENTS.md`, `GEMINI.md` and `rules/` file, and every `.agent/` rule that passes as a root
-  `CLAUDE.md`'s, then class the file `removed`. List `.agents/` hooks (`hooks.json`), MCP
-  servers (`mcp_config.json`), `plugins/`, custom subagents (`agents/`) and `workflows/` for
-  habit and propose removing them, as `.codex/`. For a `rules.json` that passes, list each
-  of its entries for habit, sort the rules of each file it selects that passes, and keep
-  such a file when it lies outside `.agents/` and `.agent/`. A `rules.json` that fails, or a
-  selected file that fails, keeps the manifest until habit decides. Class the manifest
-  `removed` once every entry is accounted for. When an entry selects a directory, uses a
-  filter, inherits another manifest, or resolves to a link or to no tracked regular file,
-  name it for habit with the rules it leaves unaccounted for, and keep the manifest until
-  habit decides on that entry. List workspace skills under `.agents/skills/` for habit and
-  keep them, since other harnesses may read them. The legacy `.agent/` directory follows the
-  same groups: the same files, hooks, MCP servers, plugins, subagents, workflows and skills,
-  handled the same way. At Upgrade to version 6 or later, each file of the first two groups
-  that passes the check conflicts with the new fixed rule: sort its rules and propose its
-  removal, a `rules.json` only once every entry is accounted for; a file that fails is named
-  by location only. At Upgrade to version 6 or later, the verified personal-folder config is
-  also a conflict; remove it only at habit's confirmation. At Repair, list each for habit and change nothing.
 
   Each rule's text is quoted with its file, except a credential in a rule, which is never
   quoted: its text names the credential's type and location instead (`AGENTS.md`, Secrets). Sort other files the model never writes, such as
@@ -161,9 +117,7 @@ leave Antigravity's files as they are.
 - **Review bots**, when the version's manifest lists `review_bots`: propose those bots,
   enabled in the manifest's order, and name what each needs from habit (the `preconditions`
   checklist). habit's answer sets the record's enabled list and its order; a shorter list is
-  allowed. Under version 4 the list is the order to try for one slot; when exhausted,
-  medium takes a substituting Reviewer or habit's slot waiver, and high takes habit's wait
-  or slot waiver. Older adopted policies still set the run's review requirements.
+  allowed.
 - **Commands.** Run the manifests' and documents' build and test commands in a temporary
   worktree allocated as **Temporary paths** above, so the checkout stays untouched.
   If a listed command is the proposed product smoke, use only the optional trial in Facts.
@@ -196,18 +150,17 @@ Send one plain message, never a question tool, then end the turn and wait for ha
   they mean here; confirmed values the new version newly needs, such as the enabled review
   bots when its manifest lists `review_bots` and the record holds none; each generated file
   the new version's manifest `retired`, which rendering removes, with any step that leaves
-  to habit, such as disconnecting the Cursor GitHub App once its rule file is gone;
-  repository-owned content that conflicts with the new fixed rules, Antigravity's files
-  included; any ruleset or
-  required-check change, applied after merge; the Upgrade’s smoke item from Facts; and anything
-  unverified. The Upgrade's own PR is reviewed under the policy on the default branch, the
+  to habit; repository-owned content that conflicts with the new fixed rules, including
+  [Antigravity files and rules manifests](conditional.md#antigravity-files-and-rules-manifests)
+  when found; any ruleset or required-check change, applied after merge; the Upgrade’s smoke
+  item from Facts; and anything unverified. The Upgrade's own PR is reviewed under the policy on the default branch, the
   old version's; the new version's rules bind from the first PR after it merges. The new
   version's Merge watch may leave that PR's old review bots unjudged, so its Reviewer checks
-  them before the merge. For the version 4 transition on a version 3 base only, an existing
-  owner/exact-head `reviewer` waiver leaves that check to the Builder. Versions 1 and 2 still
-  require the Reviewer status.
+  them before the merge. Under policies before version 7, apply
+  [Policies before version 7](conditional.md#policies-before-version-7).
 - **Repair with drift** holds only the drift found, how it is restored, the smoke item from Facts,
-  any Antigravity file found (listed, left as it is), and anything unverified.
+  any [Antigravity files and rules manifests](conditional.md#antigravity-files-and-rules-manifests)
+  found (listed, left as they are), and anything unverified.
 
 When the policy permits “not applicable” and the contents support it, give that finding and
 its basis in place of a smoke in Initialize item 2 (including a rebuilt record), at Repair,
@@ -238,12 +191,19 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
   location instead (`AGENTS.md`, Secrets);
   `class` holds its classification, and rewritten carried text belongs outside this block.
 
-  ```text
-  rules: [{"text", "file", "class"}]        sensitive_paths: [{"pattern", "floor"}]
-  required_checks: [name]                   actions_secrets: [{"name", "purpose", "service"}]
-  labels_to_create: [name]                  nested_agents_md: [path]
-  generator_identity: the identity subcommand's "identity"
-  ```
+  Use the observed values in this shape, including the identity from the identity subcommand.
+
+```govern-facts
+{
+  "rules": [{"text": "<original rule>", "file": "<path>", "class": "<classification>"}],
+  "sensitive_paths": [{"pattern": "<pattern>", "floor": "<tier>"}],
+  "required_checks": ["<job>"],
+  "actions_secrets": [{"name": "<name>", "purpose": "<purpose>", "service": "<issuer>"}],
+  "labels_to_create": ["<label>"],
+  "nested_agents_md": ["<path>"],
+  "generator_identity": "<identity>"
+}
+```
 
 - acceptance criteria and verification commands: exact comparison and the repository's
   commands that worked. A command that failed is listed as failing, outside Verification.
@@ -269,17 +229,13 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    to keep it, skip the change. If keeping it prevents exact comparison from passing, stop
    before render. Carry existing text forward only from a passing read in the fresh worktree.
 3. Render: `<entry> render --dest <worktree> --repository <owner/name> --default-branch
-   <branch> --confirmed <file>`, the file holding JSON with `sensitive_paths` and
-   `required_checks`, plus `review_bots`, habit's list, when the version's manifest lists
-   `review_bots`. Render refuses without it and writes nothing; no session invents the
-   list. Upgrade keeps the confirmed values habit didn't change. Render removes each retired
-   file an earlier version generated and lists it under `removed`; a file there the
-   generator didn't write stays. When `mode`
-   listed `drift.markers`, first run `<entry> mend-markers --worktree <worktree>`: it gives each
-   mixed file one well-formed marker block at the record's version, restoring the markers or
-   rebuilding the governance part as `repair` says, and keeps the file's repository-owned
-   content. Quote each `dropped` line in a comment on the issue. A refusal ends the run like
-   any exit 2.
+   <branch> --confirmed <file>`. Confirmed JSON shape:
+   `{"sensitive_paths": [], "required_checks": [], "review_bots": []}`. Fill the lists with
+   habit's confirmed values. Include review bots only when the version's manifest lists them,
+   in habit's order. Never invent the review bot list. Upgrade retains confirmed values habit
+   didn't change.
+   For `drift.markers`, first run `<entry> mend-markers --worktree <worktree>` and quote each
+   `dropped` line in a comment on the issue.
    Remove a target first only where a version path holds another file, never a mixed file
    with governance markers: render replaces fixed files, and writes a removed mixed file whole.
 4. Write the repository-owned content: `AGENTS.md`'s "This repository" section, with the
@@ -321,23 +277,16 @@ A run with no issue and no PR starts at step 2 and reports only to habit.
    if the ticket requires no smoke and there is no product CI, state its absence and continue.
    At every adopted policy version, reread each required review's result and the Merge
    summary from GitHub for the PR's exact head at merge before reporting; report only what
-   that reading shows. Apply the adopted policy's Reviewer reread rule:
-
-   - **Adopted policy below version 4:**
-     Before any after-merge report, reread from GitHub, for the PR's exact head at merge:
-     each required review's result, at medium and high the Comment review and the `Reviewer`
-     status, and the Merge summary. The report states only what that reading shows.
-   - **Adopted policy version 4:** reread the Comment review and `Reviewer` status only when
-     a Reviewer ran.
-2. Run `<entry> handover --mode-facts <saved mode report>`, adding
-   `--required-checks-changed` when habit's answer changed them. When `owner_command` is true,
+   that reading shows.
+   For an adopted policy through version 4, apply its [Reviewer reread rule](conditional.md#policies-before-version-7).
+2. Run `<entry> handover --mode-facts <saved mode report>`. When habit changed the required
+   checks, use `<entry> handover --mode-facts <saved mode report> --required-checks-changed`.
+   When `owner_command` is true,
    give habit `<entry> owner-command --repository <owner/name>`'s command, with each of the
    report's `lines` verbatim beside it and each unverified item named. Hand it once per run.
    When it is false, the run ends here with the Chinese report.
 3. After habit's run, fetch `origin` and allocate a temporary worktree as **Temporary paths**
-   above at the default branch's head, then run `<entry> mode` once there. It reads the rulesets
-   and readable settings as the agent account, and `<entry> preconditions` reads your own permission and, on a private repository, whether
-   the rules are in effect: its `private` item and `rules_in_effect`. Report on the issue in
+   above at the default branch's head, then run `<entry> mode` and `<entry> preconditions` once there. Report on the issue in
    English, where there is one, and to habit in Chinese, with whatever stays unread beside
    habit's owner-script report. When the `private` item fails, the issue records
    `rules_in_effect.issue_line` and habit hears its `habit_lines` verbatim. Its `command`, when
