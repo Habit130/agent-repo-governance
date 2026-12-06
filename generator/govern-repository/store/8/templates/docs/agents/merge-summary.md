@@ -64,7 +64,7 @@ Neither copy includes paths, line numbers, diffs or snippets.
 
 ## The merge handoff
 
-Recheck a PR held open across an Upgrade or a policy change read by the gate. Recheck if uncertain. For an ordinary PR also run judge and confirm before handing over the pinned command. On Initialize follow [Checks first](#checks-first), item 4. Judge an Upgrade under its base policy.
+On Initialize follow [Checks first](#checks-first), item 4. For every non-Initialize PR, follow the receipt procedure below. Judge an Upgrade under its base policy.
 
 Use the PR number and full reviewed SHA in both commands. Verify a fresh temporary default-branch clone against the remote before running its helper. Stop on any failed command.
 
