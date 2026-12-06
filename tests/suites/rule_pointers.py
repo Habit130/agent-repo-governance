@@ -4,6 +4,7 @@ import ast
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
+import html
 import io
 import posixpath
 import re
@@ -50,7 +51,7 @@ def prose(path, text):
                     literal = node.body[0]
                     kept[literal.lineno - 1:literal.end_lineno] = lines[literal.lineno - 1:literal.end_lineno]
         lines = kept
-    elif not path.endswith(".md"):
+    elif not path.lower().endswith(".md"):
         lines = [script_comment(line) for line in lines]
 
     marker = None
@@ -118,11 +119,12 @@ class Sections:
             short = re.sub(r" \(#\d+\)$", "", name(title))
             if short != name(title):
                 self.targets[short].append(target)
+        definitions = link_definitions(lines)
         for i, (start, level, title) in enumerate(headings):
             end = next((pos for pos, depth, _ in headings[i + 1:] if depth <= level), len(lines))
             target = Target(title, start, end)
             self.targets[name(title)].append(target)
-            slug = re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+            slug = heading_slug(title, definitions)
             anchor = slug
             suffix = 0
             while anchor in self.anchors:
@@ -153,7 +155,6 @@ class Sections:
                      if parent.start <= target.start < parent.end), None)
 
 
-LINK = re.compile(r"\[[^\]\n]*\]\(([^()\s]+)\)")
 FILE = re.compile(r"(?<![\w/.-])`?((?:[.\w-]+/)*[\w-]+\.md)`?(?=,|'s |’s )")
 NUMBER = re.compile(r"\b(?:steps?|items?)\s+(\d+(?:\s*(?:to|and|[–-])\s*\d+)*)", re.I)
 # A prose citation can run into another clause without closing punctuation.
@@ -167,39 +168,167 @@ ARROW = re.compile(r"(?<!\[)\b([A-Z][a-z]+) → (?=[A-Z])")
 
 
 DEFINITION = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)")
-REFERENCE_LINK = re.compile(r"\[([^\]\n]+)\](?:\[([^\]\n]*)\])?(?![(:])")
 
 
-def markdown_links(text, lines):
-    for link in LINK.finditer(text):
-        yield link, link[1]
+@dataclass(frozen=True)
+class MarkdownLink:
+    start: int
+    end: int
+    label: str
+    href: str
+
+
+BRACKETS = re.compile(r"\\[^\n]|\[|\]|\n[ \t]*\n")
+PATH_TOKEN = re.compile(r"\\[^\n]|[^()\\\s]+|[()]")
+LINK_END = re.compile(r"""(?:\s+(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\((?:\\.|[^()])*\)))?\s*\)""")
+
+
+def inline_destination(text, pos):
+    """Read an angle destination or a path with balanced parentheses, then an optional title."""
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    start = pos
+    if text.startswith("<", pos):
+        angle = re.match(r"<([^<>\n]*)>", text[pos:])
+        if not angle:
+            return None
+        href = angle[1]
+        pos += angle.end()
+    else:
+        depth = 0
+        while (token := PATH_TOKEN.match(text, pos)):
+            if token[0] == ")" and depth == 0:
+                break
+            if token[0] == "(":
+                depth += 1
+            elif token[0] == ")":
+                depth -= 1
+            pos = token.end()
+        if depth:
+            return None
+        href = text[start:pos]
+    end = LINK_END.match(text, pos)
+    if end:
+        return end.end(), href
+
+
+def link_definitions(lines):
     definitions = {}
     for line in lines:
         match = DEFINITION.match(line)
         if match:
             definitions.setdefault(name(match[1]), match[2])
-    if definitions:
-        for link in REFERENCE_LINK.finditer(text):
-            label = name(link[2] or link[1])
-            if label in definitions:
-                yield link, definitions[label]
+
+    return definitions
+
+
+def markdown_links(text, definitions):
+    openings = []
+    consumed = 0
+    for token in BRACKETS.finditer(text):
+        if token.start() < consumed:
+            continue
+        if token[0] == "[":
+            openings.append(token.start())
+        elif token[0].startswith("\n"):
+            openings.clear()
+        elif token[0] == "]" and openings:
+            start = openings.pop()
+            label = text[start + 1:token.start()]
+            end = token.end()
+            if text.startswith("(", end):
+                destination = inline_destination(text, end + 1)
+                if not destination:
+                    continue
+                end, href = destination
+            else:
+                if not definitions or text.startswith(":", end):
+                    continue
+                ref = re.match(r"\[([^\]\n]*)\]", text[end:])
+                key = name(ref[1] or label) if ref else name(label)
+                if key not in definitions:
+                    continue
+                href = definitions[key]
+                if ref:
+                    end += ref.end()
+            consumed = end
+            yield MarkdownLink(start, end, label, href)
+
+
+# Comments and code spans can cross source lines. Keep positions for diagnostics.
+LITERAL = re.compile(r"<!--.*?(?:-->|\Z)|(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
+
+
+def markdown_prose(root, path, keep_code):
+    text = "\n".join(prose(path, (root / path).read_text(encoding="utf-8")))
+
+    def mask(match):
+        if keep_code and match[1]:
+            return match[0]
+        return re.sub(r"[^\n]", " ", match[0])
+
+    return LITERAL.sub(mask, text)
+
+
+def heading_slug(title, definitions):
+    for link in reversed(list(markdown_links(title, definitions))):
+        title = title[:link.start] + link.label + title[link.end:]
+    # Preserve underscores inside code or identifiers. Only paired emphasis
+    # delimiters around words disappear from the rendered heading.
+    parts = []
+    for span in re.split(r"((?<!`)(?:`+)[^`]+`+)", title):
+        if not span.startswith("`"):
+            span = re.sub(r"(?<![\w\\])(_{1,3})(?=\S)(.+?)(?<=\S)\1(?!\w)", r"\2", span)
+            span = html.unescape(re.sub(r"</?[A-Za-z][^>]*>", "", span))
+        parts.append(span)
+    return re.sub(r"[^\w -]", "", "".join(parts).lower()).strip().replace(" ", "-")
+
+
+def overview_link_failures(root):
+    """Check Markdown links from the repository overview and glossary, including same-page links."""
+    root = root.resolve()
+    anchors = {}
+    failures = []
+    for source in ("README.md", "GLOSSARY.md"):
+        text = markdown_prose(root, source, keep_code=False)
+        for link in markdown_links(text, link_definitions(text.splitlines())):
+            url = urlsplit(link.href.removeprefix("<").removesuffix(">"))
+            path = re.sub(r"\\([^\w\s])", r"\1", unquote(url.path)) or source
+            if url.scheme or url.netloc or not path.lower().endswith(".md"):
+                continue
+            target = (root / path.lstrip("/")).resolve()
+            anchor = unquote(url.fragment)
+            if target.is_relative_to(root) and target.is_file():
+                if not anchor:
+                    continue
+                if target not in anchors:
+                    markup = markdown_prose(root, target.relative_to(root).as_posix(), keep_code=True)
+                    anchors[target] = Sections(markup.splitlines()).anchors
+                if anchor in anchors[target]:
+                    continue
+                problem = f"missing #{anchor}"
+            else:
+                problem = "missing file"
+            line = text.count("\n", 0, link.start) + 1
+            failures.append(f"{source}:{line}: {text[link.start:link.end]} → {path}: {problem}")
+    return failures
 
 
 def references(text, lines, source, indexes):
     """Yield the source location, pointer, destination and any following qualifiers."""
     paths = indexes
-    for link, href in markdown_links(text, lines):
-        url = urlsplit(href.removeprefix("<").removesuffix(">"))
+    for link in markdown_links(text, link_definitions(lines)):
+        url = urlsplit(link.href.removeprefix("<").removesuffix(">"))
         if url.scheme or url.netloc:
             continue
         path = posixpath.normpath(posixpath.join(posixpath.dirname(source), url.path)) if url.path else source
-        tail = text[link.end():]
+        tail = text[link.end:]
         numbered_contract = path.endswith((".py", ".sh")) and (
-            NUMBER.match(tail.lstrip(", ")) or STEP_BEFORE.search(text[:link.start()]))
+            NUMBER.match(tail.lstrip(", ")) or STEP_BEFORE.search(text[:link.start]))
         local_fragment = (url.fragment and path.endswith(".md")
                           and not any(covers(outside, path) for outside in UNROUTED))
         if path in paths or numbered_contract or local_fragment:
-            yield link.start(), link[0], path, unquote(url.fragment), tail
+            yield link.start, text[link.start:link.end], path, unquote(url.fragment), tail
     for file in FILE.finditer(text):
         candidates = pointer_targets(source, file[1])
         path = next((p for p in candidates if p in paths), None)
@@ -237,13 +366,7 @@ def references(text, lines, source, indexes):
         after = text[number.end():]
         if re.match(r" (?:of|in) (?:the )?[`\[]", after):
             continue
-        path = source
-        if source == "docs/build/live-checks.md":
-            paragraph = text[text.rfind("\n", 0, number.start()) + 1:].split("\n", 1)[0]
-            if "/bin/bash -n" in paragraph:
-                # This discussion of shell syntax checking cites the build commands.
-                path = "docs/agents/build.md"
-        yield number.start(), "", path, "", ", " + number[0]
+        yield number.start(), "", source, "", ", " + number[0]
 
 
 def standalone_scope(index, lines, source, path, line, text, start):

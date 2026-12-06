@@ -6,7 +6,8 @@ import unittest
 import support
 from materialized_version_support import VersionThreeRendered
 from draft_counterparts import draft_version
-from rule_pointers import ADOPTED_CONTRACTS, repository_paths, rendered_paths, section_failures
+from rule_pointers import (ADOPTED_CONTRACTS, overview_link_failures, rendered_paths,
+                           repository_paths, section_failures)
 
 
 class RepositorySectionPointers(support.TempDirCase):
@@ -14,6 +15,60 @@ class RepositorySectionPointers(support.TempDirCase):
         root = Path(support.REPO)
         failures = section_failures(root, repository_paths(root), ADOPTED_CONTRACTS)
         self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_overview_and_glossary_links(self):
+        failures = overview_link_failures(Path(support.REPO))
+        self.assertEqual(failures, [], "\n".join(failures))
+
+    def test_overview_and_glossary_reject_broken_local_links(self):
+        root = Path(self.path("repo"))
+        root.mkdir()
+        (root / "README.md").write_text(
+            "# Overview\n[Glossary](GLOSSARY.md#terms) and [absent](missing.md).\n"
+            "Follow Missing procedure. [External](https://example.org/gone.md#absent)\n")
+        (root / "GLOSSARY.md").write_text("# Terms\n[bad section](README.md#absent)\n")
+        self.assertEqual(sorted(overview_link_failures(root)), [
+            "GLOSSARY.md:2: [bad section](README.md#absent) → README.md: missing #absent",
+            "README.md:2: [absent](missing.md) → missing.md: missing file",
+        ])
+
+    def test_overview_markdown_destinations(self):
+        root = Path(self.path("repo"))
+        root.mkdir()
+        (root / "README.md").write_text(
+            "# Overview\n[Terms](/GLOSSARY.md#terms) and [top](#overview).\n"
+            "Example: `[example](gone.md)`.\n"
+            '[split\nlabel](GLOSSARY.md#absent "glossary")\n')
+        (root / "GLOSSARY.md").write_text("# Terms\n")
+        failures = overview_link_failures(root)
+        self.assertEqual(len(failures), 1, failures)
+        self.assertIn("README.md:4:", failures[0])
+        self.assertIn("GLOSSARY.md: missing #absent", failures[0])
+
+    def test_markdown_labels_and_literal_text(self):
+        root = Path(self.path("repo"))
+        root.mkdir()
+        (root / "README.md").write_text(
+            "[See [build]](missing(v2).md)\n"
+            "[Terms](GLOSSARY.md#see-terms)\n"
+            "<!-- [retired](gone.md) -->\n")
+        (root / "GLOSSARY.md").write_text("## See [Terms](README.md)\n")
+        self.assertEqual(overview_link_failures(root), [
+            "README.md:1: [See [build]](missing(v2).md) → missing(v2).md: missing file",
+        ])
+
+    def test_only_rendered_heading_text_supplies_anchors(self):
+        root = Path(self.path("repo"))
+        root.mkdir()
+        (root / "README.md").write_text(
+            "[gone](GLOSSARY.md#retired) [live](GLOSSARY.md#see-terms)\n"
+            "[code](GLOSSARY.md#use_a_b) [literal](GLOSSARY.md#snake_case)\n")
+        (root / "GLOSSARY.md").write_text(
+            "<!--\n## Retired\n-->\n## See _Terms_ <!-- old name -->\n"
+            "## `use_a_b`\n## snake_case\n")
+        self.assertEqual(overview_link_failures(root), [
+            "README.md:1: [gone](GLOSSARY.md#retired) → GLOSSARY.md: missing #retired",
+        ])
 
     def test_broken_pointer_in_repository_copy(self):
         root = Path(self.path("repo"))
