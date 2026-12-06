@@ -382,6 +382,21 @@ takes. Its docstring gives the setup, the probe PRs and what each assertion read
     - A merge gets HTTP 405, `Repository rule violations found`, with
       `Required status check "governance-gate" is failing.` while the gate fails, and
       `Cannot update this protected ref.`
+- **Version 7, observed 2026-12-05.** On [PR Habit130/governance-sandbox#290](https://github.com/Habit130/governance-sandbox/pull/290),
+  the handoff verifier selected [run 47460933320](https://github.com/Habit130/governance-sandbox/actions/runs/47460933320),
+  the latest gate run for that PR and head, at attempt 1. Its single successful native job
+  linked to the passing required check on the same head and in the run's check suite.
+  Only that job supplied the passing gate check. Its log contained one gate receipt
+  matching the current PR inputs, judging policy, run and attempt.
+  [PR #426 gate probe results](https://github.com/Habit130/agent-repo-governance/pull/426#issuecomment-7429255156)
+  and [PR #426 handoff evidence](https://github.com/Habit130/agent-repo-governance/pull/426#issuecomment-7410432305).
+
+  A second body edit preserved the risk tier. `confirm` rejected the saved handoff
+  receipt. After [replacement run 47461896052](https://github.com/Habit130/governance-sandbox/actions/runs/47461896052)
+  passed on attempt 1, `judge` and `confirm` returned the same new receipt. The saved and
+  replacement receipts had different metadata digests. Both receipts identified the same
+  repository, PR, base commit, head commit and target branch.
+  [PR #426 same-head handoff results](https://github.com/Habit130/agent-repo-governance/pull/426#issuecomment-7410432305)
 
 ## Merge watch's live check
 
