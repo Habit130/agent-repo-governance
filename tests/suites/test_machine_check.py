@@ -5,6 +5,7 @@ stand-in replaying real output, so every other item still passes. The check must
 home exactly as it found it.
 """
 
+import argparse
 import json
 import os
 import unittest
@@ -161,6 +162,26 @@ class EveryItem(CheckCase):
         os.unlink(hooks)
         statuses, failures = self.check()
         self.assert_only("Antigravity hook", statuses, failures, "登记", "脚本")
+
+    def test_public_subcommands_have_help(self):
+        import machine
+
+        parser = machine.build_parser()
+        commands, = (a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+        descriptions = {a.dest: a.help for a in commands._choices_actions}
+        for name in commands.choices:
+            with self.subTest(command=name):
+                self.assertTrue((descriptions.get(name) or "").strip())
+                self.assertNotEqual(descriptions[name], argparse.SUPPRESS)
+
+    def test_generator_reference_is_installed_and_checked_for_drift(self):
+        reference = "conditional.md"
+        installed = self.h(".agents", "skills", "govern-repository", reference)
+        self.assertEqual(support.read_text(installed), support.read_text(os.path.join(ms.GENERATOR, reference)))
+        with open(installed, "a") as handle:
+            handle.write("changed locally\n")
+        statuses, failures = self.check()
+        self.assert_only("managed skills", statuses, failures, "govern-repository")
 
     def test_a_ready_machine_passes_every_item(self):
         statuses, failures = self.check()

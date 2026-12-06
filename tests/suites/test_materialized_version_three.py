@@ -242,9 +242,10 @@ class VersionThreeReviewerStartAndReread(VersionThreeRendered):
         after = " ".join(level_two_section(self.text("docs/agents/builder.md"), "## After merge",
                                            "builder.md").split())
         self.assertIn(self.REREAD, after)
-        skill = support.read_text(os.path.join(os.path.dirname(os.path.dirname(support.GOVERN)),
-                                               "SKILL.md"))
-        procedure = " ".join(skill.split("## 6. After merge", 1)[1].split())
+        directory = os.path.dirname(os.path.dirname(support.GOVERN))
+        skill = support.read_text(os.path.join(directory, "SKILL.md"))
+        self.assertIn("(conditional.md#policies-before-version-7)", skill.split("## 6. After merge", 1)[1])
+        procedure = " ".join(support.read_text(os.path.join(directory, "conditional.md")).split())
         self.assertIn(self.REREAD, procedure)
 
     def test_new_text_names_no_review_bot(self):

@@ -317,7 +317,7 @@ def codex_queue(thread):
     return send
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest="action", required=True)
     for action in ("read", "stop", "arm"):
@@ -332,6 +332,11 @@ def main():
             target.add_argument("--registration", type=uuid.UUID)
         if action == "arm":
             sub.add_argument("kind", choices=DURATIONS)
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+", args.repo) or args.number < 1:
         parser.error("expected OWNER/REPO and a positive PR number")

@@ -303,7 +303,7 @@ class VersionFourReviewLadder(VersionThreeRendered):
                        'Builder checks the bots before merge'):
             self.assertIn(phrase, review)
         skill = flat(support.read_text(os.path.join(
-            os.path.dirname(os.path.dirname(support.GOVERN)), 'SKILL.md')))
+            os.path.dirname(os.path.dirname(support.GOVERN)), 'conditional.md')))
         for phrase in ('version 4 transition on a version 3 base only',
                        'owner/exact-head `reviewer` waiver leaves that check to the Builder',
                        'Versions 1 and 2 still require the Reviewer status'):
@@ -375,9 +375,11 @@ class VersionFourPureUpgrade(VersionThreeRendered):
             os.path.dirname(os.path.dirname(support.GOVERN)), "SKILL.md")))
         self.assertNotIn("This run is a high Builder delivery.", skill)
         for phrase in ("Initialize and Repair are high", "An Upgrade takes the tier",
-                       "default branch's adopted policy", "Upgrade to version 4 is still high",
+                       "default branch's adopted policy", "(conditional.md#policies-before-version-7)",
                        "declare the run's tier", "not the rendered target version"):
             self.assertIn(phrase, skill)
+        legacy = support.read_text(os.path.join(os.path.dirname(os.path.dirname(support.GOVERN)), "conditional.md"))
+        self.assertIn("Upgrade to version 4 is still high", legacy)
         self.assertNotIn("as the ticket and `Risk: high`", skill)
 
     def test_upgrade_recovery_is_in_the_merge_summary_at_every_tier(self):
@@ -432,10 +434,12 @@ class VersionFourDifficulty(VersionThreeRendered):
     def test_generator_reread_has_common_and_explicit_version_branches(self):
         skill = support.read_text(os.path.join(os.path.dirname(os.path.dirname(support.GOVERN)), 'SKILL.md'))
         after = flat(level_two_section(skill, '## 6. After merge', 'SKILL.md'))
-        for phrase in ('At every adopted policy version, reread',
-                       '**Adopted policy below version 4:**', '**Adopted policy version 4:**',
+        self.assertIn('At every adopted policy version, reread', after)
+        self.assertIn('(conditional.md#policies-before-version-7)', after)
+        legacy = flat(support.read_text(os.path.join(os.path.dirname(os.path.dirname(support.GOVERN)), 'conditional.md')))
+        for phrase in ('**Adopted policy below version 4:**', '**Adopted policy version 4:**',
                        'only when a Reviewer ran'):
-            self.assertIn(phrase, after)
+            self.assertIn(phrase, legacy)
         self.assertNotIn('That medium Reviewer requirement', after)
 
     def test_planner_grades_judgment_in_the_dispatch_plan_only(self):

@@ -85,18 +85,28 @@ def emit(reports):
     return 1 if any(report.failed() for report in reports) else 0
 
 
-def main(argv=None):
+def build_parser():
     parser = MachineArgumentParser(prog="machine.py", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", metavar="command")
     commands.required = True
-    for name in ("install", "check", "list", "wizard", "recover-antigravity"):
-        command = commands.add_parser(name)
+    for name, description in (
+        ("install", "install the governance tools and skills from a checkout"),
+        ("check", "verify the installed tools, skills and account configuration"),
+        ("list", "list governed repositories and their adopted versions"),
+        ("wizard", "set up the accounts used by the governance tools"),
+        ("recover-antigravity", "unregister the managed Antigravity hook"),
+    ):
+        command = commands.add_parser(name, help=description)
         command.add_argument("--home", default=os.path.expanduser("~"), required=name == "install")
         if name == "install":
             command.add_argument("--source", required=True, help="a git checkout of this repository")
         if name in ("install", "check"):
             command.add_argument("--codex", help="the Codex CLI (default: the ChatGPT app's)")
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
     home = homes.Home(args.home)
     codex = getattr(args, "codex", None) or os.environ.get("MACHINE_CODEX") or None
     try:
