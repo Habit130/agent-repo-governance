@@ -136,12 +136,19 @@ PROTECTION_FACTS = {
 }
 
 
-def summary_branches(title, home, conditions):
+# In v8 the same rule witnesses all three PR histories in the condition inventory.
+V8_COMMON_HANDOFF = "For every non-Initialize PR, follow the receipt procedure below."
+PR_HISTORIES = ("PR kept open across Upgrade or policy change", "Uncertain applicability", "Unaffected PR")
+
+
+def summary_branches(title, home, conditions, version):
     for name, old in conditions:
         if title == "Checks first" and name in PROTECTION_FACTS:
             yield name, PROTECTION_FACTS[name]
             continue
         wording = SUMMARY_WORDING.get((title, name), moved_text(old))
+        if version >= 8 and title == "The merge handoff" and name in PR_HISTORIES:
+            wording = V8_COMMON_HANDOFF
         texts = (wording,) if isinstance(wording, str) else wording
         yield name, tuple(Clause(home, text) for text in texts)
 
@@ -155,9 +162,11 @@ def moved_summary_rows(version):
         raise AssertionError(f"Unknown Merge summary conditions: {sorted(stale - names)}")
     for title, conditions in CONDITIONS.items():
         home = Section(SUMMARY, "## " + title)
-        branches = tuple(summary_branches(title, home, conditions))
+        branches = tuple(summary_branches(title, home, conditions, version))
         current = {clause.text for _, clauses in branches for clause in clauses if clause.section == home}
         previous = {form for _, text in conditions for form in (text, moved_text(text))}
+        if version >= 8 and title == "The merge handoff":
+            previous.update(SUMMARY_WORDING[title, name] for name in PR_HISTORIES)
         red = [Clause(place, re.escape(text)) for place in other_files for text in sorted(previous | current)]
         # Old unqualified pointers and retired examples must leave the summary. A former
         # phrase may still be part of an active condition, including one in another section.

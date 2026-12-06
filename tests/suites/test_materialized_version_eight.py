@@ -40,6 +40,23 @@ class VersionEightPolicy(VersionThreeRendered):
         self.assertIn("docs/agents/merge-summary.md", seen)
         self.assertIn("with the full head SHA", self.text("docs/agents/merge-summary.md"))
 
+    def test_merge_handoff_records_then_confirms_before_releasing_the_command(self):
+        section = Section("docs/agents/merge-summary.md", "## The merge handoff")
+        handoff = flat(section.read(self.text(section.path)))
+        steps = (
+            "git ls-remote --exit-code origin HEAD",
+            "handoff_recheck.py judge '<pr-number>' '<reviewed-head>'",
+            "Record line 2 (JSON receipt) verbatim in the English PR Merge summary",
+            "Immediately before handoff",
+            "handoff_recheck.py confirm '<pr-number>' '<reviewed-head>'",
+            "Hand over only on successful confirmation matching the recorded receipt.",
+            "**The pinned merge command**",
+        )
+        positions = [handoff.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("If the gate evidence predates this policy or its log expired, "
+                      "obtain a fresh gate run on the current PR.", handoff)
+
     def test_security_findings_use_the_governance_threat_model(self):
         section = Section("docs/agents/review.md", "## Security review")
         rule = flat(section.read(self.text(section.path)))
