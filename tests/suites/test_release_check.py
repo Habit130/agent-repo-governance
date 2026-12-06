@@ -63,7 +63,7 @@ class RepositoryInstructions(unittest.TestCase):
         for heading in ("## 运行", "### 第一次 Initialize", "## 项目状态"):
             with self.subTest(heading=heading):
                 self.assertNotRegex(self.instruction_section("README.md", heading),
-                                    r"(?i)(?:version\s*|\bv)\d+|版本\s*\d+")
+                                    r"(?i)(?:version\s*|\bv|版本\s*)\d+|\d+\s*版")
 
     def test_repeated_conditions_link_to_rendered_governance(self):
         # Row numbers and sections refer to the policy inventory on #229.
@@ -264,12 +264,12 @@ class CIConfiguration(unittest.TestCase):
         table = build.split("\n## Commands\n", 1)[1].split("\n## ", 1)[0]
         rows = re.findall(r"^\| ([2-6])\.[^|]+\| `([^`]+)` \|", table, re.M)
         self.assertEqual([step for step, _ in rows], list("23456"))
-        stored, release, linux, py39, all_suites = (shlex.split(command) for _, command in rows)
+        stored, release, linux, py39, all_suites = (command for _, command in rows)
 
-        # Local verification compares the branch merge-base. CI checks the event's first parent.
-        base = release.index("--base") + 1
-        self.assertEqual(release[base], "$(git merge-base origin/main HEAD)")
-        release[base] = "HEAD^1"
+        # The local base must expand in the shell. CI checks the event's first parent.
+        local_base = '--base "$(git merge-base origin/main HEAD)"'
+        self.assertIn(local_base, release)
+        release = release.replace(local_base, "--base HEAD^1")
 
         workflow = support.read_text(os.path.join(support.REPO, ".github", "workflows", "ci.yml"))
 
@@ -279,11 +279,11 @@ class CIConfiguration(unittest.TestCase):
             return [shlex.split(command) for command in re.findall(r"^        run: (.+)$", body, re.M)
                     if "tests/run.py" in command]
 
-        self.assertEqual(runner_commands("linux"), [stored, release, linux])
+        self.assertEqual(runner_commands("linux"), [shlex.split(cmd) for cmd in (stored, release, linux)])
         for shard in range(1, 4):
             with self.subTest(shard=shard):
-                invocation = all_suites + ["--shard", f"{shard}/3", "--report", "$RUNNER_TEMP/shard.json"]
-                expected = [py39, invocation] if shard == 1 else [invocation]
+                invocation = shlex.split(all_suites) + ["--shard", f"{shard}/3", "--report", "$RUNNER_TEMP/shard.json"]
+                expected = [shlex.split(py39), invocation] if shard == 1 else [invocation]
                 self.assertEqual(runner_commands(f"macos-shard-{shard}"), expected)
 
     def test_ci_covers_prs_and_only_main_pushes(self):

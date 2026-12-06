@@ -102,7 +102,8 @@ From 2026-12-02, GitHub blocks `pull_request_target` in public repositories with
      printed pinned merge, owner and probe commands in order. Keep their output in the check directory.
      For the v4 gate check, include `owner-state` and `owner-rerun` with the gate probes under `--version 4`.
   3. Run `live.py probe --state <dir>/prepared.json --probe <name>... --post` to post results
-     for that commit. For owner reruns, first run without `--post` between habit's two owner commands.
+     for that commit. For owner reruns, select `--probe owner-state` without `--post` between habit's
+     two owner commands.
 
 ## Owner permission verification
 
@@ -129,7 +130,9 @@ The gate's shared GitHub Actions publisher leaves same-SHA stale-success limitat
 
 ## Owner recovery checks
 
-Run the owner checks supported by each sandbox. Include `owner-private-secret` in the private sandbox.
+Run `owner-report`, `owner-state`, `owner-rerun` and `owner-recovery` in both sandboxes.
+The separate `owner-private-secret` probe checks private-sandbox secret protection when that
+check is in scope.
 
 | Probe | Setup and evidence |
 | --- | --- |
