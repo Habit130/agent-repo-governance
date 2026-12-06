@@ -414,6 +414,9 @@ def slimmed_clauses(clause, version, used, *, red=False):
         mapped = SLIMMED[clause.text]
     else:
         return (clause,)
+    if version >= 8 and mapped == "PRs from anyone except repo owner or agent account fail gate.":
+        return (Clause(Section(".github/governance/gate.py"),
+                       "1. Author: the repository owner or the record's agent account."),)
     texts = mapped if isinstance(mapped, tuple) else (mapped,)
     return tuple(Clause(clause.section, text) for text in texts)
 

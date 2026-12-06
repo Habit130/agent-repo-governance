@@ -78,7 +78,7 @@ Only habit may waive one named required item on one PR at one head.
 - Never waive required status checks, the `Risk:` line, evidence comment or Merge summary. For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](merge-summary.md#the-merge-handoff) for habit's command.
 - **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read [Merge summary](merge-summary.md), run its checks and give the merge handoff.
 - No different vendor at high: proceed only with habit's eligible `reviewer` waiver on this head. A same-vendor review still binds but cannot satisfy the requirement. Declare `reviewer=waived`. Say in the report's evidence if a review ran on a Builder vendor or if none ran.
-- Merge watch checks each review waiver's author, head, item and tier eligibility after the merge. The summary writer also checks the [Copilot condition](review-bots.md#copilot-code-review) on Reviewer waivers and the author, head and item of a verification waiver.
+- The summary writer checks the [Copilot condition](review-bots.md#copilot-code-review) on Reviewer waivers and the author, head and item of a verification waiver.
 
 ## Exceptions
 

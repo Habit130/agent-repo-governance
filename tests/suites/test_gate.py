@@ -23,6 +23,7 @@ script against a recorded `gh` that answers the PR read and takes the check run.
 
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -35,7 +36,7 @@ import draft_counterparts
 import materialized
 import parsers
 import support
-from govlib import render
+from govlib import inspection, render
 from standins import environment
 
 gate = parsers.gate
@@ -179,14 +180,12 @@ for _name in _case_names(V5_CASES):
     _add_case(_name, "v5", gate_v5, V5_CASES)
 
 
-class RenderedVersionSixRecord(GateCase):
-    """The v6 record as rendered into a repository: Antigravity's files carry a medium floor (#325)."""
-
-    VERSION = 6
+class RenderedRecordGate(GateCase):
+    """Judge one changed path with the default sensitive paths from a rendered record."""
 
     def judge_rendered(self, path, body):
         rendered = self.path("rendered")
-        confirmed = dict(materialized.tally_fixture()["confirmed"], review_bots=["codex"])
+        confirmed = dict(materialized.tally_fixture()["confirmed"], sensitive_paths=[], review_bots=["codex"])
         render.render(parsers.TEMPLATES, rendered, "Habit130/tally", "main", confirmed,
                       version=self.VERSION, allow_unreleased=True)
         record = support.read_text(os.path.join(rendered, RECORD))
@@ -198,6 +197,12 @@ class RenderedVersionSixRecord(GateCase):
         return parsers.load_gate(self.VERSION).verdict(
             repo, "Habit098", "Habit130", body, default_head, head, lookup("none")
         )
+
+
+class RenderedVersionSixRecord(RenderedRecordGate):
+    """The v6 record protects Antigravity's files at medium."""
+
+    VERSION = 6
 
     def test_each_path_fails_low_and_passes_medium(self):
         for path in ("GEMINI.md", "docs/GEMINI.md", ".agent/rules/style.md", ".agent/workflows/w.md", "AGENTS.md",
@@ -214,6 +219,25 @@ class RenderedVersionSixRecord(GateCase):
 
 
 DraftRenderedRecord = draft_counterparts.draft_class(RenderedVersionSixRecord, name="DraftRenderedRecord")
+
+
+@unittest.skipIf(draft_counterparts.draft_version() is None, "store has no draft")
+class DraftInspectionPaths(RenderedRecordGate):
+    VERSION = draft_counterparts.draft_version()
+
+    def test_default_floors_cover_the_inspection_inventory(self):
+        entry = Path(parsers.TEMPLATES.template_path(self.VERSION, "AGENTS.md")).read_text()
+        exclusions, = [line for line in entry.splitlines() if line.startswith("- **Precedence & exclusions**")]
+        paths = set(inspection.HARNESS_FILES)
+        paths.update(directory + "/rules/example.md" for directory in inspection.HARNESS_DIRS)
+        for path in re.findall(r"`([^`]+)`", exclusions):
+            paths.add(path + "rules/example.md" if path.endswith("/") else path)
+        for name in inspection.INSTRUCTION_NAMES:
+            paths.update((name, "src/nested/" + name))
+        for path in sorted(paths):
+            with self.subTest(path=path):
+                result = self.judge_rendered(path, "Risk: low — example")
+                self.assert_verdict(result, {"passed": False, "rules": ["Floors"], "pure_revert": False})
 
 
 class FailureLines(GateCase):

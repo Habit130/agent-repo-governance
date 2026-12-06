@@ -149,6 +149,8 @@ def summary_branches(title, home, conditions, version):
         wording = SUMMARY_WORDING.get((title, name), moved_text(old))
         if version >= 8 and title == "The merge handoff" and name in PR_HISTORIES:
             wording = V8_COMMON_HANDOFF
+        if version >= 8 and (title, name) == ("On the PR", "Waived declaration only for an eligible required review"):
+            wording = "Use `waived` only for [eligible required reviews](review.md#waivers)."
         texts = (wording,) if isinstance(wording, str) else wording
         yield name, tuple(Clause(home, text) for text in texts)
 
