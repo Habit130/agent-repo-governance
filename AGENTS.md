@@ -124,25 +124,19 @@ Review only changes since last reviewed head and open findings; post nothing twi
 
 ## This repository
 
-This tool repository develops a personalized repository-governance system, inspired by
-Anthropic code-review practices and mattpocock/skills, with consistent policy across the
-supported harnesses named in `README.md`: the template store and generator under
-`generator/`, the machine install and account wizard under `machine/`, and the third-party
-skill copies under `skill-copies/`.
+This repository develops governance for the harnesses in `README.md`. The generator and
+template store live in `generator/`, machine install and the account wizard in `machine/`,
+and third-party skills in `skill-copies/`.
 
-- `origin` is `https://github.com/Habit130/agent-repo-governance.git`, the write remote and
-  PR target.
-- Branches are `<type>/<kebab-slug>`, the type a Conventional Commits type. PRs are never
-  stacked.
-- Writers own exclusive scopes. Parallel writers use separate worktrees (`builder.md`,
-  Whole-spec delivery and step 3). Tickets explicitly allocate shared resources before
-  parallel use.
-- Machine-specific hosts, absolute paths and resource instances live in the ignored
-  `.local/`, never committed (`.local/README.md`).
-- Harness memory is context, not authority: rules live in `AGENTS.md` and `docs/agents/`,
-  and anything memory says that they contradict is wrong.
-- `GLOSSARY.md` holds terms and meanings only. Purpose and non-goals belong in `README.md`;
-  hard boundaries and ownership in `AGENTS.md`.
+- Write and open PRs against `origin` at `https://github.com/Habit130/agent-repo-governance.git`.
+- Branches use `<type>/<kebab-slug>` with a Conventional Commits type. Never stack PRs.
+- Writers own exclusive scopes and parallel writers use separate worktrees
+  (`builder.md`, Whole-spec delivery and step 3). Allocate shared resources in tickets before parallel use.
+- Keep machine-specific hosts, absolute paths and resource instances in ignored `.local/`
+  (`.local/README.md`).
+- Harness memory supplies context. `AGENTS.md` and `docs/agents/` govern.
+- Keep term definitions in `GLOSSARY.md`, purpose and non-goals in `README.md`,
+  and hard boundaries and ownership in `AGENTS.md`.
 
 ### Delivery and documentation
 
@@ -190,28 +184,26 @@ comment. Offline checks and after-merge smoke remain required.
   the reason.
 - The Builder fixes failing checks before handoff. Reviews flag them as Important. See
   `review.md`, Minimum reviews, and `builder.md`, Escalations.
-- Fixtures are never removed or renamed; the release check enforces it. A PR that changes an
-  expected result says so in its change note when it cuts a version, otherwise in its body.
+- A PR that changes an expected result says so in its change note when it cuts a version,
+  otherwise in its body.
   A miss that generator output or the install caused adds a fixture in its fix's PR.
 - Agents never run the install, the machine check against habit's home, the account wizard,
   `gh auth` commands, the owner script against real GitHub, or the gate attempts.
-  `docs/agents/build.md` gives each command habit runs; `docs/build/live-checks.md` gives
-  the live-check procedures. Live checks run as the agent
-  account, in the two sandboxes only.
+  `docs/agents/build.md` points to habit-only commands; `docs/build/live-checks.md` gives
+  the live-check procedures. Live checks run as the agent account, in the two sandboxes only.
 
 ### Review expectations
 
-Each finding cites `path:line` for the defect, not a guess from a name, and states its
-trigger, the wrong behavior, its impact and the safe path. In this repository failure looks
-like:
+Cite the defect at `path:line` and give its trigger, wrong behavior, impact and safe path.
+Check for:
 
 - **Documentation** that lies about authority, supported behavior or verification, causing a
   session to take the wrong action.
 - **Routing or configuration** that misroutes context or permissions, causing contradictory
   rules, unauthorized writes or a broken delivery path.
-- **An audit** (Merge watch, the gate) that accepts a declared state without the evidence
-  that state requires, for any kind or state its grammar allows, so a skipped review or an
-  unauthorized exception merges with no miss record.
+- **An audit** (Merge watch, the gate) that accepts any kind or state in its grammar
+  without the required evidence, letting a skipped review or unauthorized exception merge
+  without a miss record.
 
 Report an Important finding (P1 for the Codex review bot) when:
 

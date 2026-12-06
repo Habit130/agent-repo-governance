@@ -1,5 +1,6 @@
 """Shared helpers for the suites: paths, isolated git, temporary trees and the CLI entries."""
 
+import argparse
 import json
 import os
 import shutil
@@ -18,6 +19,17 @@ FIXTURES = os.path.join(REPO, "tests", "fixtures")
 for _path in (SCRIPTS, os.path.join(REPO, "tests")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
+
+
+def assert_public_subcommand_help(case, parser):
+    commands, = (action for action in parser._actions if isinstance(action, argparse._SubParsersAction))
+    descriptions = {action.dest: action.help for action in commands._choices_actions}
+    for name in commands.choices:
+        if not name.startswith("_"):
+            with case.subTest(command=name):
+                help_text = descriptions.get(name)
+                case.assertTrue((help_text or "").strip())
+                case.assertNotEqual(help_text, argparse.SUPPRESS)
 
 
 def isolated_env(extra=None):

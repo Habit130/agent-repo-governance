@@ -1,5 +1,6 @@
 """The suites CLI seam: real processes with disposable, synthetic suites."""
 
+import ast
 import json
 from pathlib import Path
 import re
@@ -8,11 +9,23 @@ import sys
 import tempfile
 import unittest
 
+import support
+import run
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class SuiteRunner(unittest.TestCase):
+    def test_registered_suite_modules_describe_their_coverage(self):
+        for name, module, _ in run.SUITES:
+            with self.subTest(suite=name):
+                source = (ROOT / "tests" / "suites" / (module + ".py")).read_text()
+                self.assertTrue((ast.get_docstring(ast.parse(source)) or "").strip())
+
+    def test_public_subcommands_have_help(self):
+        support.assert_public_subcommand_help(self, run.build_parser())
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="suite-runner-")
         self.addCleanup(self.temp.cleanup)

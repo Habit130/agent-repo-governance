@@ -3,9 +3,8 @@
 Start with [Build and verification](../agents/build.md) for the ordered checks and
 habit-only commands. This reference describes the current state.
 
-`generator/govern-repository/scripts/govern.py` is the generator's one entry. Its
-subcommands (`store`, `change-note`, `render`, `compare`, `materialize`, `owner-command`,
-`handover`, `identity`, `mend-markers`, and the mechanical core's `preconditions`, `mode`, `inspect`, `read` and `accept-invitation`) print JSON
+Run `python3 generator/govern-repository/scripts/govern.py --help` for commands.
+They print JSON
 and exit 0 on good facts; 1 when exact comparison finds differences, a precondition or a file read fails, or
 the mode is stop; and 2 on a refusal, with the reason under `error`.
 

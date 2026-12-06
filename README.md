@@ -4,7 +4,7 @@
 
 ## 运行
 
-Governance model version 7 已发布，version 8 是草稿。Generator `govern-repository` 仅在 Claude Code 和 OpenCode 中运行。Suites、检查和 CI 的命令见 `docs/agents/build.md`。
+Governance model 的发布版本和草稿见[模板库](generator/govern-repository/store/)，已发布版本附有 change note。Generator `govern-repository` 仅在 Claude Code 和 OpenCode 中运行。Suites、检查和 CI 的命令见 `docs/agents/build.md`。
 
 ### 新机器
 
@@ -24,7 +24,7 @@ Governance model version 7 已发布，version 8 是草稿。Generator `govern-r
 
 ### Install
 
-habit 在 generator、machine 配置和配套 skills 积累成一组连贯更新后决定何时安装，不设固定 issue 数量门槛；紧急 bug 或严重影响使用体验时可以提前安装。合并修复、发布 governance model、安装本机组件与 skills、让仓库采用版本是分别决定的步骤，PR merge 不自动触发后三者。安装也不会自动 Upgrade 仓库；普通版本选择只使用已发布的 model，即使复制的 generator 中带有 draft。
+安装时机见[安装与版本采用](docs/build/testing.md#unpublished-model-development)。普通版本选择只使用已发布的 model。
 
 决定安装时，habit 在 Claude Code 里用 `!` 前缀运行这条 ready command。它每次都相同：重新 clone `origin` 默认分支的最新 commit 到临时目录，从那里 install 到本机，不用本地 checkout。
 
@@ -49,11 +49,9 @@ Install 会把 Antigravity 的受管 hook 登记到当前系统账户的全局�
 
 安装中断、Python 不可用或配置有冲突时，见[手动恢复与验证边界](docs/build/machine.md#antigravity-desktop-hook)。
 
-Install 只写 machine skills，从不写 personal skill，也不经 personal skill 里的链接写入。Machine check 里，machine skill 缺少 Codex user-only key、在 Codex skill list 里被省略或描述被截短时算失败；personal skill 出现同样的问题只报告（`说明`），不算失败。
-
 ### 第一次 Initialize
 
-Install 带来已发布的 version 7 后，一个 repository 的第一次 Initialize 这样走。
+安装已发布的 governance model 后，一个 repository 的第一次 Initialize 这样走。
 
 1. 在这个 repository 的 checkout 目录里启动 Claude Code 或 OpenCode，不带参数调用 generator：Claude Code 里是 `/govern-repository`，OpenCode 里是 `@govern-repository`。Codex harness、deepseekharness 和 Antigravity app 不能运行它。
 2. Generator 给出 checklist，其中列出支持的 review bot。habit 按指引邀请 agent account 成为 collaborator，agent 随后接受邀请。
@@ -72,7 +70,7 @@ GitHub:https://github.com/habit130/agent-repo-governance
 
 ## 项目状态
 
-本仓库已完成 Initialize，目前采用 version 7（ticket #432）。治理工具和 machine skills 的安装流程已交付。后续修复与改进仍按独立 ticket 推进；其他仓库的治理落地分别交付。
+本仓库已完成 Initialize，采用的版本见[治理记录](.github/governance/record.yml)。治理工具和 machine skills 的安装流程已交付。后续修复与改进仍按独立 ticket 推进；其他仓库的治理落地分别交付。
 
 ## Agent instructions
 

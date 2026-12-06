@@ -3,9 +3,7 @@
 Start with [Build and verification](../agents/build.md) for the ordered checks and
 habit-only commands. This reference describes the current state.
 
-`machine/scripts/machine.py` is the one entry for the install, the machine check, the
-governed-repository list, desktop hook recovery and the account wizard (#44 §8, §9). Its subcommands, `install
---source <tree> --home <dir>`, `check`, `list`, `recover-antigravity` and `wizard`, print Chinese reports and exit 0
+Run `python3 machine/scripts/machine.py --help` for commands. They print Chinese reports and exit 0
 when nothing failed, 1 when an item or line failed or the wizard stopped at a step, and 2 on a
 refusal. The forward-only check precedes all writes. `machinelib/__init__.py` names the layout; `install.py`'s and
 `wizard.py`'s docstrings give the steps.

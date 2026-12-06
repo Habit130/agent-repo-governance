@@ -833,10 +833,11 @@ class ReadyCommand(InstallCase):
         self.assertEqual(len(lines), 1)
         return lines[0]
 
-    def test_readme_and_build_quote_it_byte_for_byte_and_it_parses_under_bash(self):
+    def test_readme_quotes_the_command_and_build_links_its_source(self):
         line = self.ready_line()
-        for doc in ("README.md", os.path.join("docs", "agents", "build.md")):
-            self.assertIn(line, support.read_text(os.path.join(support.REPO, doc)), doc)
+        self.assertIn(line, support.read_text(os.path.join(support.REPO, "README.md")))
+        guide = support.read_text(os.path.join(support.REPO, "docs", "agents", "build.md"))
+        self.assertIn("(../../machine/ready.sh)", guide)
         self.assertTrue(line.startswith("/bin/bash -c '") and line.endswith("'"))
         inner = line[len("/bin/bash -c '"):-1]
         for text, code in ((inner, 0), (inner + "; if then", 2)):
