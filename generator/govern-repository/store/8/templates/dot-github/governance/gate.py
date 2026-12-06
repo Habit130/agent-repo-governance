@@ -2,11 +2,12 @@
 """The governance gate: the required check `governance-gate` on every PR into the default branch.
 
 The workflow `.github/workflows/governance-gate.yml` runs this script from the default
-branch's checkout. It reads the PR from GitHub when it runs, not from the event, which
-pins the PR number and event head. A superseded event cannot pass. The native job
-reports the required check and logs a digest of its inputs on success. The gate
-reads the PR head's git objects, and never checks out or runs the PR's tree. The default
-branch's record judges, so a PR can't change how it is judged.
+branch's checkout. The event supplies the PR number and expected head. The gate reads
+the body, author, head and target branch from the live PR. It fails if the live head
+differs from the event's expected head or if the live target differs from the repository's
+default branch. The native job reports the required check and logs a digest of its inputs
+on success. The gate reads the PR head's git objects and never checks out or runs the PR's
+tree. The default branch's record judges, so a PR can't change how it is judged.
 
 The checks, in order; each failure is one plain English line naming the fix:
 
