@@ -42,13 +42,13 @@ The role that turns ideas, incoming issues and maps into specs and tickets with 
 The role that takes one delivery, a ticket or a spec approved for whole-spec delivery, implements and self-verifies it, and carries its PR to the point where habit can merge.
 
 **Reviewer**:
-The role that reviews a high PR, or a medium PR as the Reviewer substitute, from a context that didn't write it, and writes the Merge summary once the review is clear.
+The role that reviews a PR from a separate context when required and writes the Merge summary once clear.
 
 **Start instruction**:
 The line naming a session's role, target and, in `Skills:`, only the skills the session calls.
 
 **Start request**:
-A request for habit to open a session in an eligible harness of habit's choice. It gives the launch details and one copyable block containing the start instruction. When habit must invoke a skill, its bare name and arguments occupy the first line of that block, immediately above the start instruction.
+A request for habit to open a session in an eligible harness, giving launch details and one copyable start block.
 
 **User-invoked skill**:
 A skill whose invocation belongs to habit, distinct from the skills a session calls. Naming it in a start instruction is not its invocation.
@@ -57,10 +57,10 @@ A skill whose invocation belongs to habit, distinct from the skills a session ca
 The committed file holding one role's detailed workflow, which that role reads at session start.
 
 **Dispatch**:
-habit naming a ticket, or a spec approved for whole-spec delivery, in a start instruction and starting its Builder. From medium it also covers requesting each review bot the Builder names on a head, and starting the Reviewer when one is required.
+habit starting a delivery's Builder on a ticket or approved whole spec, and triggering its required reviews.
 
 **Escalation**:
-A session stopping for habit's decision. Examples: a blocked Builder, a scope change, an unforeseen high, the round cap, an unavailable review bot, a broken governance gate or a denied permission.
+A session stopping for habit's decision when it is blocked or lacks authority to proceed.
 
 **Direct request**:
 habit asking a session for a change with no ticket. It makes the session a Builder, which records the request verbatim as an issue.
@@ -126,10 +126,10 @@ The one committed list of sensitive paths and their floors, held in the governan
 A PR-level AI reviewer that isn't a governed role session, such as the Codex review bot or Copilot code review.
 
 **Codex review bot**:
-The PR reviewer that answers only habit's request comment and posts as `chatgpt-codex-connector[bot]`. It is distinct from the Codex harness.
+OpenAI's PR review bot, distinct from the Codex harness.
 
 **Copilot code review**:
-GitHub Copilot's PR reviewer, which starts only on habit's own request in the browser and posts as `copilot-pull-request-reviewer[bot]`.
+GitHub Copilot's PR review bot.
 
 **Bot slot**:
 The review bot that medium and high require, named by its position, `bot-1`, never by a bot.
@@ -141,7 +141,7 @@ The ordered list of review bots that habit confirmed for a repository. Its order
 The next enabled review bot filling the bot slot when the one before it was unavailable, at medium or high.
 
 **Reviewer substitute**:
-A same-vendor Reviewer session filling the bot slot at medium when every enabled review bot is unavailable or none is enabled. High has none.
+A Reviewer session filling the bot slot in place of a review bot.
 
 **Codex security review**:
 OpenAI's optional security review of a PR, offered on a PR that is high for authentication, privacy or secret handling. Its findings bind when it runs, but it is never a required review.
@@ -183,22 +183,22 @@ _Avoid_: PR summary
 The Merge summary of a high PR. It adds why the PR is high, the one-way-door rehearsal and the steps awaiting habit's go-ahead.
 
 **Merge handoff**:
-The final handoff that follows the Merge summary, holding the pinned merge command. It names no next ticket: that comes from the dispatch plan.
+The final handoff following the Merge summary, holding the pinned merge command.
 
 **Pinned merge command**:
 habit's merge command, bound to the head the Merge summary describes, so a later push makes it fail.
 
 **Runnable product**:
-Anything in a repository that can be built, run, tested, published or deployed, except harness configuration and the governance scripts and workflows the generator wrote. A submodule, or content that is unclear or can't be read, counts as one.
+Repository content that can be built, run, tested, published or deployed, excluding harness config and generated governance files.
 
 **Product smoke**:
 The check after a merge that builds, runs or tests the runnable product at the squash commit, through default-branch product CI or a local command.
 
 **Pure revert**:
-A PR that exactly undoes one merged PR's squash commit on the default branch and nothing else, as the governance gate confirms: the commit's parent holds the governance record, and GitHub shows the PR merged into the default branch. A revert of a commit from before governance, the commit that first added the record included, or of one GitHub can't confirm, is unconfirmed and tiered as usual.
+A PR that exactly undoes one merged PR's squash commit on the default branch and nothing else, confirmed by the governance gate.
 
 **Pure Upgrade**:
-An Upgrade whose exact comparison reports no differences and whose governance record's confirmed part is unchanged from the default branch. It is medium.
+An Upgrade with no drift from the target governance model version and no confirmed-value changes.
 
 **Re-land**:
 A Builder redoing an outside PR's change on its own branch, crediting the original author.
@@ -286,7 +286,7 @@ A version's plain-Chinese note for habit: what changes, whether habit must act, 
 _Avoid_: release notes, changelog
 
 **Urgent version**:
-A version that fixes a way to break a hard rule, or without which a lagging repository goes wrong with the machine's skills. It upgrades before the repository's next delivery.
+A version that fixes a hard-rule breach or prevents a lagging repository from breaking with the machine skill set.
 
 **Retired file**:
 A generated file that an earlier version wrote and a later version removes at Upgrade.
