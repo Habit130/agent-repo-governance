@@ -23,7 +23,7 @@ v8 让 Merge watch 少开重复的 miss record，统一了合并交接，把两�
 
 **默认 sensitive paths。** 任意目录下的 `CLAUDE.local.md`（Claude Code 的本地指令）和仓库根目录的 `opencode.jsonc`（OpenCode 的扩展配置）加入默认 sensitive paths，floor 为 medium。改动这两类文件的普通 PR 至少按 medium 审查；与其他 sensitive path 一样，经 gate 确认的 pure revert 仍按 low 审查。见 PR #458（ticket #453）。
 
-**合并交接。** 除 Initialize 外，每个 PR 都走同一套交接流程：在新克隆的默认分支上 judge，把回执记入 Merge summary，交出命令前立即 confirm，与回执一致才交出 pinned merge 命令。v7 把普通 PR 和跨越 Upgrade 或 gate 策略变更的 PR 分开写，v8 合成一条。Upgrade 仍按其 base 版本的政策判断。Pinned merge 命令现在写明仓库名，不再依赖当前目录对应的仓库。见 PR #446（ticket #445）、PR #440（ticket #427）。
+**合并交接。** 除 Initialize 外，每个 PR 都走同一套交接流程：在新克隆的默认分支上 judge，把回执记入 Merge summary，交出命令前立即 confirm，与回执一致才交出 pinned merge 命令。v7 分三种写：跨越 Upgrade 或 gate 所读政策变更的 PR、无法确定是否跨越的 PR、普通 PR；v8 合成一条。Upgrade 仍按其 base 版本的政策判断。Pinned merge 命令现在写明仓库名，不再依赖当前目录对应的仓库。见 PR #446（ticket #445）、PR #440（ticket #427）。
 
 **Merge watch 不再重复开记录。** 见 PR #440。
 
