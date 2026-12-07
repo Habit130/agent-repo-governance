@@ -225,6 +225,24 @@ class RenderedVersionSixRecord(RenderedRecordGate):
 DraftRenderedRecord = draft_counterparts.draft_class(RenderedVersionSixRecord, name="DraftRenderedRecord")
 
 
+class RenderedVersionEightRecord(RenderedRecordGate):
+    """The v8 record protects Claude Code's local instructions and OpenCode's extended config at medium (#453)."""
+
+    VERSION = 8
+
+    def test_each_new_harness_input_fails_low_and_passes_medium(self):
+        for path in ("CLAUDE.local.md", "src/nested/CLAUDE.local.md", "opencode.jsonc"):
+            with self.subTest(path=path):
+                low = self.judge_rendered(path, "Risk: low — x\n")
+                self.assertFalse(low["passed"], low)
+                self.assertEqual([line.split(":", 1)[0] for line in low["failures"]], ["Floors"])
+                medium = self.judge_rendered(path, "Risk: medium — x\n")
+                self.assertTrue(medium["passed"], medium)
+
+
+DraftVersionEightRecord = draft_counterparts.draft_class(RenderedVersionEightRecord, name="DraftVersionEightRecord")
+
+
 @unittest.skipIf(draft_counterparts.draft_version() is None, "store has no draft")
 class DraftInspectionPaths(RenderedRecordGate):
     VERSION = draft_counterparts.draft_version()
