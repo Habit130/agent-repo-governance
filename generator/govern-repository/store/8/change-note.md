@@ -41,7 +41,7 @@ v8 让 Merge watch 少开重复的 miss record，统一了合并交接，把两�
 
 ## 离线预期和验证范围
 
-- PR #439 让 v8 及以后版本的保护审计测试逐一模拟 Gate 和 Merge 记录中 43 个字段缺失或为空，在公开和私有仓库下比对退出码和输出。规则集范围无法读取时，预期改为以失败退出并建议核对权限后重试。新增 fixture 对应 miss record #438。
+- PR #439 让 v8 及以后版本的保护审计测试逐一模拟 Gate 和 Merge 记录中 43 个字段缺失或为 null，在公开和私有仓库下比对退出码和输出。规则集范围无法读取时，预期改为以失败退出并建议核对权限后重试。新增 fixture 对应 miss record #438。
 - PR #440 新增持续红色默认分支的 fixture（miss record #430）和 History escalation 的 fixture（miss record #431）。v8 的预期是：无法核实 attempt 时暂不开新的 red-default-branch 记录，pinned merge 命令必须写明仓库。已有 fixture 和预期结果未变。
 - PR #442 从 v7 起对每个版本（含草稿）比对生成的 Waivers 表与 Merge watch 的 waiver 资格判断。PR #446 的措辞检查把旧的三种交接写法对应到统一规则，并核对直到交接的步骤顺序。
 - PR #456 的测试核对 generator 和 `wait-on-pr` 的说明与各自的命令行、解析器和 helper 一致。历史 v3、v4 的测试改为读取移动后的说明，已发布模板和 fixture 保留原字节。
