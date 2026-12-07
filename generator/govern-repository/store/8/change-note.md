@@ -46,5 +46,5 @@ v8 让 Merge watch 少开重复的 miss record，统一了合并交接，把两�
 - PR #442 从 v7 起对每个版本（含草稿）比对生成的 Waivers 表与 Merge watch 的 waiver 资格判断。PR #446 的措辞检查把旧的三种交接写法对应到统一规则，并核对直到交接的步骤顺序。
 - PR #456 的测试核对 generator 和 `wait-on-pr` 的说明与各自的命令行、解析器和 helper 一致。历史 v3、v4 的测试改为读取移动后的说明，已发布模板和 fixture 保留原字节。
 - PR #458 新增草稿一致性检查：标签与 triage 角色和 manifest 一致，relied-on skills 是三个角色所列 skills 的并集，review bot、等待 helper、Merge watch 语法和主题索引与说明一致；按默认 floor，gate 对检查清单中每个 harness 输入至少要求 medium。PR #459 的检查只针对本工具仓库的指南。
-- 本次切版把默认选版、隔离安装和发布演练的预期推进到已发布 v8、草稿 v9。v8 新增的检查同时固定在 v8，并在 v9 草稿上各有对应。Release check 逐文件比对最终 v8 与 v9 的内容和 Git mode，只允许省略根发布说明和递增 manifest 的版本号。版本 1 到 7 和所有历史 fixture 保持不变。
+- 本次切版把默认选版、隔离安装和发布演练的预期推进到已发布 v8、草稿 v9。新增一项固定在 v8 的检查，确认两类新 harness 文件按 low 声明会失败、按 medium 声明可通过，v9 草稿有对应检查。其余草稿检查随草稿转到 v9。Release check 逐文件比对最终 v8 与 v9 的内容和 Git mode，只允许省略根发布说明和递增 manifest 的版本号。版本 1 到 7 和所有历史 fixture 保持不变。
 - Model scenarios 因额度成本未运行，最终 head 的模型行为未经验证。公开 sandbox 的真实 Initialize 检查候选版本的 Initialize，本工具仓库之后的 Upgrade 检查采用流程。Repair 和 OpenCode 在发布前没有行为检查。
