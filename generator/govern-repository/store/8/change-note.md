@@ -31,13 +31,13 @@ v8 让 Merge watch 少开重复的 miss record，统一了合并交接，把两�
 - Missing-review：同一 PR、同一合并 head 已有开放记录时，若风险声明一致，或这次无法确定 tier，且这次证实的缺项都已在已有记录中，就不再开新记录。新证实的缺项仍会开记录。
 - Red-default-branch：已有开放记录时，若无法核实它指向的 run 或 attempt，Merge watch 报告 `INCOMPLETE`，暂不为新失败开记录，以免重复。能确认已有记录不适用时，照常开新记录。
 
-**保护审计。** Gate 或 Merge 规则集没有生效规则时，审计会读取它的适用范围。范围字段缺失或为空时，v8 报告失败，建议先核对 agent 的读取权限再重试，不再同时建议重跑 owner script。能读到且确实不符的范围仍提示修复。见 PR #439（ticket #435）。
+**保护审计。** Gate 或 Merge 规则集没有生效规则时，审计会读取它的适用范围。范围字段缺失、为 null 或格式不对时，v8 报告失败，建议先核对 agent 的读取权限再重试，不再同时建议重跑 owner script。能读到且确实不符的范围仍提示修复。见 PR #439（ticket #435）。
 
 **Builder 和 review 规则。** Gate 或 CI 故障需要 habit 暂停 Gate 规则集时，Builder 会说明：History 规则集仍禁止 force-push，agent account 也受此限制，只有仓库管理员可以绕过，habit 正是管理员。Security review 按 habit 账户和 agent account 下的 session 可能犯的错误判断，两个受信任账户的蓄意滥用不在威胁模型内。外部作者、外部 PR 以及不受信任的用户、PR 和网络输入仍在审查范围内。见 PR #440。
 
 **Gate 说明。** Gate 的模块说明写清各项输入的来源：事件提供 PR 编号和预期 head，正文、作者、head 和目标分支从实时 PR 读取。实时 head 与事件不符，或目标不是默认分支时，gate 失败。判定行为不变。见 PR #441（ticket #437）。
 
-**更短的固定文件。** 固定文件删去了与他处重复的说明和工作流注释，共约 1.6 KB。可执行的工作流内容和合并交接流程逐字未变。Builder 对外部 PR 和 pure revert 的说明、review 对 Merge watch 核对 waiver 的说明，以及 PR 模板的注释，不再复述 gate 和 Merge watch 已执行的规则，这些规则本身不变。见 PR #458。
+**更短的固定文件。** 固定文件删去了与他处重复的说明和工作流注释，共约 1.6 KB。可执行的工作流内容逐字未变，这次删减也没有改动合并交接的步骤。Builder 对外部 PR 和 pure revert 的说明、review 对 Merge watch 核对 waiver 的说明，以及 PR 模板的注释，不再复述 gate 和 Merge watch 已执行的规则，这些规则本身不变。见 PR #458。
 
 ## 离线预期和验证范围
 
