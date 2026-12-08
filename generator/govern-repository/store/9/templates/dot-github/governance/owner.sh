@@ -16,9 +16,9 @@ exec /usr/bin/python3 -I - "$here" "$@" <<'PY'
 1. Preconditions, before any write: no token variable overrides the gh configuration; gh
    acts as the repository's owner, with admin; the copy is a clean checkout at the default
    branch's head on GitHub; the record parses through the gate script's parser; and Actions
-   can run the gate's workflow. Any failure stops the run with exit code 2. The checks before
-   the record use only the standard library: the gate script beside this one is imported
-   only once the copy is verified, so no code from an unverified checkout runs.
+   can run the gate's workflow. Any failure stops the run with exit code 2. No Python module
+   from the checkout is imported before the record: the gate script beside this one is
+   loaded by its path only once the copy is verified.
 2. Rulesets: Gate, Merge and History, created, or updated in place from the first branch
    ruleset of that name on the default branch; a name held only by a ruleset elsewhere fails
    that item and leaves the holder alone. Only once all three are in place is every other
@@ -40,6 +40,7 @@ every item is in place, 1 when an item failed or is missing, or GitHub failed af
 write; 2 when the run stopped before any write.
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -50,7 +51,7 @@ from urllib.parse import quote
 
 sys.dont_write_bytecode = True
 GOVERNANCE = sys.argv[1]
-# The gate script beside this one, imported by load_gate() once preconditions() has verified the copy.
+# The gate script beside this one, loaded by load_gate() once preconditions() has verified the copy.
 gate = None
 
 # A ruleset's bypass actor for the repository admin role.
@@ -201,10 +202,14 @@ def preconditions(report):
 
 
 def load_gate():
-    """Import the gate script beside this one. Call it only after the copy is verified."""
+    """Load the gate script beside this one by its path, leaving sys.path alone so its imports stay the
+    standard library's. Call it only after the copy is verified."""
     global gate
-    sys.path.insert(0, GOVERNANCE)
-    import gate
+    spec = importlib.util.spec_from_file_location("gate", os.path.join(GOVERNANCE, "gate.py"))
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["gate"] = module
+    spec.loader.exec_module(module)
+    gate = module
 
 
 def actions_can_run(report, repository, root):
