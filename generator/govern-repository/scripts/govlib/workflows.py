@@ -21,9 +21,10 @@ since GitHub then tests its synthetic merge commit rather than the PR head; `pr_
 one sets exactly `ref: ${{ github.event.pull_request.head.sha }}`; and `uncertain` otherwise:
 no checkout step, a reusable workflow, another repository, any other or computed ref, a
 checkout step with `if:` or `continue-on-error`, checkouts that disagree, or a default checkout
-under `pull_request_target`, which takes the base branch. Reasons never quote the workflow's
-text. Only `actions/checkout` steps are read; a later `run` step that checks out another
-commit is not seen, which can only understate coverage. An unreadable workflow lists no jobs, so none of its jobs has the fact.
+under `pull_request_target`, which takes the base branch. Checkout reasons never quote the
+workflow's text. Only `actions/checkout` steps are read; a later `run` step that checks out
+another commit is not seen, which can only understate coverage. An unreadable workflow lists no
+jobs, so none of its jobs has the fact.
 """
 
 import re

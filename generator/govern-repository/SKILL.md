@@ -245,8 +245,9 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    or failing with the cause, the CI and the Actions secrets. Write its CI section from each PR
    job's `checkout.ref` in the inspection: `merge_commit` means PR CI tests GitHub's synthetic
    merge commit, so say that it covers no exact-head Verification command; `pr_head` covers
-   only the commands that job runs on the head; `uncertain`, or a workflow with
-   `readable: false`, claims no coverage and gives the reason. Only at Initialize with
+   only the commands that job runs on the head; `uncertain` claims no coverage and gives its
+   reason; a workflow with `readable: false` claims no coverage and says only that the
+   generator could not read it, never quoting its `reason`, which can hold the workflow's text. Only at Initialize with
    confirmed “not applicable”, put the skeleton’s no-product line in the visible build
    document. With a runnable product, omit the line and record the commands. Upgrade leaves
    an existing build document alone on this account. On Upgrade, change this content

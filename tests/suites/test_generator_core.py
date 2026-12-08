@@ -75,7 +75,7 @@ class SeamA(support.TempDirCase):
                 "  blank:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref:\n"
                 "  branch:\n    runs-on: x\n    steps:\n" + checkout
                 + "        with:\n          ref: ${{ github.head_ref }}\n"
-                "  fixed:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref: main\n"
+                "  fixed:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref: zz-marker-ref\n"
                 "  conditional:\n    runs-on: x\n    steps:\n"
                 "      - uses: actions/checkout@v4\n        if: github.event_name == 'push'\n"
                 "        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"
@@ -91,6 +91,7 @@ class SeamA(support.TempDirCase):
                                             "    steps:\n" + checkout,
             ".github/workflows/unreadable.yml": "on: &events [pull_request]\njobs:\n  test:\n    runs-on: x\n"
                                                 "    steps:\n" + checkout,
+            ".github/workflows/unparsed.yml": "on: [pull_request]\nzz-marker-line\n",
         }
         case = {"harness": "claude-code", "run": ["inspect"], "repository": {"files": files}}
         code, facts, out, err = gs.run_case(self.tmp, case)["results"]["inspect"]
@@ -133,13 +134,19 @@ class SeamA(support.TempDirCase):
              "triggers": {"pull_request_target": None}, "uncertain": [],
              "jobs": [job("label", True, target, "uncertain",
                           "under pull_request_target a checkout with no ref takes the base branch, not the PR")]},
+            {"path": ".github/workflows/unparsed.yml", "secrets": [], "secrets_inherit": False,
+             "readable": False, "reason": "a line that is neither a key nor an item: 'zz-marker-line'",
+             "triggers": None, "jobs": [],
+             "uncertain": ["the generator's reader can't read this workflow: a line that is neither a key nor an "
+                           "item: 'zz-marker-line'"]},
             {"path": ".github/workflows/unreadable.yml", "secrets": [], "secrets_inherit": False,
              "readable": False, "reason": "an anchor, alias or tag", "triggers": None, "jobs": [],
              "uncertain": ["the generator's reader can't read this workflow: an anchor, alias or tag"]},
         ]
         self.assertEqual(facts["ci"]["workflows"], expected)
-        for literal in ("head_ref", "'main'", '"main"'):
-            self.assertNotIn(literal, json.dumps([j["checkout"] for w in facts["ci"]["workflows"] for j in w["jobs"]]))
+        checkouts = json.dumps([job["checkout"] for workflow in facts["ci"]["workflows"] for job in workflow["jobs"]])
+        self.assertNotIn("zz-marker-ref", out)
+        self.assertNotIn("head_ref", checkouts)
         self.assertEqual(facts["ci"]["secrets"], ["NPM_TOKEN"])
 
 
@@ -759,8 +766,9 @@ class SkillFiles(unittest.TestCase):
                        "`merge_commit` means PR CI tests GitHub's synthetic merge commit, so say that it covers "
                        "no exact-head Verification command;",
                        "`pr_head` covers only the commands that job runs on the head;",
-                       "`uncertain`, or a workflow with `readable: false`, claims no coverage and gives the "
-                       "reason."):
+                       "`uncertain` claims no coverage and gives its reason;",
+                       "a workflow with `readable: false` claims no coverage and says only that the generator "
+                       "could not read it, never quoting its `reason`, which can hold the workflow's text."):
             with self.subTest(clause=clause):
                 self.assertIn(clause, step)
         sys.path.insert(0, os.path.join(self.SKILL, "scripts"))
