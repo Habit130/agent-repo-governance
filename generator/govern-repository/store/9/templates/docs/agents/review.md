@@ -90,7 +90,7 @@ Classify findings and decide blocking under [Findings](../../AGENTS.md#findings)
 
 | Finding | Action |
 | --- | --- |
-| Important | Fix and reply "Fixed in `<sha>`", or reject with "Not fixing:" and a command plus output or a concrete fact. Resolve the thread. Before rejecting a bot's Important finding, apply [The tier](#the-tier). Reviewer judges each rejection and reopens any it disputes. |
+| Important | Fix and reply "Fixed in `<sha>`", or reject with "Not fixing:" and a command plus output or a concrete fact. Resolve the thread. Before rejecting a bot's Important finding, apply [The tier](#the-tier). Reviewer judges each rejection and reopens any it disputes. At Initialize, see [Initialize](#initialize). |
 | Nit | Optional at low and medium. At high answer each. |
 | Pre-existing | Group Important-severity findings in one `needs-triage` issue per PR. Link it from the Merge summary. |
 
@@ -104,6 +104,8 @@ Classify findings and decide blocking under [Findings](../../AGENTS.md#findings)
 
 At high, when authentication, privacy or secret handling is involved, Reviewer runs a security-review subagent under [Subagents with no conversation context](#subagents-with-no-conversation-context). Supply the merge-base diff and ticket. Check authentication and authorization, credentials and Actions secrets in code, logs, errors and CI output, trust in user, PR and network input, and private data exposure.
 
+Under [Initialize](#initialize), proven-equal fixed content never triggers it; only repository-owned authentication, privacy or secret-handling changes do.
+
 Judge findings against plausible mistakes by sessions using habit's account or the agent account. Deliberate misuse by either trusted account is outside the threat model. Outside authors, outside PRs and untrusted user, PR and network input are in scope.
 
 | Rating | Finding |
@@ -113,6 +115,16 @@ Judge findings against plausible mistakes by sessions using habit's account or t
 | LOW | Hardening with no current exposure. |
 
 Map ratings under `AGENTS.md`, Code Review Rules.
+
+## Initialize
+
+For an Initialize PR whose exact comparison reports no differences on the head:
+
+- Reviews judge confirmed values, repository-owned content, untouched product files, Verification evidence and revert instructions, not proven-equal fixed content.
+- For a fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it and answers "Not fixing:" with the comparison result. Reviewer accepts only after confirming both facts on the head. Link the issue from the Merge summary.
+- A HIGH security finding or a defect that breaks this Initialize stays Important; escalate it to habit.
+
+A failing or missing comparison keeps the other rules.
 
 ## Merge summary
 
