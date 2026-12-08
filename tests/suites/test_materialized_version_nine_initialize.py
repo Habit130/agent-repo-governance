@@ -17,17 +17,18 @@ INITIALIZE = Section(REVIEW, "## Initialize")
 SECURITY = Section(REVIEW, "## Security review")
 REVIEWER_STEPS = Section("docs/agents/reviewer.md", "## Steps")
 
-CONDITION = "For an Initialize PR whose exact comparison reports no differences on the head:"
+CONDITION = ("For an Initialize PR whose evidence comment records exact comparison with no differences "
+             "on the head:")
 SCOPE = ("Reviews judge confirmed values, repository-owned content, untouched product files, "
          "Verification evidence and revert instructions, not proven-equal fixed content.")
-ROUTING = ("For a fixed-content finding, Builder opens or links an open `needs-triage` issue in "
-           "`Habit130/agent-repo-governance` covering it and answers \"Not fixing:\" with the comparison result.")
-ACCEPTANCE = "Reviewer accepts only after confirming both facts on the head."
-SUMMARY = "Link the issue from the Merge summary."
-BLOCKING = ("A HIGH security finding or a defect that breaks this Initialize stays Important; "
-            "escalate it to habit.")
+ROUTING = ("For any review's fixed-content finding, Builder opens or links an open `needs-triage` issue in "
+           "`Habit130/agent-repo-governance` covering it and answers \"Not fixing:\" citing the comparison.")
+ACCEPTANCE = ("Reviewer accepts it as non-blocking only after confirming the comparison and the issue "
+              "on the head.")
+BLOCKING = ("An immediately exploitable HIGH security defect or a hard failure that breaks this Initialize "
+            "stays Important; escalate to habit.")
 FALLBACK = "A failing or missing comparison keeps the other rules."
-TRIGGER = ("Under [Initialize](#initialize), proven-equal fixed content never triggers it; "
+TRIGGER = ("When [Initialize](#initialize) applies, proven-equal fixed content never triggers it; "
            "only repository-owned authentication, privacy or secret-handling changes do.")
 GENERAL_TRIGGER = ("At high, when authentication, privacy or secret handling is involved, "
                    "Reviewer runs a security-review subagent")
@@ -51,7 +52,7 @@ class VersionNineInitializeReview(VersionThreeRendered):
 
     def test_fixed_content_findings_route_upstream_and_the_reviewer_verifies_both_facts(self):
         rule = self.read(INITIALIZE)
-        positions = [rule.index(clause) for clause in (CONDITION, ROUTING, ACCEPTANCE, SUMMARY, BLOCKING, FALLBACK)]
+        positions = [rule.index(clause) for clause in (CONDITION, ROUTING, ACCEPTANCE, BLOCKING, FALLBACK)]
         self.assertEqual(positions, sorted(positions))
 
     def test_the_rule_is_uniform_for_every_governed_repository(self):
@@ -65,6 +66,10 @@ class VersionNineInitializeReview(VersionThreeRendered):
         self.assertIn(TRIGGER, rule)
         # The general trigger stays first and unchanged for every other PR and a failed comparison.
         self.assertLess(rule.index(GENERAL_TRIGGER), rule.index(TRIGGER))
+        # The exemption links to the section whose opening condition and fallback bound it.
+        initialize = self.read(INITIALIZE)
+        self.assertTrue(initialize.startswith("## Initialize " + CONDITION), initialize)
+        self.assertTrue(initialize.endswith(FALLBACK), initialize)
 
     def test_answering_and_reviewer_rules_point_to_the_one_canonical_home(self):
         important, = (line for line in self.text(REVIEW).splitlines() if line.startswith("| Important |"))

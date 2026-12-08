@@ -104,7 +104,7 @@ Classify findings and decide blocking under [Findings](../../AGENTS.md#findings)
 
 At high, when authentication, privacy or secret handling is involved, Reviewer runs a security-review subagent under [Subagents with no conversation context](#subagents-with-no-conversation-context). Supply the merge-base diff and ticket. Check authentication and authorization, credentials and Actions secrets in code, logs, errors and CI output, trust in user, PR and network input, and private data exposure.
 
-Under [Initialize](#initialize), proven-equal fixed content never triggers it; only repository-owned authentication, privacy or secret-handling changes do.
+When [Initialize](#initialize) applies, proven-equal fixed content never triggers it; only repository-owned authentication, privacy or secret-handling changes do.
 
 Judge findings against plausible mistakes by sessions using habit's account or the agent account. Deliberate misuse by either trusted account is outside the threat model. Outside authors, outside PRs and untrusted user, PR and network input are in scope.
 
@@ -118,11 +118,11 @@ Map ratings under `AGENTS.md`, Code Review Rules.
 
 ## Initialize
 
-For an Initialize PR whose exact comparison reports no differences on the head:
+For an Initialize PR whose evidence comment records exact comparison with no differences on the head:
 
 - Reviews judge confirmed values, repository-owned content, untouched product files, Verification evidence and revert instructions, not proven-equal fixed content.
-- For a fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it and answers "Not fixing:" with the comparison result. Reviewer accepts only after confirming both facts on the head. Link the issue from the Merge summary.
-- A HIGH security finding or a defect that breaks this Initialize stays Important; escalate it to habit.
+- For any review's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it and answers "Not fixing:" citing the comparison. Reviewer accepts it as non-blocking only after confirming the comparison and the issue on the head.
+- An immediately exploitable HIGH security defect or a hard failure that breaks this Initialize stays Important; escalate to habit.
 
 A failing or missing comparison keeps the other rules.
 
