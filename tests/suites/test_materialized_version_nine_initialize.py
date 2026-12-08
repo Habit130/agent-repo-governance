@@ -17,14 +17,14 @@ INITIALIZE = Section(REVIEW, "## Initialize")
 SECURITY = Section(REVIEW, "## Security review")
 REVIEWER_STEPS = Section("docs/agents/reviewer.md", "## Steps")
 
-CONDITION = ("For an Initialize PR whose evidence comment records no exact-comparison differences "
-             "on the head:")
+CONDITION = ("For an Initialize PR whose head's evidence comment records a passing exact comparison "
+             "with no differences:")
 SCOPE = ("Reviews judge only confirmed values, repository-owned content, untouched product files, "
          "Verification evidence and revert instructions.")
 ROUTING = ("For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` "
            "issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "
            "\"Not fixing:\" citing the comparison.")
-ACCEPTANCE = "Reviewer accepts that answer only after confirming both on the head."
+ACCEPTANCE = "Reviewer accepts that answer only after confirming both."
 BLOCKING = ("An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or a "
             "finding no public issue can cover stays Important; escalate to habit.")
 FALLBACK = "A failing or missing comparison keeps the other rules."
@@ -50,6 +50,9 @@ class VersionNineInitializeReview(VersionThreeRendered):
         # The condition opens the section and the fallback closes it, bounding every rule between.
         self.assertTrue(rule.startswith("## Initialize " + CONDITION), rule)
         self.assertTrue(rule.endswith(FALLBACK), rule)
+        # Fail closed: an aborted comparison records no differences either, so the exception needs a pass.
+        self.assertIn("records a passing exact comparison with no differences:", rule)
+        self.assertIn("A failing or missing comparison keeps", rule)
 
     def test_fixed_content_findings_route_upstream_and_the_reviewer_verifies_both_facts(self):
         rule = self.read(INITIALIZE)

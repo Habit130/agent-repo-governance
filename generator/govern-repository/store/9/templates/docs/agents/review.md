@@ -118,10 +118,10 @@ Map ratings under `AGENTS.md`, Code Review Rules.
 
 ## Initialize
 
-For an Initialize PR whose evidence comment records no exact-comparison differences on the head:
+For an Initialize PR whose head's evidence comment records a passing exact comparison with no differences:
 
 - Reviews judge only confirmed values, repository-owned content, untouched product files, Verification evidence and revert instructions.
-- For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "Not fixing:" citing the comparison. Reviewer accepts that answer only after confirming both on the head.
+- For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "Not fixing:" citing the comparison. Reviewer accepts that answer only after confirming both.
 - An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or a finding no public issue can cover stays Important; escalate to habit.
 
 A failing or missing comparison keeps the other rules.
