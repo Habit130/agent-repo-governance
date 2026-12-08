@@ -25,11 +25,11 @@ ROUTING = ("For a bot's or Reviewer's fixed-content finding, Builder opens or li
            "issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "
            "\"Not fixing:\" citing the comparison.")
 ACCEPTANCE = "Reviewer accepts that answer only after confirming both."
-BLOCKING = ("An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or a "
-            "finding no public issue can cover stays Important; escalate to habit.")
+BLOCKING = ("An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or "
+            "a finding no public issue can cover stays Important; escalate to habit.")
 FALLBACK = "A failing or missing comparison keeps the other rules."
-TRIGGER = ("Under [Initialize](#initialize), only repository-owned authentication, privacy or "
-           "secret-handling code triggers it; its task excludes proven-equal fixed content.")
+TRIGGER = ("Under [Initialize](#initialize), only changed repository-owned authentication, privacy or "
+           "secret-handling code triggers it; its task skips proven-equal fixed content.")
 GENERAL_TRIGGER = ("At high, when authentication, privacy or secret handling is involved, "
                    "Reviewer runs a security-review subagent")
 POINTER = "at Initialize, `review.md`, Initialize."
@@ -72,7 +72,7 @@ class VersionNineInitializeReview(VersionThreeRendered):
         self.assertNotRegex(rule, r"any review|security review's|self-verification")
         # Private Initialize evidence stays on the PR; an issue that cannot be public blocks.
         self.assertIn("in public-safe terms", rule)
-        self.assertIn("a finding no public issue can cover stays Important", rule)
+        self.assertIn("or a finding no public issue can cover stays Important", rule)
 
     def test_security_review_applicability_excludes_proven_equal_fixed_content_only(self):
         rule = self.read(SECURITY)
@@ -80,8 +80,8 @@ class VersionNineInitializeReview(VersionThreeRendered):
         # The general trigger stays first and unchanged for every other PR and a failed comparison.
         self.assertLess(rule.index(GENERAL_TRIGGER), rule.index(TRIGGER))
         # The exemption links to the section whose opening condition and fallback bound it.
-        self.assertIn("[Initialize](#initialize)", TRIGGER)
-        # Only repository-owned code triggers it, and the subagent's task carries the scope.
+        self.assertIn("[Initialize](#initialize), only changed repository-owned", rule)
+        # Only changed repository-owned code triggers it, and the subagent's task carries the scope.
         self.assertNotIn("secret-handling changes", rule)
 
     def test_answering_and_reviewer_rules_point_to_the_one_canonical_home(self):
