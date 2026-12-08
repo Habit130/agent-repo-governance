@@ -247,7 +247,8 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    merge commit, so say that it covers no exact-head Verification command; `pr_head` covers
    only the commands that job runs on the head; `uncertain` claims no coverage and gives its
    reason; a workflow with `readable: false` claims no coverage and says only that the
-   generator could not read it, never quoting its `reason`, which can hold the workflow's text. Only at Initialize with
+   generator could not read it, never quoting its `reason` or `uncertain` entry, which can
+   hold the workflow's text. Only at Initialize with
    confirmed “not applicable”, put the skeleton’s no-product line in the visible build
    document. With a runnable product, omit the line and record the commands. Upgrade leaves
    an existing build document alone on this account. On Upgrade, change this content

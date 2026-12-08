@@ -19,12 +19,12 @@ fact, kept apart from the check-name `uncertain` flag; jobs of other workflows g
 `ref` is `merge_commit` when no `actions/checkout` step sets a ref under `pull_request` alone,
 since GitHub then tests its synthetic merge commit rather than the PR head; `pr_head` when every
 one sets exactly `ref: ${{ github.event.pull_request.head.sha }}`; and `uncertain` otherwise:
-no checkout step, a reusable workflow, another repository, any other or computed ref, a
-checkout step with `if:` or `continue-on-error`, checkouts that disagree, or a default checkout
-under `pull_request_target`, which takes the base branch. Checkout reasons never quote the
-workflow's text. Only `actions/checkout` steps are read; a later `run` step that checks out
-another commit is not seen, which can only understate coverage. An unreadable workflow lists no
-jobs, so none of its jobs has the fact.
+no checkout step, a reusable workflow, a job with `if:`, another repository, any other or
+computed ref, a checkout step with `if:` or `continue-on-error`, checkouts that disagree, or a
+default checkout under `pull_request_target`, which takes the base branch. Checkout reasons
+never quote the workflow's text. Only `actions/checkout` steps are read; a later `run` step that
+checks out another commit is not seen, which can only understate coverage. An unreadable
+workflow lists no jobs, so none of its jobs has the fact.
 """
 
 import re
@@ -257,6 +257,8 @@ def checkout(job, events):
         return {"ref": "uncertain", "reasons": [reason]}
     if "uses" in job:
         return uncertain("a reusable workflow checks out in the called workflow")
+    if "if" in job:
+        return uncertain("the job has an `if:`, so it may not run on a PR")
     steps = job.get("steps") if isinstance(job.get("steps"), list) else []
     found = [step for step in steps if isinstance(step, dict) and isinstance(step.get("uses"), str)
              and _CHECKOUT.match(step["uses"])]

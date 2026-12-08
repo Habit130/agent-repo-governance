@@ -80,7 +80,8 @@ class SeamA(support.TempDirCase):
                 "      - uses: actions/checkout@v4\n        if: github.event_name == 'push'\n"
                 "        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"
                 "  continuing:\n    runs-on: x\n    steps:\n" + checkout + "        continue-on-error: true\n"
-                "  mixed:\n    runs-on: x\n    steps:\n" + checkout + head
+                "  gated:\n    if: github.event_name == 'push'\n    runs-on: x\n    steps:\n" + checkout
+                + "  mixed:\n    runs-on: x\n    steps:\n" + checkout + head
                 + "  none:\n    runs-on: x\n    steps:\n      - run: make test\n"
                 "  other:\n    runs-on: x\n    steps:\n" + checkout
                 + "        with:\n          repository: example/other\n"
@@ -111,6 +112,8 @@ class SeamA(support.TempDirCase):
                job("continuing", True, pr, "uncertain",
                    "a checkout step has an `if:` or `continue-on-error`, so it may not take effect"),
                job("fixed", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
+               job("gated", True, pr + ["its `if:` reports skipped when false, which counts"], "uncertain",
+                   "the job has an `if:`, so it may not run on a PR"),
                job("mixed", True, pr, "uncertain", "its checkout steps disagree on the ref"),
                job("none", True, pr, "uncertain", "no actions/checkout step the reader recognizes"),
                job("other", True, pr, "uncertain", "a checkout step names another repository"),
@@ -768,7 +771,8 @@ class SkillFiles(unittest.TestCase):
                        "`pr_head` covers only the commands that job runs on the head;",
                        "`uncertain` claims no coverage and gives its reason;",
                        "a workflow with `readable: false` claims no coverage and says only that the generator "
-                       "could not read it, never quoting its `reason`, which can hold the workflow's text."):
+                       "could not read it, never quoting its `reason` or `uncertain` entry, which can hold the "
+                       "workflow's text."):
             with self.subTest(clause=clause):
                 self.assertIn(clause, step)
         sys.path.insert(0, os.path.join(self.SKILL, "scripts"))
@@ -786,7 +790,8 @@ class SkillFiles(unittest.TestCase):
                            "`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers no "
                            "exact-head Verification command;",
                            "`pr_head` covers only the commands that job runs on the head;",
-                           "`uncertain` claims no coverage and says why."):
+                           "`uncertain` claims no coverage and says why.",
+                           "A workflow the generator could not read claims no coverage."):
                 with self.subTest(version=version, clause=clause):
                     self.assertIn(clause, ci)
 
