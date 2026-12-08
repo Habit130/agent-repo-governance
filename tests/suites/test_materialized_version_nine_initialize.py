@@ -17,19 +17,19 @@ INITIALIZE = Section(REVIEW, "## Initialize")
 SECURITY = Section(REVIEW, "## Security review")
 REVIEWER_STEPS = Section("docs/agents/reviewer.md", "## Steps")
 
-CONDITION = ("For an Initialize PR whose evidence comment records exact comparison with no differences "
+CONDITION = ("For an Initialize PR whose evidence comment records no exact-comparison differences "
              "on the head:")
-SCOPE = ("Reviews judge confirmed values, repository-owned content, untouched product files, "
-         "Verification evidence and revert instructions, not proven-equal fixed content.")
-ROUTING = ("For any review's fixed-content finding, Builder opens or links an open `needs-triage` issue in "
-           "`Habit130/agent-repo-governance` covering it and answers \"Not fixing:\" citing the comparison.")
-ACCEPTANCE = ("Reviewer accepts it as answered only after confirming the comparison and the issue "
-              "on the head.")
-BLOCKING = ("An immediately exploitable HIGH security defect or a hard failure that breaks this Initialize "
-            "stays Important; escalate to habit.")
+SCOPE = ("Reviews judge only confirmed values, repository-owned content, untouched product files, "
+         "Verification evidence and revert instructions.")
+ROUTING = ("For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` "
+           "issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "
+           "\"Not fixing:\" citing the comparison.")
+ACCEPTANCE = "Reviewer accepts that answer only after confirming both on the head."
+BLOCKING = ("An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or a "
+            "finding no public issue can cover stays Important; escalate to habit.")
 FALLBACK = "A failing or missing comparison keeps the other rules."
-TRIGGER = ("When [Initialize](#initialize) applies, proven-equal fixed content never triggers it; "
-           "only repository-owned authentication, privacy or secret-handling changes do.")
+TRIGGER = ("When [Initialize](#initialize) applies, only repository-owned authentication, privacy or "
+           "secret-handling code triggers it; its task excludes proven-equal fixed content.")
 GENERAL_TRIGGER = ("At high, when authentication, privacy or secret handling is involved, "
                    "Reviewer runs a security-review subagent")
 POINTER = "at Initialize, `review.md`, Initialize."
@@ -62,6 +62,15 @@ class VersionNineInitializeReview(VersionThreeRendered):
         # The upstream repository is named literally; a bare number would resolve locally.
         self.assertNotRegex(rule, r"(?<![\w/])#\d")
 
+    def test_upstream_routing_is_limited_to_bot_and_reviewer_findings_in_public_safe_terms(self):
+        rule = self.read(INITIALIZE)
+        self.assertIn(ROUTING, rule)
+        # Security-review and self-verification findings keep the ordinary disposition.
+        self.assertNotRegex(rule, r"any review|security review's|self-verification")
+        # Private Initialize evidence stays on the PR; an issue that cannot be public blocks.
+        self.assertIn("in public-safe terms", rule)
+        self.assertIn("a finding no public issue can cover stays Important", rule)
+
     def test_security_review_applicability_excludes_proven_equal_fixed_content_only(self):
         rule = self.read(SECURITY)
         self.assertIn(TRIGGER, rule)
@@ -69,6 +78,8 @@ class VersionNineInitializeReview(VersionThreeRendered):
         self.assertLess(rule.index(GENERAL_TRIGGER), rule.index(TRIGGER))
         # The exemption links to the section whose opening condition and fallback bound it.
         self.assertIn("[Initialize](#initialize)", TRIGGER)
+        # Only repository-owned code triggers it, and the subagent's task carries the scope.
+        self.assertNotIn("secret-handling changes", rule)
 
     def test_answering_and_reviewer_rules_point_to_the_one_canonical_home(self):
         important, = (line for line in self.text(REVIEW).splitlines() if line.startswith("| Important |"))
@@ -85,6 +96,4 @@ class VersionNineInitializeReview(VersionThreeRendered):
                 for clause in EXCEPTION:
                     homes.extend((path.relative_to(self.dest).as_posix(), clause)
                                  for _ in re.finditer(re.escape(clause), text))
-        # The Security review trigger names the same proof once more, by link to its home.
-        self.assertCountEqual(homes, [(REVIEW, clause) for clause in EXCEPTION] +
-                              [(REVIEW, "proven-equal fixed content")])
+        self.assertCountEqual(homes, [(REVIEW, clause) for clause in EXCEPTION])
