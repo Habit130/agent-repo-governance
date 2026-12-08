@@ -58,7 +58,7 @@ import subprocess
 import sys
 from datetime import datetime
 
-# The record: the governed repository's side of #44 §5's one parser per side.
+# The record: the governed repository's side of spec Habit130/agent-repo-governance#44 §5's one parser per side.
 
 FLOORS = ("medium", "high")
 
