@@ -64,6 +64,8 @@ class SeamA(support.TempDirCase):
         head = checkout + "        with:\n          ref: ${{github.event.pull_request.head.sha }}\n"
         unsafe = head + "          allow-unsafe-pr-checkout: true\n"
         files = {
+            ".github/workflows/both.yml": "on: [pull_request, pull_request_target]\njobs:\n  test:\n    runs-on: x\n"
+                                          "    steps:\n" + head,
             ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n"
                                         "  test:\n    runs-on: ubuntu-24.04\n    steps:\n" + checkout
                                         + "      - run: npm test\n",
@@ -77,7 +79,8 @@ class SeamA(support.TempDirCase):
                 "  branch:\n    runs-on: x\n    steps:\n" + checkout
                 + "        with:\n          ref: ${{ github.head_ref }}\n"
                 "  fixed:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref: zz-marker-ref\n"
-                "  conditional:\n    runs-on: x\n    steps:\n"
+                "  exact:\n    runs-on: x\n    steps:\n" + head
+                + "  conditional:\n    runs-on: x\n    steps:\n"
                 "      - uses: actions/checkout@v4\n        if: github.event_name == 'push'\n"
                 "        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"
                 "  continuing:\n    runs-on: x\n    steps:\n" + checkout + "        continue-on-error: true\n"
@@ -118,6 +121,7 @@ class SeamA(support.TempDirCase):
                    "a checkout step has an `if:` or `continue-on-error`, so it may not take effect"),
                job("continuing", True, pr, "uncertain",
                    "a checkout step has an `if:` or `continue-on-error`, so it may not take effect"),
+               job("exact", True, pr, "pr_head", "actions/checkout sets ref to the PR head SHA"),
                job("fixed", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
                job("gated", True, pr + ["its `if:` reports skipped when false, which counts"], "uncertain",
                    "the job has an `if:`, so it may not run on a PR"),
@@ -128,6 +132,9 @@ class SeamA(support.TempDirCase):
                                          "after the called jobs"], "uncertain",
                    "a reusable workflow checks out in the called workflow", uncertain=True)]
         expected = [
+            {"path": ".github/workflows/both.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request": None, "pull_request_target": None}, "uncertain": [],
+             "jobs": [job("test", True, pr, "uncertain", refused)]},
             {"path": ".github/workflows/ci.yml", "secrets": [], "secrets_inherit": False, "readable": True,
              "triggers": {"pull_request": None, "push": {"branches": ["main"]}}, "uncertain": [],
              "jobs": [job("test", True, pr, "merge_commit", merge)]},
