@@ -13,10 +13,12 @@ here="$(cd "$(dirname "$0")" && pwd)"
 exec /usr/bin/python3 -I - "$here" "$@" <<'PY'
 """The owner script's program: preconditions, then the target state, declared.
 
-1. Preconditions, before any write: no token variable overrides the gh configuration; the
-   copy is a clean checkout at the default branch's head on GitHub; gh acts as the
-   repository's owner, with admin; the record parses through the gate script's parser; and
-   Actions can run the gate's workflow. Any failure stops the run with exit code 2.
+1. Preconditions, before any write: no token variable overrides the gh configuration; gh
+   acts as the repository's owner, with admin; the copy is a clean checkout at the default
+   branch's head on GitHub; the record parses through the gate script's parser; and Actions
+   can run the gate's workflow. Any failure stops the run with exit code 2. The checks before
+   the record use only the standard library: the gate script beside this one is imported
+   only once the copy is verified, so no code from an unverified checkout runs.
 2. Rulesets: Gate, Merge and History, created, or updated in place from the first branch
    ruleset of that name on the default branch; a name held only by a ruleset elsewhere fails
    that item and leaves the holder alone. Only once all three are in place is every other
@@ -48,9 +50,8 @@ from urllib.parse import quote
 
 sys.dont_write_bytecode = True
 GOVERNANCE = sys.argv[1]
-sys.path.insert(0, GOVERNANCE)
-
-import gate  # noqa: E402
+# The gate script beside this one, imported by load_gate() once preconditions() has verified the copy.
+gate = None
 
 # A ruleset's bypass actor for the repository admin role.
 ADMIN_ROLE = 5
@@ -186,6 +187,7 @@ def preconditions(report):
         raise Stop("副本有未提交的改动，不是 %s 最新提交的原样；请从 owner-script command 运行" % branch)
     report.line("通过", "副本", "%s 是 %s 的最新提交，且无改动" % (head[:12], branch))
 
+    load_gate()
     try:
         with open(os.path.join(root, *gate.RECORD.split("/")), "rb") as handle:
             record = gate.parse_record(handle.read())
@@ -196,6 +198,13 @@ def preconditions(report):
 
     actions_can_run(report, repository, root)
     return {"root": root, "repository": repository, "branch": branch, "repo": repo, "checks": checks}
+
+
+def load_gate():
+    """Import the gate script beside this one. Call it only after the copy is verified."""
+    global gate
+    sys.path.insert(0, GOVERNANCE)
+    import gate
 
 
 def actions_can_run(report, repository, root):
@@ -241,7 +250,7 @@ def describe_checks(checks):
 
 
 def target_rulesets(checks):
-    """#41 §7's three rulesets, as the bodies sent to GitHub."""
+    """Spec Habit130/agent-repo-governance#41 §7's three rulesets, as the bodies sent to GitHub."""
     admin = [{"actor_id": ADMIN_ROLE, "actor_type": "RepositoryRole", "bypass_mode": "always"}]
 
     def branches(include):
@@ -722,22 +731,24 @@ def apply_secret_protection(report, facts):
 # From 2026-12-02 GitHub's default policy blocks pull_request_target on a public repository
 # without an applicable event policy, so the gate would never run. The policy allows that one
 # event for the gate's workflow only; event rules are allowlists.
-EVENT_POLICY = {
-    "name": gate.CHECK,
-    "enforcement": "active",
-    "conditions": {"workflow_path": {"include": [gate.GATE_WORKFLOW], "exclude": []}},
-    "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": [gate.GATE_EVENT]}}],
-}
-EVENT_POLICY_SUBJECT = gate.GATE_EVENT + " 事件策略"
-EVENT_POLICY_BY_HAND = (
-    "请在 Settings → Actions → Policies 手动设一次：新建一条 active 的策略，只针对 %s，事件只允许 %s；"
-    "设好后重新运行本脚本确认" % (gate.GATE_WORKFLOW, gate.GATE_EVENT)
-)
-# Every missing-policy line says what the missing policy blocks, then the manual steps.
-EVENT_POLICY_MISSING = (
-    "自 2026-12-02 起，没有这条策略时 GitHub 会在此仓库拦截 %s，governance-gate 就不会报告结果，"
-    "设好这条策略之前任何 PR 都无法合并；" % gate.GATE_EVENT
-) + EVENT_POLICY_BY_HAND
+def event_policy():
+    """The declared policy's body, its report subject, and what a missing-policy line says."""
+    body = {
+        "name": gate.CHECK,
+        "enforcement": "active",
+        "conditions": {"workflow_path": {"include": [gate.GATE_WORKFLOW], "exclude": []}},
+        "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": [gate.GATE_EVENT]}}],
+    }
+    by_hand = (
+        "请在 Settings → Actions → Policies 手动设一次：新建一条 active 的策略，只针对 %s，事件只允许 %s；"
+        "设好后重新运行本脚本确认" % (gate.GATE_WORKFLOW, gate.GATE_EVENT)
+    )
+    # Every missing-policy line says what the missing policy blocks, then the manual steps.
+    missing = (
+        "自 2026-12-02 起，没有这条策略时 GitHub 会在此仓库拦截 %s，governance-gate 就不会报告结果，"
+        "设好这条策略之前任何 PR 都无法合并；" % gate.GATE_EVENT
+    ) + by_hand
+    return body, gate.GATE_EVENT + " 事件策略", missing
 
 
 def declared_policy(policy):
@@ -756,9 +767,10 @@ def declared_policy(policy):
 
 def apply_event_policy(report, facts):
     report.section("Actions 事件策略")
+    target, subject, missing_line = event_policy()
     repository = facts["repository"]
     if facts["repo"].get("private"):
-        report.line("已跳过", EVENT_POLICY_SUBJECT,
+        report.line("已跳过", subject,
                     "私有仓库：GitHub 默认拦截 %s 的策略只作用于公开仓库，按目标状态跳过" % gate.GATE_EVENT)
         return
     try:
@@ -776,31 +788,31 @@ def apply_event_policy(report, facts):
                     raise GitHubError(None, "事件策略详情缺少名称或匹配的 ID")
                 policies.append(policy)
     except GitHubError as error:
-        report.line("缺失", EVENT_POLICY_SUBJECT, "GitHub 的 API 读不到此仓库的事件策略（%s）；%s" % (error.message, EVENT_POLICY_MISSING))
+        report.line("缺失", subject, "GitHub 的 API 读不到此仓库的事件策略（%s）；%s" % (error.message, missing_line))
         return
-    ours = [policy for policy in policies if policy.get("name") == EVENT_POLICY["name"]]
-    matching = [policy for policy in policies if verified_response(policy, EVENT_POLICY, declared_policy)]
+    ours = [policy for policy in policies if policy.get("name") == target["name"]]
+    matching = [policy for policy in policies if verified_response(policy, target, declared_policy)]
     for policy in policies:
         if policy not in matching and policy not in ours:
             report.line("已保留", "事件策略“%s”（id %s）" % (policy.get("name"), policy.get("id")), "不是本脚本声明的策略，保留不动")
     if matching:
         named = matching[0]
-        report.line("已就位", EVENT_POLICY_SUBJECT,
+        report.line("已就位", subject,
                     "策略“%s”只允许 %s 由 %s 触发" % (named.get("name"), gate.GATE_WORKFLOW, gate.GATE_EVENT))
         return
     try:
         if ours:
-            written = gh_api("repos/%s/actions/policies/%s" % (repository, ours[0]["id"]), "PUT", EVENT_POLICY)
+            written = gh_api("repos/%s/actions/policies/%s" % (repository, ours[0]["id"]), "PUT", target)
         else:
-            written = gh_api("repos/%s/actions/policies" % repository, "POST", EVENT_POLICY)
+            written = gh_api("repos/%s/actions/policies" % repository, "POST", target)
     except GitHubError as error:
-        report.line("缺失", EVENT_POLICY_SUBJECT, "GitHub 的 API 没能写入（%s）；%s" % (error.message, EVENT_POLICY_MISSING))
+        report.line("缺失", subject, "GitHub 的 API 没能写入（%s）；%s" % (error.message, missing_line))
         return
-    if not verified_response(written, EVENT_POLICY, declared_policy):
-        report.wrote("未通过", EVENT_POLICY_SUBJECT, "GitHub 已接受写入，回应未能确认目标策略；请核查后重跑")
+    if not verified_response(written, target, declared_policy):
+        report.wrote("未通过", subject, "GitHub 已接受写入，回应未能确认目标策略；请核查后重跑")
         return
-    report.wrote("已设置", EVENT_POLICY_SUBJECT, ("已更新" if ours else "已创建")
-                 + "：策略“%s”只允许 %s 由 %s 触发" % (EVENT_POLICY["name"], gate.GATE_WORKFLOW, gate.GATE_EVENT))
+    report.wrote("已设置", subject, ("已更新" if ours else "已创建")
+                 + "：策略“%s”只允许 %s 由 %s 触发" % (target["name"], gate.GATE_WORKFLOW, gate.GATE_EVENT))
 
 
 def main():

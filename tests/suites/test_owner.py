@@ -19,6 +19,7 @@ import draft_counterparts
 import machine_support as ms
 import owner_support as ow
 import support
+from govlib import store
 from standins import environment
 
 TEMPLATE = os.path.join(support.REAL_STORE, "1", "templates", "dot-github", "governance", "owner.sh")
@@ -141,6 +142,108 @@ class Report(OwnerCase):
             self.assertEqual(result["code"], 2, result["out"])
             self.assertEqual(ow.writes(result["log"]), [], name)
             self.assertIn("未写入任何内容", result["out"], name)
+
+
+class PreconditionsBeforeTheGateImport(OwnerCase):
+    """From version 9 the owner script checks its copy before it imports the gate script beside it.
+
+    Issue #463 and issue #464: through version 8 it imported `gate` at module load, so a modified or
+    stale copy's helper ran before the refusal. Each refusal here runs a copy whose `gate.py` writes a
+    marker when imported; the control proves that marker is written when the script does import it.
+    """
+
+    FIRST = 9
+
+    def versions(self):
+        found = [version for version in store.Store(support.REAL_STORE).versions() if version >= self.FIRST]
+        self.assertTrue(found, "the store holds no version from %d" % self.FIRST)
+        return found
+
+    def poison(self, worktree, marker, keep_parser=False):
+        """Make the copy's gate.py write marker on import; the real parser stays only for the control."""
+        path = os.path.join(worktree, ".github", "governance", "gate.py")
+        planted = "open(%r, 'w').write('imported')\n" % marker
+        with open(path, encoding="utf-8") as handle:
+            real = handle.read()
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(real + "\n" + planted if keep_parser else planted)
+
+    def commit(self, worktree):
+        support.git(worktree, "commit", "-q", "-am", "Change the gate script")
+        head = support.git(worktree, "rev-parse", "HEAD").strip()
+        support.git(worktree, "update-ref", "refs/remotes/origin/%s" % ow.BRANCH, head)
+        return head
+
+    def run_poisoned(self, case, committed, keep_parser=False, token=None):
+        root = tempfile.mkdtemp(dir=self.tmp)
+        marker = os.path.join(root, "gate-imported")
+        worktree, head = ow.prepare(root, case)
+        self.poison(worktree, marker, keep_parser)
+        if committed:
+            head = self.commit(worktree)
+        recording = ow.recording(case, head, os.path.join(root, "gh.json"))
+        env, _, scratch = ow.owner_env(root, recording)
+        if token:
+            env["GH_TOKEN"] = token
+        code, out, err = ow.run_owner(os.path.join(worktree, *ow.SCRIPT.split("/")), env)
+        return {"code": code, "out": out, "err": err, "log": environment.read_log(scratch), "scratch": scratch,
+                "imported": os.path.exists(marker)}
+
+    def assert_refused_without_import(self, result, reason):
+        self.assertFalse(result["imported"], "the copy's gate.py ran before the refusal\n" + result["out"])
+        self.assertEqual(result["code"], 2, result["out"] + result["err"])
+        self.assertEqual(ow.writes(result["log"]), [])
+        self.assertEqual(result["err"], "")
+        self.assertIn(reason, result["out"])
+        self.assertIn("未写入任何内容", result["out"])
+
+    def test_a_refused_copy_never_imports_its_gate_script(self):
+        refusals = (
+            ("modified-copy", False, "副本有未提交的改动"),
+            ("not-the-default-branch-head", True, "不是 Habit130/tally 的 main 最新提交"),
+            ("wrong-account", True, "不是 Habit130/tally 的所有者"),
+        )
+        for version in self.versions():
+            for name, committed, reason in refusals:
+                with self.subTest(version=version, case=name):
+                    case = dict(ow.load_case(name), version=version)
+                    self.assert_refused_without_import(self.run_poisoned(case, committed), reason)
+
+    def test_a_token_variable_stops_the_run_before_any_read_or_import(self):
+        for version in self.versions():
+            with self.subTest(version=version):
+                case = dict(ow.load_case("rerun-at-target"), version=version)
+                result = self.run_poisoned(case, True, token=NOT_A_TOKEN)
+                self.assert_refused_without_import(result, "设置了 GH_TOKEN")
+                self.assertEqual(result["log"], [])
+                self.assertNotIn(NOT_A_TOKEN, result["out"] + result["err"])
+
+    def test_a_verified_copy_imports_its_gate_script_after_the_checks(self):
+        for version in self.versions():
+            with self.subTest(version=version):
+                case = dict(ow.load_case("rerun-at-target"), version=version)
+                result = self.run_poisoned(case, True, keep_parser=True)
+                self.assertTrue(result["imported"], "the control never imported the copy's gate.py\n" + result["out"])
+                self.assertEqual(result["code"], 0, result["out"] + result["err"])
+                self.assertEqual(ow.writes(result["log"]), [])
+                lines = ow.report_lines(result["out"])
+                self.assertEqual(lines[:3], [("通过", "账户"), ("通过", "副本"), ("通过", "记录")])
+
+    def test_the_program_imports_the_gate_script_only_inside_a_function(self):
+        for version in self.versions():
+            with self.subTest(version=version):
+                path = os.path.join(support.REAL_STORE, str(version), "templates", "dot-github", "governance", "owner.sh")
+                for node in ast.parse(embedded_program(support.read_text(path))).body:
+                    if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+                        continue
+                    imported = [alias.name for alias in getattr(node, "names", [])] + [getattr(node, "module", None)]
+                    loaded = [name.id for name in ast.walk(node) if isinstance(name, ast.Name)
+                              and isinstance(name.ctx, ast.Load)]
+                    called = [call.func.attr for call in ast.walk(node) if isinstance(call, ast.Call)
+                              and isinstance(call.func, ast.Attribute)]
+                    self.assertNotIn("gate", imported, ast.dump(node))
+                    self.assertNotIn("gate", loaded, ast.dump(node))
+                    self.assertNotIn("insert", called, ast.dump(node))
 
 
 class VersionTwoPermissions(OwnerCase):
