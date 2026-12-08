@@ -23,7 +23,7 @@ SCOPE = ("Reviews judge confirmed values, repository-owned content, untouched pr
          "Verification evidence and revert instructions, not proven-equal fixed content.")
 ROUTING = ("For any review's fixed-content finding, Builder opens or links an open `needs-triage` issue in "
            "`Habit130/agent-repo-governance` covering it and answers \"Not fixing:\" citing the comparison.")
-ACCEPTANCE = ("Reviewer accepts it as non-blocking only after confirming the comparison and the issue "
+ACCEPTANCE = ("Reviewer accepts it as answered only after confirming the comparison and the issue "
               "on the head.")
 BLOCKING = ("An immediately exploitable HIGH security defect or a hard failure that breaks this Initialize "
             "stays Important; escalate to habit.")
@@ -47,8 +47,9 @@ class VersionNineInitializeReview(VersionThreeRendered):
         for clause in (CONDITION, SCOPE, FALLBACK):
             self.assertIn(clause, rule)
         self.assertLess(rule.index(CONDITION), rule.index(SCOPE))
-        # The condition opens the section, so every rule in it depends on the comparison.
+        # The condition opens the section and the fallback closes it, bounding every rule between.
         self.assertTrue(rule.startswith("## Initialize " + CONDITION), rule)
+        self.assertTrue(rule.endswith(FALLBACK), rule)
 
     def test_fixed_content_findings_route_upstream_and_the_reviewer_verifies_both_facts(self):
         rule = self.read(INITIALIZE)
@@ -67,9 +68,7 @@ class VersionNineInitializeReview(VersionThreeRendered):
         # The general trigger stays first and unchanged for every other PR and a failed comparison.
         self.assertLess(rule.index(GENERAL_TRIGGER), rule.index(TRIGGER))
         # The exemption links to the section whose opening condition and fallback bound it.
-        initialize = self.read(INITIALIZE)
-        self.assertTrue(initialize.startswith("## Initialize " + CONDITION), initialize)
-        self.assertTrue(initialize.endswith(FALLBACK), initialize)
+        self.assertIn("[Initialize](#initialize)", TRIGGER)
 
     def test_answering_and_reviewer_rules_point_to_the_one_canonical_home(self):
         important, = (line for line in self.text(REVIEW).splitlines() if line.startswith("| Important |"))
