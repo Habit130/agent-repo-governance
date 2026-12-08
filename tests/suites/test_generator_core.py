@@ -72,6 +72,7 @@ class SeamA(support.TempDirCase):
                                           "          TOKEN: ${{ secrets.NPM_TOKEN }}\n",
             ".github/workflows/odd.yml": (
                 "on: [pull_request]\njobs:\n"
+                "  blank:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref:\n"
                 "  branch:\n    runs-on: x\n    steps:\n" + checkout
                 + "        with:\n          ref: ${{ github.head_ref }}\n"
                 "  fixed:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref: main\n"
@@ -98,7 +99,8 @@ class SeamA(support.TempDirCase):
         pr = ["pull_request, with no filter that leaves a PR out"]
         target = ["pull_request_target, with no filter that leaves a PR out"]
         merge = "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"
-        odd = [job("branch", True, pr, "uncertain",
+        odd = [job("blank", True, pr, "merge_commit", merge),
+               job("branch", True, pr, "uncertain",
                    "a checkout ref '${{ github.head_ref }}' is neither the default nor the PR head SHA"),
                job("fixed", True, pr, "uncertain", "a checkout ref 'main' is neither the default nor the PR head SHA"),
                job("mixed", True, pr, "uncertain", "its checkout steps disagree on the ref"),
@@ -756,10 +758,11 @@ class SkillFiles(unittest.TestCase):
         for version in [v for v in versions if v >= 9]:
             skeleton = Path(self.SKILL, "store", str(version), "templates", "docs", "agents", "build.md")
             ci = " ".join(skeleton.read_text().split("## CI", 1)[1].split("## ", 1)[0].split())
-            for clause in ("State each PR job's checkout ref from the inspection.",
-                           "With no ref, PR CI tests GitHub's synthetic merge commit and covers no exact-head "
-                           "Verification command.",
-                           "With an uncertain ref, claim no coverage and say why."):
+            for clause in ("State each PR job's `checkout.ref` from the inspection:",
+                           "`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers no "
+                           "exact-head Verification command;",
+                           "`pr_head` covers only the commands that job runs on the head;",
+                           "`uncertain` claims no coverage and says why."):
                 with self.subTest(version=version, clause=clause):
                     self.assertIn(clause, ci)
 
@@ -771,8 +774,8 @@ class SkillFiles(unittest.TestCase):
             "the PR's Revert field and the high-risk report's revert note list every change the owner script "
             "makes, and whether each item existed before:",
             "the Gate, Merge and History rulesets with their bypass lists;",
-            "each other ruleset and the branch protection on the default branch, which it removes;",
-            "the merge settings and Actions workflow permissions;",
+            "each other ruleset that applies to the default branch, and its branch protection, which it removes;",
+            "the merge settings and the Actions setting that lets workflows approve pull requests;",
             "and, on a public repository, secret scanning, push protection and the Actions event policy.",
             "They tell habit to record, before running the owner script, each existing ruleset's bypass list "
             "and body, the branch protection and each setting above, which only an admin can read in full.",

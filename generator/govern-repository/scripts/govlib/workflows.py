@@ -264,8 +264,8 @@ def checkout(job, events):
         given = step.get("with") if isinstance(step.get("with"), dict) else {}
         if "repository" in given:
             return uncertain("a checkout step names another repository")
-        ref = given.get("ref", "")
-        if ref == "":
+        ref = given.get("ref")
+        if ref in (None, ""):
             refs.add("default")
         elif isinstance(ref, str) and _HEAD_SHA.match(ref):
             refs.add("head")

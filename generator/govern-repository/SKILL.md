@@ -266,9 +266,10 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    owner script after a revert.
    At Initialize, the PR's Revert field and the high-risk report's revert note list every
    change the owner script makes, and whether each item existed before: the Gate, Merge and
-   History rulesets with their bypass lists; each other ruleset and the branch protection on
-   the default branch, which it removes; the merge settings and Actions workflow permissions;
-   and, on a public repository, secret scanning, push protection and the Actions event policy.
+   History rulesets with their bypass lists; each other ruleset that applies to the default
+   branch, and its branch protection, which it removes; the merge settings and the Actions
+   setting that lets workflows approve pull requests; and, on a public repository, secret
+   scanning, push protection and the Actions event policy.
    They tell habit to record, before running the owner script, each existing ruleset's bypass
    list and body, the branch protection and each setting above, which only an admin can read
    in full. After a revert, without the owner script, habit disables the Gate ruleset first,
