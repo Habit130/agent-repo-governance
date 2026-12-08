@@ -12,6 +12,8 @@
   end-to-end       a version's cut: check the reset landed, build the head's generator as a
                    session-only plugin beside a fresh clone, and hand habit the line that starts
                    Claude Code there
+  reuse            a version's cut, read-only: print the JSON verdict on whether the cutting PR's head may
+                   cite an earlier commit's end-to-end run and live checks, from the files changed between them
 
 The version cut is the highest released one in the store, the generator's at the head for
 `end-to-end`; both name it and its review bots.
@@ -715,6 +717,99 @@ def launch(pr, commit, repository, directory):
     return state
 
 
+# A cutting PR's later push (ADR 0034, from version 9): whether the end-to-end run and the live checks an earlier
+# commit passed still speak for the head. Every changed path must sit in an allowed scope that cannot affect them;
+# anything else, a rename's either side and a mode change included, fails closed.
+
+STORE_PATH = SKILL_PATH + "/store/"
+TIMING = "tests/unit_durations.json"
+SEED_PATH = "tests/fixtures/repositories/sandbox/"
+# Read by the live checks but not by the end-to-end run, whose evidence names the plugin's identity instead.
+LIVE_ONLY = ("tests/live/", "tests/target_state.py")
+_SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+def released_version(commit):
+    """The version a commit's store cuts: its highest holding a change note, or None."""
+    names = run(["git", "-C", REPO, "ls-tree", "-r", "--name-only", "-z", commit, "--", STORE_PATH]).stdout.split("\0")
+    versions = [store.version_name(name[len(STORE_PATH):].split("/")[0]) for name in names
+                if name.startswith(STORE_PATH) and name.endswith("/" + store.CHANGE_NOTE)
+                and name[len(STORE_PATH):].count("/") == 1]
+    versions = [version for version in versions if version]
+    return max(versions) if versions else None
+
+
+def allowed_for_end_to_end(path, version):
+    """True when a change to path can't affect the cut version's end-to-end run."""
+    if path == "%s%d/%s" % (STORE_PATH, version, store.CHANGE_NOTE) or path.startswith("%s%d/" % (STORE_PATH, version + 1)):
+        return True
+    if path.startswith(SEED_PATH):
+        return False
+    return path == TIMING or path.startswith(("docs/", "tests/")) or ("/" not in path and path.endswith(".md"))
+
+
+def allowed_for_live_checks(path, version):
+    return allowed_for_end_to_end(path, version) and not path.startswith(LIVE_ONLY)
+
+
+def commit_of(name):
+    """name's full commit id here, or a RunnerError."""
+    if not name.startswith("-"):
+        resolved = run(["git", "-C", REPO, "rev-parse", "--verify", "--quiet", name + "^{commit}"], check=False)
+        if resolved.returncode == 0 and _SHA.match(resolved.stdout.strip()):
+            return resolved.stdout.strip()
+    raise RunnerError("%s isn't a commit in this repository: fetch it, or name another" % name)
+
+
+def reuse_verdict(tested, head, version=None):
+    """The verdict on whether head may cite tested's end-to-end run and live checks; RunnerError when it can't judge."""
+    tested, head = commit_of(tested), commit_of(head)
+    ancestry = run(["git", "-C", REPO, "merge-base", "--is-ancestor", tested, head], check=False)
+    if ancestry.returncode != 0:
+        raise RunnerError("%s isn't an earlier commit of %s, so its results can't carry to it" % (tested[:12], head[:12]))
+    cuts = (released_version(tested), released_version(head))
+    if cuts[0] is None or cuts[1] is None:
+        raise RunnerError("a commit's store holds no released version, so there is no cut to compare")
+    if cuts[0] != cuts[1]:
+        raise RunnerError("%s cuts version %d and %s cuts version %d" % (tested[:12], cuts[0], head[:12], cuts[1]))
+    if version is not None and version != cuts[0]:
+        raise RunnerError("both commits cut version %d, not version %d" % (cuts[0], version))
+    version = cuts[0]
+    # Plumbing, so no diff configuration applies; no rename detection, so a moved file names both its paths.
+    raw = run(["git", "-C", REPO, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", tested, head]).stdout
+    fields = raw.split("\0")
+    changed = []
+    for index in range(0, len(fields) - 1, 2):
+        meta, path = fields[index].lstrip(":").split(" "), fields[index + 1]
+        old_mode, new_mode, status = meta[0], meta[1], meta[4]
+        entry = {"status": status, "path": path}
+        if status == "M" and old_mode != new_mode:
+            entry["modes"] = [old_mode, new_mode]
+        changed.append(entry)
+    paths = [entry["path"] for entry in changed]
+
+    def judged(allowed):
+        affecting = [path for path in paths if not allowed(path, version)]
+        return {"reusable": not affecting, "affecting": affecting}
+
+    return {"tested": tested, "head": head, "version": version, "changed": changed,
+            "end_to_end": judged(allowed_for_end_to_end), "live_checks": judged(allowed_for_live_checks), "error": None}
+
+
+def cmd_reuse(args):
+    try:
+        verdict = reuse_verdict(args.tested, args.head, args.version)
+    except (RunnerError, UnicodeDecodeError) as error:
+        verdict = {"tested": args.tested, "head": args.head, "version": None, "changed": [],
+                   "end_to_end": {"reusable": False, "affecting": []},
+                   "live_checks": {"reusable": False, "affecting": []}, "error": str(error)}
+        code = 2
+    else:
+        code = 0 if verdict["end_to_end"]["reusable"] and verdict["live_checks"]["reusable"] else 1
+    print(json.dumps(verdict, indent=2, sort_keys=True))
+    return code
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="tests/live/live.py", description=__doc__.splitlines()[0],
@@ -747,6 +842,12 @@ def build_parser():
     ending.add_argument("--pr", type=int, required=True, help="this repository's PR whose head is checked out")
     ending.add_argument("--sandbox", choices=("public",), required=True, help="the end-to-end run uses only the public one")
     ending.set_defaults(run=cmd_end_to_end)
+    reusing = commands.add_parser("reuse", help="judge whether a cutting PR's head may cite an earlier commit's "
+                                                "end-to-end run and live checks; read-only, prints JSON")
+    reusing.add_argument("--tested", required=True, help="the earlier commit whose results passed")
+    reusing.add_argument("--head", required=True, help="the cutting PR's head")
+    reusing.add_argument("--version", type=int, help="the version cut; default: the highest released at both commits")
+    reusing.set_defaults(run=cmd_reuse)
     return parser
 
 

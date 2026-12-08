@@ -221,8 +221,11 @@ class RepositoryInstructions(unittest.TestCase):
             "Offline checks and after-merge smoke remain required.",
             "The Builder runs the live checks, posts results naming the commit they ran on, and reruns them "
             "after a later push that touches the second or third row.",
-            "The Merge summary's writer confirms every required result names the head and passed every "
-            "assertion, judges each Chinese confirmation, and reruns only when results look inconsistent.",
+            "At a cut, review here clears before the sandbox runs, and the `live.py reuse` verdict decides "
+            "reruns instead ([Cut a version](docs/build/releasing.md#cut-a-version)).",
+            "The Merge summary's writer confirms every required result names the head, or at a cut a commit "
+            "the head's reuse verdict keeps, and passed every assertion, judges each Chinese confirmation, and "
+            "reruns only when results look inconsistent.",
             "The Merge summary's terminal copy, at high the high-risk report, carries a Chinese verification "
             "block in its evidence: one line for CI; when the second row applies, a scenarios line saying "
             "“未运行：额度成本；最终 head 的模型行为未经验证”; one line for the live check or why none was needed; "
