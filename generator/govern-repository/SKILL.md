@@ -267,15 +267,18 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    At Initialize, the PR's Revert field and the high-risk report's revert note list every
    change the owner script makes, and whether each item existed before: the Gate, Merge and
    History rulesets with their bypass lists; each other ruleset that applies to the default
-   branch, and the default branch's classic branch protection, which it removes; the merge
-   settings and the Actions setting that lets workflows approve pull requests; and, on a
-   public repository, secret scanning, push protection and the Actions event policy.
-   They tell habit to record, before running the owner script, each existing ruleset's bypass
-   list and body, the branch protection and each setting above, which only an admin can read
-   in full. After a revert, without the owner script, habit disables the Gate ruleset first,
-   since it would otherwise require a gate the revert removes, then restores from that record
-   each ruleset, bypass list, branch protection and setting that existed before, and deletes
-   each ruleset and event policy the owner script created.
+   branch, and the default branch's classic branch protection, which it removes; the
+   repository settings for merge commits, squash merging, rebase merging, auto-merge and
+   automatic deletion of head branches; the Actions setting that lets workflows approve pull
+   requests; and, on a public repository, secret scanning, push protection and the
+   `governance-gate` Actions event policy. They tell habit to record, before running the owner
+   script, each existing ruleset's bypass list and body, the branch protection, each setting
+   above, and any existing `governance-gate` event policy's enforcement, workflow paths and
+   allowed events, which only an admin can read in full. After a revert, without the owner
+   script, habit disables the Gate ruleset first, since it would otherwise require a gate the
+   revert removes, then restores from that record each ruleset, bypass list, branch
+   protection, setting and event policy that existed before, and deletes each ruleset and
+   event policy the owner script created.
 
 ## 6. After merge
 

@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -75,6 +76,10 @@ class SeamA(support.TempDirCase):
                 "  branch:\n    runs-on: x\n    steps:\n" + checkout
                 + "        with:\n          ref: ${{ github.head_ref }}\n"
                 "  fixed:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref: main\n"
+                "  conditional:\n    runs-on: x\n    steps:\n"
+                "      - uses: actions/checkout@v4\n        if: github.event_name == 'push'\n"
+                "        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"
+                "  continuing:\n    runs-on: x\n    steps:\n" + checkout + "        continue-on-error: true\n"
                 "  mixed:\n    runs-on: x\n    steps:\n" + checkout + head
                 + "  none:\n    runs-on: x\n    steps:\n      - run: make test\n"
                 "  other:\n    runs-on: x\n    steps:\n" + checkout
@@ -99,9 +104,12 @@ class SeamA(support.TempDirCase):
         target = ["pull_request_target, with no filter that leaves a PR out"]
         merge = "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"
         odd = [job("blank", True, pr, "merge_commit", merge),
-               job("branch", True, pr, "uncertain",
-                   "a checkout ref '${{ github.head_ref }}' is neither the default nor the PR head SHA"),
-               job("fixed", True, pr, "uncertain", "a checkout ref 'main' is neither the default nor the PR head SHA"),
+               job("branch", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
+               job("conditional", True, pr, "uncertain",
+                   "a checkout step has an `if:` or `continue-on-error`, so it may not take effect"),
+               job("continuing", True, pr, "uncertain",
+                   "a checkout step has an `if:` or `continue-on-error`, so it may not take effect"),
+               job("fixed", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
                job("mixed", True, pr, "uncertain", "its checkout steps disagree on the ref"),
                job("none", True, pr, "uncertain", "no actions/checkout step the reader recognizes"),
                job("other", True, pr, "uncertain", "a checkout step names another repository"),
@@ -130,6 +138,8 @@ class SeamA(support.TempDirCase):
              "uncertain": ["the generator's reader can't read this workflow: an anchor, alias or tag"]},
         ]
         self.assertEqual(facts["ci"]["workflows"], expected)
+        for literal in ("head_ref", "'main'", '"main"'):
+            self.assertNotIn(literal, json.dumps([j["checkout"] for w in facts["ci"]["workflows"] for j in w["jobs"]]))
         self.assertEqual(facts["ci"]["secrets"], ["NPM_TOKEN"])
 
 
@@ -753,10 +763,17 @@ class SkillFiles(unittest.TestCase):
                        "reason."):
             with self.subTest(clause=clause):
                 self.assertIn(clause, step)
-        versions = sorted(int(v) for v in os.listdir(os.path.join(self.SKILL, "store")) if v.isdigit())
-        for version in [v for v in versions if v >= 9]:
-            skeleton = Path(self.SKILL, "store", str(version), "templates", "docs", "agents", "build.md")
-            ci = " ".join(skeleton.read_text().split("## CI", 1)[1].split("## ", 1)[0].split())
+        sys.path.insert(0, os.path.join(self.SKILL, "scripts"))
+        from govlib import render, store
+        templates = store.Store(support.REAL_STORE)
+        for version in [v for v in templates.versions() if v >= 9]:
+            holder = tempfile.TemporaryDirectory()
+            self.addCleanup(holder.cleanup)
+            dest = holder.name
+            render.render(templates, dest, "example/rendered", "main", dict(gs.TALLY_CONFIRMED, review_bots=["codex"]),
+                          version, allow_unreleased=True)
+            rendered = Path(dest, "docs", "agents", "build.md").read_text()
+            ci = " ".join(rendered.split("## CI", 1)[1].split("## ", 1)[0].split())
             for clause in ("State each PR job's `checkout.ref` from the inspection:",
                            "`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers no "
                            "exact-head Verification command;",
@@ -775,14 +792,18 @@ class SkillFiles(unittest.TestCase):
             "the Gate, Merge and History rulesets with their bypass lists;",
             "each other ruleset that applies to the default branch, and the default branch's classic branch "
             "protection, which it removes;",
-            "the merge settings and the Actions setting that lets workflows approve pull requests;",
-            "and, on a public repository, secret scanning, push protection and the Actions event policy.",
+            "the repository settings for merge commits, squash merging, rebase merging, auto-merge and "
+            "automatic deletion of head branches;",
+            "the Actions setting that lets workflows approve pull requests;",
+            "and, on a public repository, secret scanning, push protection and the `governance-gate` Actions "
+            "event policy.",
             "They tell habit to record, before running the owner script, each existing ruleset's bypass list "
-            "and body, the branch protection and each setting above, which only an admin can read in full.",
+            "and body, the branch protection, each setting above, and any existing `governance-gate` event "
+            "policy's enforcement, workflow paths and allowed events, which only an admin can read in full.",
             "After a revert, without the owner script, habit disables the Gate ruleset first, since it would "
             "otherwise require a gate the revert removes, then restores from that record each ruleset, bypass "
-            "list, branch protection and setting that existed before, and deletes each ruleset and event policy "
-            "the owner script created.",
+            "list, branch protection, setting and event policy that existed before, and deletes each ruleset "
+            "and event policy the owner script created.",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, initialize)

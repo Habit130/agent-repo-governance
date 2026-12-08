@@ -19,9 +19,11 @@ fact, kept apart from the check-name `uncertain` flag; jobs of other workflows g
 `ref` is `merge_commit` when no `actions/checkout` step sets a ref under `pull_request` alone,
 since GitHub then tests its synthetic merge commit rather than the PR head; `pr_head` when every
 one sets exactly `ref: ${{ github.event.pull_request.head.sha }}`; and `uncertain` otherwise:
-no checkout step, a reusable workflow, another repository, any other or computed ref,
-checkouts that disagree, or a default checkout under `pull_request_target`, which takes the
-base branch. An unreadable workflow lists no jobs, so none of its jobs has the fact.
+no checkout step, a reusable workflow, another repository, any other or computed ref, a
+checkout step with `if:` or `continue-on-error`, checkouts that disagree, or a default checkout
+under `pull_request_target`, which takes the base branch. Reasons never quote the workflow's
+text. Only `actions/checkout` steps are read; a later `run` step that checks out another
+commit is not seen, which can only understate coverage. An unreadable workflow lists no jobs, so none of its jobs has the fact.
 """
 
 import re
@@ -261,6 +263,8 @@ def checkout(job, events):
         return uncertain("no actions/checkout step the reader recognizes")
     refs = set()
     for step in found:
+        if "if" in step or "continue-on-error" in step:
+            return uncertain("a checkout step has an `if:` or `continue-on-error`, so it may not take effect")
         given = step.get("with") if isinstance(step.get("with"), dict) else {}
         if "repository" in given:
             return uncertain("a checkout step names another repository")
@@ -270,7 +274,8 @@ def checkout(job, events):
         elif isinstance(ref, str) and _HEAD_SHA.match(ref):
             refs.add("head")
         else:
-            return uncertain("a checkout ref %r is neither the default nor the PR head SHA" % (ref,))
+            # Never echo the ref: a workflow's literal text could hold a credential.
+            return uncertain("a checkout ref is neither the default nor the PR head SHA")
     if len(refs) > 1:
         return uncertain("its checkout steps disagree on the ref")
     if refs == {"head"}:
