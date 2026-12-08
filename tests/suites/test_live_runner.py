@@ -2867,6 +2867,18 @@ class RunnerGuides(unittest.TestCase):
         for subcommand in ("reset", "end-to-end", "reuse"):
             self.assertIn(("docs/build/releasing.md", subcommand), seen)
 
+    def test_the_cut_clears_review_before_the_sandbox_and_reuses_by_the_verdict(self):
+        cut = support.read_text(os.path.join(support.REPO, "docs", "build", "releasing.md"))
+        cut = " ".join(cut.split("\n## Cut a version\n", 1)[1].split("\n## ", 1)[0].split())
+        for statement in ("Review in this repository clears first",
+                          "the `bot-1` slot's review is complete and the Reviewer has no open Important finding. "
+                          "Only then run the reset, this run and the version's live checks",
+                          "Where the field for that result, `end_to_end` or `live_checks`, says `\"reusable\": true`",
+                          "Otherwise, or on an `error`, rerun it, the end-to-end run after a fresh reset."):
+            with self.subTest(statement=statement):
+                self.assertIn(statement, cut)
+        self.assertLess(cut.index("Review in this repository clears first"), cut.index("1. **The reset.**"))
+
 
 class CancelledRunProbe(ProbeCase):
     def test_cancelled_probe_is_public_and_prepares_v3_without_changing_other_probes(self):

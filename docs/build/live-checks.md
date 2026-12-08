@@ -168,7 +168,9 @@ For the PR, policy and changed-path sources, see the [gate module contract](../.
   step and the reason once. Give habit the prepared delivery commit and the current PR
   head. For each completed check, cite its result and the revision it covered (including
   the sandbox head for sandbox observations). List the unrun checks and the evidence
-  still needed on the current head, even after a documentation-only push.
+  still needed on the current head, even after a documentation-only push. At a version's
+  cut, a `live.py reuse` verdict carries an earlier commit's results instead
+  ([Cut a version](releasing.md#cut-a-version)).
   Hold the merge handoff. Ask whether habit wants to wait for passing results on this
   head or waive the eligible verification row for this head under the existing waiver
   rule. Record any waiver separately with its row, head and owner comment link, keeping

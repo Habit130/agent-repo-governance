@@ -82,11 +82,12 @@ slot and habit confirms the enabled list during Initialize.
    marked as fixed with its commit. Triage then handles each finding under `planner.md`,
    [Misses](../agents/planner.md#misses).
 
-After a later push, run `live.py reuse --tested <commit> --head <head>` with the commit the
-results name, and post its JSON output on the cutting PR. It reads git only and judges each
-changed file. Where `end_to_end` or `live_checks` says `"reusable": true`, that commit's result
-stands for the head with no reset or waiver. Otherwise, or on an `error`, rerun it, the
-end-to-end run after a fresh reset. Only changes to the cut's change note, the next draft,
+After a later push, run `live.py reuse --tested <commit> --head <head>` once for each commit
+a passing result names, and post its JSON output on the cutting PR. It reads git only, refuses
+a commit that isn't an ancestor of the head, and judges each changed file; it proves the files
+equivalent, never that the cited result passed. Where the field for that result, `end_to_end`
+or `live_checks`, says `"reusable": true`, the result stands for the head with no reset or
+waiver. Otherwise, or on an `error`, rerun it, the end-to-end run after a fresh reset. Only changes to the cut's change note, the next draft,
 test timing, `docs/`, the top-level Markdown files and `tests/` outside the seed keep both
 results; one to the live runner, its probes or the target state keeps only the end-to-end run.
 
