@@ -28,7 +28,7 @@ ACCEPTANCE = "Reviewer accepts that answer only after confirming both on the hea
 BLOCKING = ("An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or a "
             "finding no public issue can cover stays Important; escalate to habit.")
 FALLBACK = "A failing or missing comparison keeps the other rules."
-TRIGGER = ("When [Initialize](#initialize) applies, only repository-owned authentication, privacy or "
+TRIGGER = ("Under [Initialize](#initialize), only repository-owned authentication, privacy or "
            "secret-handling code triggers it; its task excludes proven-equal fixed content.")
 GENERAL_TRIGGER = ("At high, when authentication, privacy or secret handling is involved, "
                    "Reviewer runs a security-review subagent")
