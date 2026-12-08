@@ -13,6 +13,15 @@ synchronize and reopened. A job-level `if:` reports skipped, so it counts. A bra
 holding a `!` pattern is uncertain, since GitHub applies it after a positive match. A matrix, a
 reusable workflow, a computed name or a block scalar the reader skipped leaves the check's name
 in doubt, so it is flagged uncertain.
+
+Each job of a workflow triggered by `pull_request` or `pull_request_target` gets a `checkout`
+fact, kept apart from the check-name `uncertain` flag; jobs of other workflows get null. Its
+`ref` is `merge_commit` when no `actions/checkout` step sets a ref under `pull_request` alone,
+since GitHub then tests its synthetic merge commit rather than the PR head; `pr_head` when every
+one sets exactly `ref: ${{ github.event.pull_request.head.sha }}`; and `uncertain` otherwise:
+no checkout step, a reusable workflow, another repository, any other or computed ref,
+checkouts that disagree, or a default checkout under `pull_request_target`, which takes the
+base branch. An unreadable workflow lists no jobs, so none of its jobs has the fact.
 """
 
 import re
@@ -22,6 +31,8 @@ DEFAULT_TYPES = ("opened", "synchronize", "reopened")
 _SECRET = re.compile(r"secrets\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)|secrets\s*\[\s*['\"]([^'\"]+)['\"]\s*\]")
 _GLOB = re.compile(r"[*?\[\]!+]")
 _BLOCK_SCALAR = re.compile(r"^[|>][+-]?[0-9]?[+-]?$")
+_CHECKOUT = re.compile(r"^actions/checkout@")
+_HEAD_SHA = re.compile(r"^\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\}\}$")
 BLOCK = "<block>"
 
 
@@ -237,6 +248,39 @@ def pr_coverage(events, default_branch):
     return best, reasons
 
 
+def checkout(job, events):
+    """One PR job's checkout fact: {"ref": "merge_commit", "pr_head" or "uncertain", "reasons": [...]}."""
+    def uncertain(reason):
+        return {"ref": "uncertain", "reasons": [reason]}
+    if "uses" in job:
+        return uncertain("a reusable workflow checks out in the called workflow")
+    steps = job.get("steps") if isinstance(job.get("steps"), list) else []
+    found = [step for step in steps if isinstance(step, dict) and isinstance(step.get("uses"), str)
+             and _CHECKOUT.match(step["uses"])]
+    if not found:
+        return uncertain("no actions/checkout step the reader recognizes")
+    refs = set()
+    for step in found:
+        given = step.get("with") if isinstance(step.get("with"), dict) else {}
+        if "repository" in given:
+            return uncertain("a checkout step names another repository")
+        ref = given.get("ref", "")
+        if ref == "":
+            refs.add("default")
+        elif isinstance(ref, str) and _HEAD_SHA.match(ref):
+            refs.add("head")
+        else:
+            return uncertain("a checkout ref %r is neither the default nor the PR head SHA" % (ref,))
+    if len(refs) > 1:
+        return uncertain("its checkout steps disagree on the ref")
+    if refs == {"head"}:
+        return {"ref": "pr_head", "reasons": ["actions/checkout sets ref to the PR head SHA"]}
+    if "pull_request_target" in events:
+        return uncertain("under pull_request_target a checkout with no ref takes the base branch, not the PR")
+    return {"ref": "merge_commit", "reasons": [
+        "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"]}
+
+
 def secrets(text):
     """The Actions secrets a workflow references, GITHUB_TOKEN excluded, and whether it passes them all on."""
     names = set()
@@ -264,7 +308,8 @@ def inspect(path, text, default_branch):
     for job_id, job in sorted((document.get("jobs") or {}).items()):
         job = job if isinstance(job, dict) else {}
         name = job.get("name") if isinstance(job.get("name"), str) else job_id
-        entry = {"id": job_id, "name": name, "every_pr": every, "reasons": list(reasons), "uncertain": every is None}
+        entry = {"id": job_id, "name": name, "every_pr": every, "reasons": list(reasons), "uncertain": every is None,
+                 "checkout": checkout(job, events) if any(event in events for event in PR_EVENTS) else None}
         flags = []
         if name == BLOCK:
             entry["name"] = job_id

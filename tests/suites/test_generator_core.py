@@ -58,6 +58,80 @@ class SeamA(support.TempDirCase):
         return run
 
 
+    def test_inspect_reports_each_pr_jobs_checkout_ref(self):
+        """Spec #467: each PR job says whether CI tests the merge commit, the PR head or neither for sure."""
+        checkout = "      - uses: actions/checkout@v4\n"
+        head = checkout + "        with:\n          ref: ${{github.event.pull_request.head.sha }}\n"
+        files = {
+            ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n"
+                                        "  test:\n    runs-on: ubuntu-24.04\n    steps:\n" + checkout
+                                        + "      - run: npm test\n",
+            ".github/workflows/head.yml": "on: pull_request_target\njobs:\n  test:\n    name: Head\n"
+                                          "    runs-on: ubuntu-24.04\n    steps:\n" + head + head
+                                          + "      - run: npm test\n        env:\n"
+                                          "          TOKEN: ${{ secrets.NPM_TOKEN }}\n",
+            ".github/workflows/odd.yml": (
+                "on: [pull_request]\njobs:\n"
+                "  branch:\n    runs-on: x\n    steps:\n" + checkout
+                + "        with:\n          ref: ${{ github.head_ref }}\n"
+                "  fixed:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref: main\n"
+                "  mixed:\n    runs-on: x\n    steps:\n" + checkout + head
+                + "  none:\n    runs-on: x\n    steps:\n      - run: make test\n"
+                "  other:\n    runs-on: x\n    steps:\n" + checkout
+                + "        with:\n          repository: example/other\n"
+                "  shared:\n    uses: ./.github/workflows/shared.yml\n"),
+            ".github/workflows/release.yml": "on:\n  push:\n    tags: ['v*']\njobs:\n  publish:\n"
+                                             "    runs-on: x\n    steps:\n" + checkout,
+            ".github/workflows/target.yml": "on:\n  pull_request_target:\njobs:\n  label:\n    runs-on: x\n"
+                                            "    steps:\n" + checkout,
+            ".github/workflows/unreadable.yml": "on: &events [pull_request]\njobs:\n  test:\n    runs-on: x\n"
+                                                "    steps:\n" + checkout,
+        }
+        case = {"harness": "claude-code", "run": ["inspect"], "repository": {"files": files}}
+        code, facts, out, err = gs.run_case(self.tmp, case)["results"]["inspect"]
+        self.assertEqual((code, err), (0, ""), out)
+
+        def job(job_id, every, reasons, ref, why, name=None, uncertain=False):
+            return {"id": job_id, "name": name or job_id, "every_pr": every, "reasons": reasons,
+                    "uncertain": uncertain, "checkout": ref and {"ref": ref, "reasons": [why]}}
+
+        pr = ["pull_request, with no filter that leaves a PR out"]
+        target = ["pull_request_target, with no filter that leaves a PR out"]
+        merge = "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"
+        odd = [job("branch", True, pr, "uncertain",
+                   "a checkout ref '${{ github.head_ref }}' is neither the default nor the PR head SHA"),
+               job("fixed", True, pr, "uncertain", "a checkout ref 'main' is neither the default nor the PR head SHA"),
+               job("mixed", True, pr, "uncertain", "its checkout steps disagree on the ref"),
+               job("none", True, pr, "uncertain", "no actions/checkout step the reader recognizes"),
+               job("other", True, pr, "uncertain", "a checkout step names another repository"),
+               job("shared", True, pr + ["the check's name is uncertain: a reusable workflow names its checks "
+                                         "after the called jobs"], "uncertain",
+                   "a reusable workflow checks out in the called workflow", uncertain=True)]
+        expected = [
+            {"path": ".github/workflows/ci.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request": None, "push": {"branches": ["main"]}}, "uncertain": [],
+             "jobs": [job("test", True, pr, "merge_commit", merge)]},
+            {"path": ".github/workflows/head.yml", "secrets": ["NPM_TOKEN"], "secrets_inherit": False,
+             "readable": True, "triggers": {"pull_request_target": None}, "uncertain": [],
+             "jobs": [job("test", True, target, "pr_head", "actions/checkout sets ref to the PR head SHA",
+                          name="Head")]},
+            {"path": ".github/workflows/odd.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request": None}, "uncertain": ["shared"], "jobs": odd},
+            {"path": ".github/workflows/release.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"push": {"tags": ["v*"]}}, "uncertain": [],
+             "jobs": [job("publish", False, ["not triggered by pull_request or pull_request_target"], None, None)]},
+            {"path": ".github/workflows/target.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request_target": None}, "uncertain": [],
+             "jobs": [job("label", True, target, "uncertain",
+                          "under pull_request_target a checkout with no ref takes the base branch, not the PR")]},
+            {"path": ".github/workflows/unreadable.yml", "secrets": [], "secrets_inherit": False,
+             "readable": False, "reason": "an anchor, alias or tag", "triggers": None, "jobs": [],
+             "uncertain": ["the generator's reader can't read this workflow: an anchor, alias or tag"]},
+        ]
+        self.assertEqual(facts["ci"]["workflows"], expected)
+        self.assertEqual(facts["ci"]["secrets"], ["NPM_TOKEN"])
+
+
 class CommittedReads(support.TempDirCase):
     def setUp(self):
         super().setUp()
@@ -666,6 +740,48 @@ class SkillFiles(unittest.TestCase):
         ):
             with self.subTest(heading=heading, clause=clause):
                 self.assertIn(clause, self.smoke_section(heading))
+
+    def test_build_document_ci_coverage_follows_the_inspected_checkout_ref(self):
+        """Spec #467: Initialize states CI coverage from each PR job's checkout fact, never from a guess."""
+        step = self.smoke_section("5. Writing").split(" 4. ", 1)[1].split(" 5. ", 1)[0]
+        for clause in ("Write its CI section from each PR job's `checkout.ref` in the inspection:",
+                       "`merge_commit` means PR CI tests GitHub's synthetic merge commit, so say that it covers "
+                       "no exact-head Verification command;",
+                       "`pr_head` covers only the commands that job runs on the head;",
+                       "`uncertain`, or a workflow with `readable: false`, claims no coverage and gives the "
+                       "reason."):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, step)
+        versions = sorted(int(v) for v in os.listdir(os.path.join(self.SKILL, "store")) if v.isdigit())
+        for version in [v for v in versions if v >= 9]:
+            skeleton = Path(self.SKILL, "store", str(version), "templates", "docs", "agents", "build.md")
+            ci = " ".join(skeleton.read_text().split("## CI", 1)[1].split("## ", 1)[0].split())
+            for clause in ("State each PR job's checkout ref from the inspection.",
+                           "With no ref, PR CI tests GitHub's synthetic merge commit and covers no exact-head "
+                           "Verification command.",
+                           "With an uncertain ref, claim no coverage and say why."):
+                with self.subTest(version=version, clause=clause):
+                    self.assertIn(clause, ci)
+
+    def test_initialize_revert_lists_owner_script_targets_and_their_prior_record(self):
+        """Spec #467: habit records what the owner script replaces, then restores it after disabling Gate."""
+        step = self.smoke_section("5. Writing").split(" 6. ", 1)[1]
+        initialize = step.split("At Initialize, ", 1)[1]
+        for clause in (
+            "the PR's Revert field and the high-risk report's revert note list every change the owner script "
+            "makes, and whether each item existed before:",
+            "the Gate, Merge and History rulesets with their bypass lists;",
+            "each other ruleset and the branch protection on the default branch, which it removes;",
+            "the merge settings and Actions workflow permissions;",
+            "and, on a public repository, secret scanning, push protection and the Actions event policy.",
+            "They tell habit to record, before running the owner script, each existing ruleset's bypass list "
+            "and body, the branch protection and each setting above, which only an admin can read in full.",
+            "After a revert, without the owner script, habit disables the Gate ruleset first, since it would "
+            "otherwise require a gate the revert removes, then restores each changed ruleset, bypass list, "
+            "branch protection and setting from that record.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, initialize)
 
     def test_the_frontmatter_has_the_shape_the_entry_check_proved(self):
         text = support.read_text(os.path.join(self.SKILL, "SKILL.md"))

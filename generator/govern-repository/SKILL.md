@@ -242,7 +242,11 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    authoritative runbook references and any inline carried rules and repository-specific
    review expectation; the Claude Code notes in
    `.claude/CLAUDE.md`; `docs/agents/build.md`, with the commands it ran, each marked as working
-   or failing with the cause, the CI and the Actions secrets. Only at Initialize with
+   or failing with the cause, the CI and the Actions secrets. Write its CI section from each PR
+   job's `checkout.ref` in the inspection: `merge_commit` means PR CI tests GitHub's synthetic
+   merge commit, so say that it covers no exact-head Verification command; `pr_head` covers
+   only the commands that job runs on the head; `uncertain`, or a workflow with
+   `readable: false`, claims no coverage and gives the reason. Only at Initialize with
    confirmed “not applicable”, put the skeleton’s no-product line in the visible build
    document. With a runnable product, omit the line and record the commands. Upgrade leaves
    an existing build document alone on this account. On Upgrade, change this content
@@ -260,10 +264,16 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    An Upgrade that changes the owner script, the target state or the required checks says in
    its Merge summary's "how to revert" (at high, the high-risk report) that habit reruns the
    owner script after a revert.
-   At Initialize, the PR's Revert field and the high-risk report's revert note name each
-   ruleset and setting the owner script will change, and whether it existed before. They say
-   how habit returns each one in the browser after a revert without the owner script:
-   disabling the Gate ruleset first, since it would otherwise require a gate the revert removes.
+   At Initialize, the PR's Revert field and the high-risk report's revert note list every
+   change the owner script makes, and whether each item existed before: the Gate, Merge and
+   History rulesets with their bypass lists; each other ruleset and the branch protection on
+   the default branch, which it removes; the merge settings and Actions workflow permissions;
+   and, on a public repository, secret scanning, push protection and the Actions event policy.
+   They tell habit to record, before running the owner script, each existing ruleset's bypass
+   list and body, the branch protection and each setting above, which only an admin can read
+   in full. After a revert, without the owner script, habit disables the Gate ruleset first,
+   since it would otherwise require a gate the revert removes, then restores each changed
+   ruleset, bypass list, branch protection and setting from that record.
 
 ## 6. After merge
 
