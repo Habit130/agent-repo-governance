@@ -62,6 +62,7 @@ class SeamA(support.TempDirCase):
         """Spec #467: each PR job says whether CI tests the merge commit, the PR head or neither for sure."""
         checkout = "      - uses: actions/checkout@v4\n"
         head = checkout + "        with:\n          ref: ${{github.event.pull_request.head.sha }}\n"
+        unsafe = head + "          allow-unsafe-pr-checkout: true\n"
         files = {
             ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n"
                                         "  test:\n    runs-on: ubuntu-24.04\n    steps:\n" + checkout
@@ -86,6 +87,10 @@ class SeamA(support.TempDirCase):
                 "  other:\n    runs-on: x\n    steps:\n" + checkout
                 + "        with:\n          repository: example/other\n"
                 "  shared:\n    uses: ./.github/workflows/shared.yml\n"),
+            ".github/workflows/optin.yml": (
+                "on: [pull_request_target]\njobs:\n"
+                "  all:\n    runs-on: x\n    steps:\n" + unsafe + unsafe
+                + "  partial:\n    runs-on: x\n    steps:\n" + unsafe + head),
             ".github/workflows/release.yml": "on:\n  push:\n    tags: ['v*']\njobs:\n  publish:\n"
                                              "    runs-on: x\n    steps:\n" + checkout,
             ".github/workflows/target.yml": "on:\n  pull_request_target:\njobs:\n  label:\n    runs-on: x\n"
@@ -104,6 +109,8 @@ class SeamA(support.TempDirCase):
 
         pr = ["pull_request, with no filter that leaves a PR out"]
         target = ["pull_request_target, with no filter that leaves a PR out"]
+        refused = ("under pull_request_target actions/checkout refuses a fork PR's head unless the step sets "
+                   "`allow-unsafe-pr-checkout: true`")
         merge = "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"
         odd = [job("blank", True, pr, "merge_commit", merge),
                job("branch", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
@@ -126,10 +133,13 @@ class SeamA(support.TempDirCase):
              "jobs": [job("test", True, pr, "merge_commit", merge)]},
             {"path": ".github/workflows/head.yml", "secrets": ["NPM_TOKEN"], "secrets_inherit": False,
              "readable": True, "triggers": {"pull_request_target": None}, "uncertain": [],
-             "jobs": [job("test", True, target, "pr_head", "actions/checkout sets ref to the PR head SHA",
-                          name="Head")]},
+             "jobs": [job("test", True, target, "uncertain", refused, name="Head")]},
             {"path": ".github/workflows/odd.yml", "secrets": [], "secrets_inherit": False, "readable": True,
              "triggers": {"pull_request": None}, "uncertain": ["shared"], "jobs": odd},
+            {"path": ".github/workflows/optin.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request_target": None}, "uncertain": [],
+             "jobs": [job("all", True, target, "pr_head", "actions/checkout sets ref to the PR head SHA"),
+                      job("partial", True, target, "uncertain", refused)]},
             {"path": ".github/workflows/release.yml", "secrets": [], "secrets_inherit": False, "readable": True,
              "triggers": {"push": {"tags": ["v*"]}}, "uncertain": [],
              "jobs": [job("publish", False, ["not triggered by pull_request or pull_request_target"], None, None)]},

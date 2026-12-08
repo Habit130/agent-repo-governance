@@ -18,10 +18,12 @@ Each job of a workflow triggered by `pull_request` or `pull_request_target` gets
 fact, kept apart from the check-name `uncertain` flag; jobs of other workflows get null. Its
 `ref` is `merge_commit` when no `actions/checkout` step sets a ref under `pull_request` alone,
 since GitHub then tests its synthetic merge commit rather than the PR head; `pr_head` when every
-one sets exactly `ref: ${{ github.event.pull_request.head.sha }}`; and `uncertain` otherwise:
-no checkout step, a reusable workflow, a job with `if:`, another repository, any other or
-computed ref, a checkout step with `if:` or `continue-on-error`, checkouts that disagree, or a
-default checkout under `pull_request_target`, which takes the base branch. Checkout reasons
+one sets exactly `ref: ${{ github.event.pull_request.head.sha }}`, and under `pull_request_target`
+also `allow-unsafe-pr-checkout: true`; and `uncertain` otherwise: no checkout step, a reusable
+workflow, a job with `if:`, another repository, any other or computed ref, a checkout step with
+`if:` or `continue-on-error`, checkouts that disagree, a default checkout under
+`pull_request_target`, which takes the base branch, or a head checkout there without that
+opt-in, which `actions/checkout` refuses for a fork PR since July 2026. Checkout reasons
 never quote the workflow's text. Only `actions/checkout` steps are read: a later `run` step
 that changes the checked-out commit is not seen, so the fact can be wrong in either direction.
 An unreadable workflow lists no jobs, so none of its jobs has the fact.
@@ -275,6 +277,11 @@ def checkout(job, events):
         if ref in (None, ""):
             refs.add("default")
         elif isinstance(ref, str) and _HEAD_SHA.match(ref):
+            # Since July 2026 actions/checkout refuses a fork PR's head under pull_request_target
+            # unless the step opts in, so a fork PR's job would fail before its commands run.
+            if "pull_request_target" in events and given.get("allow-unsafe-pr-checkout") != "true":
+                return uncertain("under pull_request_target actions/checkout refuses a fork PR's head unless "
+                                 "the step sets `allow-unsafe-pr-checkout: true`")
             refs.add("head")
         else:
             # Never echo the ref: a workflow's literal text could hold a credential.
