@@ -724,7 +724,8 @@ def launch(pr, commit, repository, directory):
 STORE_PATH = SKILL_PATH + "/store/"
 TIMING = "tests/unit_durations.json"
 SEED_PATH = "tests/fixtures/repositories/sandbox/"
-# Read by the live checks but not by the end-to-end run, whose evidence names the plugin's identity instead.
+# The live checks run these. The end-to-end run uses the runner too, but its evidence is the generator's identity,
+# so by decision (ticket #471, ADR 0034) a change here keeps the end-to-end run.
 LIVE_ONLY = ("tests/live/", "tests/target_state.py")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 

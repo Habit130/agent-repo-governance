@@ -87,9 +87,11 @@ a passing result names, and post its JSON output on the cutting PR. It reads git
 a commit that isn't an ancestor of the head, and judges each changed file; it proves the files
 equivalent, never that the cited result passed. Where the field for that result, `end_to_end`
 or `live_checks`, says `"reusable": true`, the result stands for the head with no reset or
-waiver. Otherwise, or on an `error`, rerun it, the end-to-end run after a fresh reset. Only changes to the cut's change note, the next draft,
-test timing, `docs/`, the top-level Markdown files and `tests/` outside the seed keep both
-results; one to the live runner, its probes or the target state keeps only the end-to-end run.
+waiver. Otherwise, or on an `error`, rerun it, the end-to-end run after a fresh reset.
+A verdict speaks only for the `head` it names: after every push, run it again on the new head.
+Only changes to the cut's change note, the next draft, test timing, `docs/`, the top-level
+Markdown files and `tests/` outside the seed keep both results, except that a change to the
+live runner, its probes or the target state keeps only the end-to-end run.
 
 The cutting PR follows this repository's adopted version, version 8: one bot slot and a
 Reviewer whose vendor differs from every Builder session that pushed to the PR.
