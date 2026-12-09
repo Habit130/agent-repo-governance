@@ -1,0 +1,9 @@
+{
+  "source": "spec Habit130/agent-repo-governance#488: version 9 waiver eligibility",
+  "eligible": {
+    "low": ["self-verification"],
+    "medium": ["self-verification", "reviewer"],
+    "high": ["self-verification", "reviewer"],
+    "high-with-security": ["self-verification", "reviewer", "security"]
+  }
+}

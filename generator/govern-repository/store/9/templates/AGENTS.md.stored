@@ -44,7 +44,7 @@ Planner prepares tickets/dispatch; habit starts Builder to implement, self-verif
 - Preserve others' branches, worktrees, and uncommitted changes.
 - **Planner**: tracker writes; `GLOSSARY.md` & ADRs only in own docs PR; never product code.
 - **Builder**: one ticket or approved whole-spec delivery per fresh session, branch, and PR (except `issue-tracker.md`, Results-comment delivery). Ticket edits need habit's recorded agreement.
-- **Reviewer**: high, or medium as bot substitute or required alongside a bot (`review-bots.md`). Separate context; no pushes or PR, ticket, or label edits.
+- **Reviewer**: medium and high (`review-bots.md`). Separate context; no pushes or PR, ticket, or label edits.
 
 ## Talking to habit and to other agents
 

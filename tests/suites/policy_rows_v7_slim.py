@@ -7,7 +7,8 @@ one pre-v7 sentence splits into a default baseline plus a harness-table row. Eve
 be applied at least once, so a stale mapping fails instead of silently weakening a row.
 """
 
-from policy_rows_v7_topics import TOPIC_CLAUSES
+from merge_summary_wording import HIGH_ANSWERS, REVIEW_KINDS
+from policy_rows_v7_topics import NEW_HEAD_REVIEWS, REVIEWER_MINIMUM, SUMMARY_WRITERS, TOPIC_CLAUSES
 from policy_text import Clause, Section
 
 _BASELINE_DEFAULT = (
@@ -389,6 +390,72 @@ SLIMMED_BY_SECTION = {
 }
 
 
+# Version 9 rewords the v7 texts below for the optional-bot ladder. Keys are the v7
+# effective texts (after the slimming above); values state the v9 rule in the same homes.
+HIGH_ANSWERS_V9 = (
+    "2. At high, match every open Important finding on the reviewed head to the Builder's actual GitHub "
+    "answer. A status, resolved thread or report mention cannot answer one. Hold the report and pinned "
+    "command for any missing Important answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), "
+    "then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). "
+    "Nits are advisory: they never hold the report or pinned command, and a reasoned same-head answer can "
+    "settle one without a push. When all Important answers and other merge requirements pass, publish and "
+    "link each disposition to the Builder's answer."
+)
+REVIEW_KINDS_V9 = (
+    "List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: "
+    "`self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each declared bot. See "
+    "[`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines."
+)
+SUMMARY_WRITERS_V9 = (
+    "After the last clear review, Builder writes at low. At medium and high, Reviewer writes it unless "
+    "habit waived that Reviewer, in which case Builder writes it. Before writing, read "
+    "[Merge summary](merge-summary.md)."
+)
+NEW_HEAD_REVIEWS_V9 = (
+    "On every new head, including a sync, Builder runs self-verification before pushing the committed head "
+    "(`builder.md`, step 6), handles findings and updates evidence after pushing. Get the required Reviewer "
+    "pass at medium and high; an optional bot review, when habit requests one under "
+    "[Review bots](review-bots.md), binds like any review on the head."
+)
+REVIEWER_MINIMUM_V9 = (
+    "| Reviewer | — | Required; same vendor as Builder allowed. | Required. Use a vendor different from "
+    "every pushing Builder's, per Session marks. |"
+)
+V9_OVERRIDES = {
+    HIGH_ANSWERS: HIGH_ANSWERS_V9,
+    REVIEW_KINDS: REVIEW_KINDS_V9,
+    SUMMARY_WRITERS: SUMMARY_WRITERS_V9,
+    NEW_HEAD_REVIEWS: NEW_HEAD_REVIEWS_V9,
+    REVIEWER_MINIMUM: REVIEWER_MINIMUM_V9,
+    "Assign one state per review per head: clear (completed with no open Important finding), flagged "
+    "(an Important finding is open), waived or unavailable. A slot may use a fallback or have no enabled "
+    "provider. Never count an older head.":
+        "Assign one state per review per head: clear (completed with no open Important finding), flagged "
+        "(an Important finding is open), waived or unavailable. Never count an older head.",
+    "each bot slot's state on this head in [Merge summary’s words](merge-summary.md#on-the-pr),":
+        "each optional bot review that ran on this head, in [Merge summary’s words](merge-summary.md#on-the-pr),",
+    "| Nit | Optional at low and medium. At high answer each. |":
+        "| Nit | Optional at every tier. Nits never block merge or hold the Merge summary. |",
+    "| Reject a bot's Important at low or medium | Builder first raises the PR to high. |":
+        ("| Reject an optional bot's Important at low | Builder first raises the PR to medium, "
+         "bringing in an independent Reviewer. |",
+         "| Reject an optional bot's Important at medium or high | The tier's Reviewer adjudicates "
+         "the rejection; no tier raise is needed. |"),
+    "from medium, fill bot slot under [Review bots](review-bots.md) on every head needing one;":
+        "from medium, hand over to the required Reviewer (step 9); an optional bot runs only when "
+        "habit requests it ([Review bots](review-bots.md)).",
+    "list needed bot requests ([Review bots](review-bots.md))":
+        "list any optional bot requests habit chooses to make ([Review bots](review-bots.md))",
+    "when Codex takes the slot, check first for a completed review on the head "
+    "([The Codex review bot](#the-codex-review-bot)); an automatic completion fills the slot without a manual request.":
+        "check first for a completed review on the head ([The Codex review bot](#the-codex-review-bot)); "
+        "an automatic completion counts without a manual request.",
+    "When unavailable (no completed review on the head within its wait after one more request, error, "
+    "or no quota; a review with findings counts as completed), try the next enabled bot (**fallback**).":
+        "When it is unavailable (no completed review on the head within its wait after one more request, "
+        "error, or no quota; a review with findings counts as completed), try the next enabled bot.",
+}
+
 HANDOFF_FILE = Section("docs/agents/handoff.md")
 HANDOFF_EXAMPLES = Section(HANDOFF_FILE.path, "## Examples")
 FINAL_HANDOFF = Section(HANDOFF_FILE.path, "## A final handoff")
@@ -413,18 +480,40 @@ def slimmed_clauses(clause, version, used, *, red=False):
         used.add(clause.text)
         mapped = SLIMMED[clause.text]
     else:
-        return (clause,)
+        mapped = clause.text
     if version >= 8 and mapped == "PRs from anyone except repo owner or agent account fail gate.":
         return (Clause(Section(".github/governance/gate.py"),
                        "1. Author: the repository owner or the record's agent account."),)
     texts = mapped if isinstance(mapped, tuple) else (mapped,)
+    if version >= 9:
+        overridden = []
+        for text in texts:
+            replacement = V9_OVERRIDES.get(text)
+            if replacement is None:
+                overridden.append(text)
+            else:
+                overridden.extend(replacement if isinstance(replacement, tuple) else (replacement,))
+        texts = tuple(overridden)
     return tuple(Clause(clause.section, text) for text in texts)
+
+
+# Row 30's exhausted-bot clauses retire with the rule at version 9 (see policy_rows_v9).
+V9_RETIRED_SLIMMED = {
+    "For an exhausted bot slot at high, follow `review-bots.md`, No bot left at high.",
+    "At high, wait for its review on the head or habit's waiver",
+    "No bot left at high.** Escalate to habit, who waits or waives the slot ([Waivers](review.md#waivers)). "
+    "The Reviewer's review proceeds either way.",
+    "No bot left at medium.** After reading the bot policy, check whether every enabled bot is unavailable "
+    "or the list started empty. A Reviewer session substitutes only when one of these conditions holds.",
+}
 
 
 def unused_failures(version, used):
     if version < 7:
         return []
-    failures = ["slimmed clause never applied: %r" % text for text in SLIMMED if text not in used]
+    retired = V9_RETIRED_SLIMMED if version >= 9 else set()
+    failures = ["slimmed clause never applied: %r" % text
+                for text in SLIMMED if text not in used and text not in retired]
     failures.extend("slimmed section clause never applied: %r" % (key,)
                     for key in SLIMMED_BY_SECTION if key not in used)
     return failures

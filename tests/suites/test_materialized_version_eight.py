@@ -158,10 +158,16 @@ class DraftPolicyParity(VersionThreeRendered):
         for _, declaration in table_rows(section):
             for state, provider in re.findall(r"`([a-z-]+)\(([^)]+)\)`", declaration):
                 documented.add((state, "provider" if provider.startswith("<") else provider))
-        expected = {(state, provider) for state, domain in watch.SLOT_STATES.items()
-                    for provider in domain.split(" or ")}
+        if self.VERSION >= 9:
+            # Version 9 summaries declare only optional-bot completions; the historical
+            # waived/unavailable/no-provider states stay parseable for older bases.
+            expected = {("clear", "provider"), ("fallback", "provider")}
+        else:
+            expected = {(state, provider) for state, domain in watch.SLOT_STATES.items()
+                        for provider in domain.split(" or ")}
         self.assertEqual(documented, expected)
-        self.assertIn(("no-provider", watch.NO_PROVIDER), documented)
+        if self.VERSION < 9:
+            self.assertIn(("no-provider", watch.NO_PROVIDER), documented)
 
     def test_waiver_examples_parse_for_each_listed_item(self):
         watch = _load_watch_template(self.templates, self.VERSION)
@@ -169,7 +175,8 @@ class DraftPolicyParity(VersionThreeRendered):
         example, = re.findall(r"(?m)^\s*(Waiver: [^\n]+)$", section)
         items = [(item.strip("`"), rule.partition(".")[0]) for item, rule in table_rows(section)]
         verification = 'verification "<the row\'s text>"'
-        self.assertCountEqual([item for item, _ in items], [*watch.KINDS, verification])
+        waiver_kinds = [kind for kind in watch.KINDS if self.VERSION < 9 or kind != "bot-1"]
+        self.assertCountEqual([item for item, _ in items], [*waiver_kinds, verification])
         head = "a" * 40
         for item, rule in items:
             with self.subTest(item=item):

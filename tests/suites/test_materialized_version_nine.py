@@ -6,6 +6,8 @@ import re
 import materialized
 import support
 from govlib import render, store
+from materialized_version_support import VersionThreeRendered
+from policy_text import Section
 
 # A number written `#n`. Unless `owner/repository` comes right before it, in a governed repository
 # it links to that repository's own issue, never to Habit130/agent-repo-governance.
@@ -63,3 +65,73 @@ class VersionNineForeignReferences(support.TempDirCase):
             for path in paths:
                 with self.subTest(version=version, path=path):
                     self.assertEqual(bare_numbers(support.read_text(os.path.join(dest, path))), [])
+
+
+class VersionNineOptionalReviewBots(VersionThreeRendered):
+    """Version 9's review ladder as a governed repository reads it: Reviewer from medium, bots optional."""
+
+    VERSION = 9
+
+    def test_minimum_reviews_require_reviewer_from_medium_without_a_bot_slot(self):
+        review = self.text("docs/agents/review.md")
+        minimum = Section("docs/agents/review.md", "## Minimum reviews").read(review)
+        self.assertNotIn("| Bot slot |", minimum)
+        self.assertIn("| Reviewer | — | Required; same vendor as Builder allowed. | "
+                      "Required. Use a vendor different from every pushing Builder's, per Session marks. |", minimum)
+        self.assertIn("Every review run on the head binds, including an optional review bot's when one runs.", minimum)
+        self.assertNotIn("substitute", minimum)
+
+    def test_waivers_drop_bot_1_and_extend_reviewer_to_medium(self):
+        waivers = Section("docs/agents/review.md", "## Waivers").read(self.text("docs/agents/review.md"))
+        self.assertIn("| `reviewer` | Medium and high. |", waivers)
+        self.assertNotIn("`bot-1` |", waivers)
+        self.assertNotIn("Copilot condition", waivers)
+        self.assertIn("| `security` | High with `Security review applies: yes`. |", waivers)
+
+    def test_rejecting_an_optional_bot_raises_low_only_to_medium(self):
+        tier = Section("docs/agents/review.md", "## The tier").read(self.text("docs/agents/review.md"))
+        self.assertIn("| Reject an optional bot's Important at low | Builder first raises the PR to medium, "
+                      "bringing in an independent Reviewer. |", tier)
+        self.assertIn("| Reject an optional bot's Important at medium or high | The tier's Reviewer adjudicates "
+                      "the rejection; no tier raise is needed. |", tier)
+        self.assertNotIn("raises the PR to high", tier)
+
+    def test_nits_never_hold_any_tier(self):
+        review = self.text("docs/agents/review.md")
+        self.assertIn("| Nit | Optional at every tier. Nits never block merge or hold the Merge summary. |", review)
+        summary = self.text("docs/agents/merge-summary.md")
+        self.assertIn("match every open Important finding", summary)
+        self.assertIn("Nits are advisory: they never hold the report or pinned command", summary)
+        self.assertNotIn("including Nits, to the Builder's actual GitHub answer", summary)
+        after = self.text("docs/agents/after-merge.md")
+        self.assertNotIn("Nits included even if", after)
+
+    def test_review_bots_are_optional_guidance_only(self):
+        bots = self.text("docs/agents/review-bots.md")
+        self.assertIn("Review bots are optional at every tier:", bots)
+        self.assertIn("no tier requires a bot", bots)
+        for retired in ("bot-1", "No bot left at medium", "No bot left at high", "substitutes",
+                        "Never the only judge", "additional Reviewer"):
+            self.assertNotIn(retired, bots)
+        self.assertIn("- **Name**: `codex`. **Wait**: 30 minutes.", bots)
+        self.assertIn("- **Name**: `copilot`. **Wait**: 15 minutes.", bots)
+
+    def test_roles_hand_over_to_the_required_reviewer_without_a_bot_slot(self):
+        builder = self.text("docs/agents/builder.md")
+        self.assertNotIn("fill bot slot", builder)
+        self.assertNotIn("exhausted bot slot", builder)
+        self.assertIn("At medium and high, give The Reviewer handoff", builder)
+        reviewer = self.text("docs/agents/reviewer.md")
+        self.assertNotIn("Check the bot slot", reviewer)
+        self.assertNotIn("Exhausted bot slot", reviewer)
+        agents = self.text("AGENTS.md")
+        self.assertIn("- **Reviewer**: medium and high (`review-bots.md`).", agents)
+        self.assertNotIn("medium as bot substitute", agents)
+
+    def test_merge_summary_declares_only_optional_bots_that_ran(self):
+        summary = self.text("docs/agents/merge-summary.md")
+        self.assertNotIn("Medium substitution only", summary)
+        self.assertNotIn("habit waived the required slot", summary)
+        self.assertIn("| No optional bot ran | Omit `bot-1`. |", summary)
+        self.assertIn("| Builder at medium, Reviewer waived | Name each optional bot that reviewed, "
+                      "or state that none ran. |", summary)

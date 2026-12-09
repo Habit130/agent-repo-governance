@@ -5,7 +5,8 @@ import re
 import support
 from govlib import store
 from merge_summary_conditions import CONDITIONS
-from merge_summary_wording import SUMMARY_WORDING
+from merge_summary_wording import FIRST_BOT_CLEAR, SUMMARY_WORDING
+from policy_rows_v7_slim import HIGH_ANSWERS_V9, REVIEW_KINDS_V9
 from policy_text import Clause, PolicyRow, Section
 
 
@@ -141,10 +142,66 @@ V8_COMMON_HANDOFF = "For every non-Initialize PR, follow the receipt procedure b
 PR_HISTORIES = ("PR kept open across Upgrade or policy change", "Uncertain applicability", "Unaffected PR")
 
 
+FALLBACK_CLEAR_V9 = (
+    "| Earlier enabled providers unavailable and a later provider completed with no open Important "
+    "finding | `fallback(<bot>)` |"
+)
+NO_BOT_RAN = "| No optional bot ran | Omit `bot-1`. |"
+TERMINAL_WAIVERS_V9 = "List each waiver's item, reason and link, and each optional bot review that ran."
+TERMINAL_ITEMS_V9 = (
+    "Include all seven items in order. 1. Tier and reason. 2. Changes in three to five bullets. "
+    "3. Each acceptance criterion and whether met. 4. Plain evidence. " + TERMINAL_WAIVERS_V9 + " "
+    "When citing CI, the Reviewer links each run with its head SHA and the commands it covers. "
+    "The Reviewer reports local rerun results alongside the cited runs. "
+    "5. Each finding and its answer in one sentence. 6. What the checks leave uncovered. 7. How to revert."
+)
+# From version 9 the medium substitution conditions retire with the rule itself.
+V9_RETIRED = {
+    ("On the PR", "Unavailable and no-provider reserved states"),
+    ("On the PR", "Substituting Reviewer and last enabled provider"),
+    ("On the PR", "Earlier unavailable provider is ineligible"),
+    ("On the PR", "Empty list or all providers unavailable under known policy"),
+    ("On the PR", "Verify actual requests and unavailability"),
+    ("On the PR", "Medium exhausted or empty list substitution example and fixed lines"),
+}
+V9_WORDING = {
+    ("Checks first", "Required and additional reviews; medium substitution and head-bound waivers"):
+        "Verify each required review and each listed extra review is clear on this head. Accept habit's waiver "
+        "of an eligible required review for this head ([Waivers](review.md#waivers)).",
+    ("Checks first", "Bot completion and enabled order"):
+        "For any optional bot declared complete, verify the named provider's completion on this head and its "
+        "position in the enabled list.",
+    ("Checks first", "Match every high finding and Nit to the actual answer"): HIGH_ANSWERS_V9,
+    ("Checks first", "Status, resolved thread and report cannot stand in for an answer"): HIGH_ANSWERS_V9,
+    ("Checks first", "Reason to keep a Nit on the same head"): HIGH_ANSWERS_V9,
+    ("Checks first", "Missing answer holds report and command"): HIGH_ANSWERS_V9,
+    ("Checks first", "Harness-bounded wait and reread"): HIGH_ANSWERS_V9,
+    ("Checks first", "Publish and link answers when eligible"): HIGH_ANSWERS_V9,
+    ("On the PR", "Kinds, tier minimum, extras and order"): REVIEW_KINDS_V9,
+    ("On the PR", "Required kinds and provider of each listed slot"): REVIEW_KINDS_V9,
+    ("On the PR", "Parser for an incomplete line"): REVIEW_KINDS_V9,
+    ("On the PR", "First provider and medium/high fallback"): (FIRST_BOT_CLEAR, FALLBACK_CLEAR_V9),
+    ("On the PR", "Medium outside-instructions fallback example and fixed lines"): FALLBACK_CLEAR_V9,
+    ("On the PR", "Waived provider and exhausted slot"): NO_BOT_RAN,
+    ("On the PR", "Unused low slot"): NO_BOT_RAN,
+    ("In the terminal", "Seven required items"): TERMINAL_ITEMS_V9,
+    ("In the terminal", "Waiver item, reason and link; each fallback"): TERMINAL_WAIVERS_V9,
+    ("In the terminal", "Medium bot or exact-head waiver"):
+        "| Builder at medium, Reviewer waived | Name each optional bot that reviewed, or state that none ran. |",
+}
+
+
 def summary_branches(title, home, conditions, version):
     for name, old in conditions:
+        if version >= 9 and (title, name) in V9_RETIRED:
+            continue
         if title == "Checks first" and name in PROTECTION_FACTS:
             yield name, PROTECTION_FACTS[name]
+            continue
+        if version >= 9 and (title, name) in V9_WORDING:
+            wording = V9_WORDING[(title, name)]
+            texts = (wording,) if isinstance(wording, str) else wording
+            yield name, tuple(Clause(home, text) for text in texts)
             continue
         wording = SUMMARY_WORDING.get((title, name), moved_text(old))
         if version >= 8 and title == "The merge handoff" and name in PR_HISTORIES:

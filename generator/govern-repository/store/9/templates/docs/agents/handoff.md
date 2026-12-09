@@ -36,6 +36,6 @@ Then add the Planner's dispatch plan if present, and any unfinished work or risk
 
 ## Only the Planner arranges what comes next
 
-- Builder and Reviewer cover their own delivery. Omit project progress and the next ticket. Builder gives Reviewer start and bot requests. For open misses follow `merge-summary.md`, The merge handoff, item 3.
+- Builder and Reviewer cover their own delivery. Omit project progress and the next ticket. Builder gives Reviewer start and any optional bot requests habit chose. For open misses follow `merge-summary.md`, The merge handoff, item 3.
 - Unexpected split, order or new ticket: say in one sentence that the Planner must rearrange. Give a Planner start request without proposing an order.
 - Planner owns the dispatch plan. Follow `planner.md`, Tickets, The dispatch plan, for terminal and GitHub forms and which starts are ready together. One start instruction per request.

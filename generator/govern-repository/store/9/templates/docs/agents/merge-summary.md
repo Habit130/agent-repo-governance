@@ -8,8 +8,8 @@ On the head the summary names, perform the history and issue checks in [Rerun-on
 and link each cause's open issue in the summary. Except at Initialize, obtain the receipt
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
-1. Verify each required review and each listed extra review is clear on this head. Accept a Reviewer substitute only for an eligible medium bot slot ([Review bots](review-bots.md)), or habit's waiver of an eligible required review for this head ([Waivers](review.md#waivers)). For any bot declared complete, verify the named provider's completion on this head and its position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
-2. At high, match every finding on the reviewed head, including Nits, to the Builder's actual GitHub answer. A status, resolved thread or report mention cannot answer one. A reasoned same-head answer to keep behavior can settle a Nit without a push. Hold the report and pinned command for any missing answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). When all answers and other merge requirements pass, publish and link each disposition to the Builder's answer.
+1. Verify each required review and each listed extra review is clear on this head. Accept habit's waiver of an eligible required review for this head ([Waivers](review.md#waivers)). For any optional bot declared complete, verify the named provider's completion on this head and its position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
+2. At high, match every open Important finding on the reviewed head to the Builder's actual GitHub answer. A status, resolved thread or report mention cannot answer one. Hold the report and pinned command for any missing Important answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). Nits are advisory: they never hold the report or pinned command, and a reasoned same-head answer can settle one without a push. When all Important answers and other merge requirements pass, publish and link each disposition to the Builder's answer.
 3. For public and private repositories, run `python3 .github/governance/branch_rules.py` from the repository root as the agent account. Cite the verified default branch, active Gate and Merge IDs, and effective rule types for each. Relay any limits the script reports on what the agent can verify.
 4. Report each missing, mismatched or unreadable fact to habit in Chinese with the remediation from the script output. On Initialize, state that the owner script follows merge and the gate check applies from the next PR. Hand over the pinned merge command when the remaining merge requirements pass.
 
@@ -25,17 +25,16 @@ Security review applies: <yes|no>
 ```
 
 - Use `low`, `medium` or `high` and all 40 lowercase hex digits of the PR head. Write an Upgrade's summary under the policy on its base.
-- List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: `self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each listed bot slot. See [`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines.
+- List every [required review](review.md#minimum-reviews) and each extra review that ran, in order: `self-verification`, `bot-1`, `reviewer`, `security`. Include the provider for each declared bot. See [`parse_reviews`](../../.github/governance/merge_watch.py) for incomplete lines.
+- Omit `bot-1` when no optional bot ran. Never declare a bot waiver or a substitution state to satisfy the required Reviewer.
 - Self-verification, Reviewer and security take `clear` or `waived`. Use `waived` only for [eligible required reviews](review.md#waivers).
 - At high, apply [Security review](review.md#security-review). Write `Security review applies: yes` when applicable and include `security=clear` or `security=waived` on line two. A security waiver needs habit's exact-head comment for `security`. For `Security review applies: no`, list `security=clear` only if one ran, else omit security. Record optional Codex security review separately in the evidence comment.
 
-| Bot slot on this head | Declaration |
+| Optional bot on this head | Declaration |
 | --- | --- |
 | First enabled provider completed with no open Important finding | `clear(<bot>)` |
-| Medium or high, earlier enabled providers unavailable and a later provider completed with no open Important finding | `fallback(<bot>)` |
-| habit waived the required slot | `waived(<bot>)` for an enabled provider, `waived(none)` if none remained |
-| Low, optional slot unused | Omit the slot. |
-| Medium substitution only | Include `reviewer=clear`. For `bot-1` use `unavailable(<last enabled bot>)` only for the last provider in the base record's ordered list, or `no-provider(none)` for a known list initially empty or fully exhausted. Verify actual requests and unavailability. |
+| Earlier enabled providers unavailable and a later provider completed with no open Important finding | `fallback(<bot>)` |
+| No optional bot ran | Omit `bot-1`. |
 
 Continue in English with the terminal first line, seven items and any high-risk additions.
 
@@ -48,7 +47,7 @@ Include all seven items in order.
 1. Tier and reason.
 2. Changes in three to five bullets.
 3. Each acceptance criterion and whether met.
-4. Plain evidence. List each waiver's item, reason and link, and each fallback. When citing CI, the Reviewer links each run with its head SHA and the commands it covers. The Reviewer reports local rerun results alongside the cited runs.
+4. Plain evidence. List each waiver's item, reason and link, and each optional bot review that ran. When citing CI, the Reviewer links each run with its head SHA and the commands it covers. The Reviewer reports local rerun results alongside the cited runs.
 5. Each finding and its answer in one sentence.
 6. What the checks leave uncovered.
 7. How to revert.
@@ -58,7 +57,7 @@ Include all seven items in order.
 | High | Explain why high, the rehearsal result, and each step awaiting habit's go-ahead, its effect and reversibility. |
 | High, item 4 in both copies | Name every Builder vendor and the Reviewer vendor in one plain sentence. For a waived Reviewer follow [Waivers](review.md#waivers). |
 | Builder at low or medium | Give checkable facts in items 4 and 5 and say whether an independent session reviewed. |
-| Builder at medium | Name the bot that reviewed or its exact-head waiver. |
+| Builder at medium, Reviewer waived | Name each optional bot that reviewed, or state that none ran. |
 
 Neither copy includes paths, line numbers, diffs or snippets.
 
