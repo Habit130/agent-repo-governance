@@ -727,9 +727,9 @@ class VersionNineMergeWatch(unittest.TestCase):
         for slot in ("unavailable(codex)", "no-provider(none)"):
             with self.subTest(slot=slot):
                 case = self.case("medium", ["self-verification=clear", f"bot-1={slot}", "reviewer=clear"])
-                case.check(self, self.watch)
+                case.check(self, self.watch, ("bot-1",))
                 case.statuses.clear()
-                case.check(self, self.watch, ("reviewer",))
+                case.check(self, self.watch, ("bot-1", "reviewer"))
 
     def test_no_copilot_companion_blocks_a_waived_reviewer_at_version_9(self):
         case = self.case("medium", ["self-verification=clear", "reviewer=waived"])
