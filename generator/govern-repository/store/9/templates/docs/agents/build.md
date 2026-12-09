@@ -16,7 +16,7 @@ There is no runnable product yet. -->
 
 ## CI
 
-<!-- For each PR or default-branch workflow list jobs, triggers, path filters and required checks. Name each required check's Verification commands on the PR head, or state none covered. Without CI, record the governance gate as the only required check. -->
+<!-- For each PR or default-branch workflow list jobs, triggers, path filters and required checks. Name each required check's Verification commands on the PR head, or state none covered. State each PR job's `checkout.ref` from the inspection: `merge_commit` means PR CI tests GitHub's synthetic merge commit and covers no exact-head Verification command; `pr_head` covers only the commands that job runs on the head; `uncertain` claims no coverage and says why. A workflow the generator could not read claims no coverage. Without CI, record the governance gate as the only required check. -->
 
 ## Actions secrets
 
