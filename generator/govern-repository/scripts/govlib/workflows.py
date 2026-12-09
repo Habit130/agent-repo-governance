@@ -24,8 +24,9 @@ workflow, a job with `if:`, another repository, any other or computed ref, a che
 `if:` or `continue-on-error`, checkouts that disagree, a default checkout under
 `pull_request_target`, which takes the base branch, or a head checkout there without that
 opt-in, which `actions/checkout` refuses for a fork PR since July 2026. Checkout reasons
-never quote the workflow's text. Only `actions/checkout` steps are read: a later `run` step
-that changes the checked-out commit is not seen, so the fact can be wrong in either direction.
+and the reasons a workflow is unreadable never quote its text. Only `actions/checkout` steps
+are read: a later `run` step that changes the checked-out commit is not seen, so the fact can
+be wrong in either direction.
 An unreadable workflow lists no jobs, so none of its jobs has the fact.
 """
 
@@ -118,7 +119,7 @@ def _key(content):
             raise Unreadable("a quoted key")
         return content[1:end], content[end + 2:].strip()
     if ":" not in content or (not content.endswith(":") and ": " not in content):
-        raise Unreadable("a line that is neither a key nor an item: %r" % content)
+        raise Unreadable("a line that is neither a key nor an item")
     key, _, rest = content.partition(": ") if ": " in content else (content[:-1], "", "")
     return key.strip(), rest.strip()
 
@@ -146,7 +147,7 @@ def _mapping(lines, index, indent):
             break
         key, rest = _key(content)
         if key in found:
-            raise Unreadable("a repeated key %r" % key)
+            raise Unreadable("a repeated key")
         index += 1
         if rest:
             found[key] = _scalar(rest)

@@ -155,10 +155,10 @@ class SeamA(support.TempDirCase):
              "jobs": [job("label", True, target, "uncertain",
                           "under pull_request_target a checkout with no ref takes the base branch, not the PR")]},
             {"path": ".github/workflows/unparsed.yml", "secrets": [], "secrets_inherit": False,
-             "readable": False, "reason": "a line that is neither a key nor an item: 'zz-marker-line'",
+             "readable": False, "reason": "a line that is neither a key nor an item",
              "triggers": None, "jobs": [],
              "uncertain": ["the generator's reader can't read this workflow: a line that is neither a key nor an "
-                           "item: 'zz-marker-line'"]},
+                           "item"]},
             {"path": ".github/workflows/unreadable.yml", "secrets": [], "secrets_inherit": False,
              "readable": False, "reason": "an anchor, alias or tag", "triggers": None, "jobs": [],
              "uncertain": ["the generator's reader can't read this workflow: an anchor, alias or tag"]},
@@ -168,6 +168,31 @@ class SeamA(support.TempDirCase):
         self.assertNotIn("zz-marker-ref", out)
         self.assertNotIn("head_ref", checkouts)
         self.assertEqual(facts["ci"]["secrets"], ["NPM_TOKEN"])
+
+    def test_inspect_never_echoes_workflow_text_it_cannot_place(self):
+        """#478: inspection names what it can't place in fixed words, so a redaction miss never leaks it."""
+        sys.path.insert(0, os.path.dirname(support.GOVERN))
+        from govlib import secrets
+        markers = {"ref": "zq-opaque-ref-7f3a", "line": "zq-opaque-line-7f3a", "key": "zq-opaque-key-7f3a"}
+        for marker in markers.values():
+            self.assertEqual(secrets.redact(marker), marker, "the marker must be outside every redacted shape")
+        files = {
+            ".github/workflows/ref.yml": "on: [pull_request]\njobs:\n  test:\n    runs-on: x\n    steps:\n"
+                                         "      - uses: actions/checkout@v4\n        with:\n"
+                                         "          ref: %s\n" % markers["ref"],
+            ".github/workflows/line.yml": "on: [pull_request]\n%s\n" % markers["line"],
+            ".github/workflows/key.yml": "on: [pull_request]\n%s: 1\n%s: 2\n" % (markers["key"], markers["key"]),
+        }
+        case = {"harness": "claude-code", "run": ["inspect"], "repository": {"files": files}}
+        code, facts, out, err = gs.run_case(self.tmp, case)["results"]["inspect"]
+        for place, marker in markers.items():
+            with self.subTest(place=place):
+                self.assertFalse(marker in out, "inspect printed the %s marker" % place)
+                self.assertFalse(marker in err, "inspect wrote the %s marker to stderr" % place)
+        self.assertEqual(code, 0, out)
+        found = dict((workflow["path"].rsplit("/", 1)[1], workflow) for workflow in facts["ci"]["workflows"])
+        self.assertEqual(found["ref.yml"]["jobs"][0]["checkout"]["ref"], "uncertain")
+        self.assertEqual((found["line.yml"]["readable"], found["key.yml"]["readable"]), (False, False))
 
 
 class CommittedReads(support.TempDirCase):
@@ -788,8 +813,7 @@ class SkillFiles(unittest.TestCase):
                        "`pr_head` covers only the commands that job runs on the head;",
                        "`uncertain` claims no coverage and gives its reason;",
                        "a workflow with `readable: false` claims no coverage and says only that the generator "
-                       "could not read it, never quoting its `reason` or `uncertain` entry, which can hold the "
-                       "workflow's text."):
+                       "could not read it."):
             with self.subTest(clause=clause):
                 self.assertIn(clause, step)
         sys.path.insert(0, os.path.join(self.SKILL, "scripts"))
