@@ -581,7 +581,8 @@ class ReviewGrammarCases:
             case = ReviewCase(version, "medium")
             case.declare(items(watch, "medium", {"bot-1": "no-provider(none)", "reviewer": "clear"}))
             case.order(())
-            case.check(self, watch)
+            # From version 9 the retired substitution state is a missing bot, not a fill.
+            case.check(self, watch, ("bot-1",) if version >= 9 else ())
             case.order(None)
             case.check(self, watch, problems=("#54 policy: historical record omits review_bots",))
 
