@@ -8,6 +8,7 @@ the case that runs it, and the worktree and the machine home are byte-for-byte u
 """
 
 import argparse
+import ast
 import json
 import os
 from pathlib import Path
@@ -23,7 +24,8 @@ import generator_support as gs
 import machine_support as ms
 import support
 import fixture_maintenance
-from target_state import TARGET_SETTINGS, target_ruleset
+from target_state import (EVENT_POLICY, RULESET_NAMES, TARGET_SECURITY, TARGET_SETTINGS, TARGET_WORKFLOW,
+                          target_ruleset)
 
 
 class SeamA(support.TempDirCase):
@@ -667,7 +669,8 @@ def gs_line(which):
 
 
 class SkillFiles(unittest.TestCase):
-    """CRIT-1: #41 §11's four conditions on the real skill files, and the identity hash."""
+    """CRIT-1: #41 §11's four conditions on the real skill files, the identity hash, and ticket #480's
+    Initialize rollback parity with `tests/target_state.py` and the latest draft owner script."""
 
     SKILL = os.path.dirname(os.path.dirname(support.GOVERN))
 
@@ -861,6 +864,253 @@ class SkillFiles(unittest.TestCase):
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, initialize)
+
+    # ticket #480: the target keys the latest draft owner.sh writes, and the Initialize rollback prose
+    # SKILL.md must carry for each. target_state.py and owner.sh supply the keys; these tables
+    # only say how SKILL.md names them, so a new key fails here until its prose exists.
+    SETTING_ROLLBACK_PROSE = {
+        "allow_squash_merge": "squash merging",
+        "allow_merge_commit": "merge commits",
+        "allow_rebase_merge": "rebase merging",
+        "allow_auto_merge": "auto-merge",
+        "delete_branch_on_merge": "automatic deletion of head branches",
+    }
+    SECURITY_ROLLBACK_PROSE = {
+        "secret_scanning": "secret scanning",
+        "secret_scanning_push_protection": "push protection",
+    }
+    WORKFLOW_APPROVAL_KEY = "can_approve_pull_request_reviews"
+    WORKFLOW_ROLLBACK_PROSE = {
+        WORKFLOW_APPROVAL_KEY: "the Actions setting that lets workflows approve pull requests",
+    }
+    EVENT_POLICY_ROLLBACK_PROSE = {
+        ("name",): "`governance-gate` Actions event policy",
+        ("enforcement",): "event policy's enforcement",
+        ("conditions", "workflow_path", "include"): "workflow paths",
+        ("conditions", "workflow_path", "exclude"): "workflow paths",
+        ("rules", "restrict_action_events", "parameters", "allowed_events"): "allowed events",
+    }
+    ROLLBACK_ITEMS = (
+        ("the rulesets' bypass lists", "with their bypass lists"),
+        ("each other ruleset on the default branch, which it removes",
+         "each other ruleset that applies to the default branch"),
+        ("the default branch's classic branch protection, which it removes",
+         "classic branch protection, which it removes"),
+        ("the existing event policy recorded before the owner script runs", "before running the owner script"),
+        ("the record restored after a revert",
+         "restores from that record each ruleset, bypass list, branch protection, setting and event policy "
+         "that existed before"),
+        ("the rulesets and event policy the owner script created",
+         "deletes each ruleset and event policy the owner script created"),
+    )
+
+    def initialize_rollback_paragraph(self):
+        """SKILL.md's Initialize rollback checklist, whitespace normalized."""
+        step = self.smoke_section("5. Writing").split(" 6. ", 1)[1]
+        return step.split("At Initialize, ", 1)[1]
+
+    def latest_draft_owner_program(self):
+        """The latest draft's owner program, and the gate constants its event policy names."""
+        sys.path.insert(0, os.path.join(self.SKILL, "scripts"))
+        from govlib import store
+        from test_owner import embedded_program
+
+        templates = store.Store(support.REAL_STORE)
+        drafts = [version for version in templates.versions() if not templates.is_released(version)]
+        version = (drafts or templates.versions())[-1]
+        governance = os.path.join(support.REAL_STORE, str(version), "templates", "dot-github", "governance")
+        constants = {}
+        for node in ast.parse(support.read_text(os.path.join(governance, "gate.py"))).body:
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if getattr(target, "id", None) in ("CHECK", "GATE_WORKFLOW", "GATE_EVENT"):
+                        constants[target.id] = ast.literal_eval(node.value)
+        self.assertEqual(set(constants), {"CHECK", "GATE_WORKFLOW", "GATE_EVENT"}, governance)
+        return (embedded_program(support.read_text(os.path.join(governance, "owner.sh"))),
+                argparse.Namespace(**constants))
+
+    @staticmethod
+    def owner_program_values(program, names, extra=None):
+        """The owner program's named top-level assignments and functions, run in a bare namespace."""
+        nodes = []
+        for node in ast.parse(program).body:
+            if isinstance(node, ast.FunctionDef):
+                bound = {node.name}
+            elif isinstance(node, ast.Assign):
+                bound = set(getattr(target, "id", "") for target in node.targets)
+            else:
+                continue
+            if bound & names:
+                nodes.append(node)
+        namespace = dict(extra or {})
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), "owner.sh's program", "exec"), namespace)
+        missing = names - set(namespace)
+        if missing:
+            raise AssertionError("owner.sh's program binds no %s" % ", ".join(sorted(missing)))
+        return namespace
+
+    def owner_workflow_setting_body(self, program):
+        """The body actions_cannot_approve PUTs, captured by running it against a stand-in gh and report."""
+        written = []
+
+        def gh_api(path, method="GET", body=None, timeout=None):
+            if method == "GET":
+                return {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": not written}
+            written.append(body)
+            return dict(body)
+
+        namespace = self.owner_program_values(
+            program,
+            {"actions_cannot_approve"},
+            {"gh_api": gh_api, "time": argparse.Namespace(sleep=lambda seconds: None)},
+        )
+        report = argparse.Namespace(line=lambda *args: None, wrote=lambda *args: None)
+        namespace["actions_cannot_approve"](report, "example/repository")
+        self.assertEqual(len(written), 1, "actions_cannot_approve made %d writes" % len(written))
+        return written[0]
+
+    def owner_target_keys(self):
+        """The target keys the latest draft owner.sh writes, and the workflow key it changes."""
+        program, gate = self.latest_draft_owner_program()
+        namespace = self.owner_program_values(
+            program,
+            {"ADMIN_ROLE", "RULESET_NAMES", "SECRET_PROTECTION", "SETTINGS", "event_policy", "target_rulesets"},
+            {"gate": gate},
+        )
+        settings = set(path[0] for _, fields in namespace["SETTINGS"] for path in fields)
+        security = set()
+        for _, fields in namespace["SECRET_PROTECTION"]:
+            for path in fields:
+                self.assertEqual((path[0], path[-1]), ("security_and_analysis", "status"), path)
+                security.add(path[1])
+        current = {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": True}
+        body = self.owner_workflow_setting_body(program)
+        return {
+            "settings": settings,
+            "security": security,
+            "rulesets": set(namespace["RULESET_NAMES"]) | set(
+                ruleset["name"] for ruleset in namespace["target_rulesets"]([])),
+            "workflow": set(body),
+            "workflow_changed": set(key for key, value in body.items() if value != current[key]),
+            "event_policy": self.declared_paths(namespace["event_policy"]()[0]),
+        }
+
+    @staticmethod
+    def declared_paths(value, prefix=()):
+        """Every field path a declared object holds: dicts recurse, a typed rules list by each rule's type,
+        and any other list ends at its field."""
+        paths = set()
+        if isinstance(value, dict):
+            for key in sorted(value):
+                paths.update(SkillFiles.declared_paths(value[key], prefix + (key,)))
+        elif isinstance(value, list):
+            if not value or not any(isinstance(item, dict) for item in value):
+                paths.add(prefix)
+            for item in value:
+                if isinstance(item, dict):
+                    kind = (item["type"],) if "type" in item else ()
+                    paths.update(SkillFiles.declared_paths(
+                        dict((key, item[key]) for key in item if key != "type"), prefix + kind))
+        else:
+            paths.add(prefix)
+        return paths
+
+    @staticmethod
+    def path_label(path):
+        return ".".join(path)
+
+    def initialize_rollback_problems(self, settings=None, security=None, ruleset_names=None):
+        """Every mismatch between target_state.py, the latest draft owner.sh and SKILL.md's checklist.
+
+        ticket #480: the key sets are the contract, not their values. A target key with no owner-script
+        write, an owner-script write target_state.py lacks, or a checklist that stops naming a key
+        each leaves one problem naming the key or item at fault.
+        """
+        settings = TARGET_SETTINGS if settings is None else settings
+        security = TARGET_SECURITY if security is None else security
+        ruleset_names = RULESET_NAMES if ruleset_names is None else ruleset_names
+        owner = self.owner_target_keys()
+        problems = []
+        for family, target_name, target_keys, owner_name, owner_keys in (
+            ("setting", "target_state.py's TARGET_SETTINGS", settings, "owner.sh's SETTINGS", owner["settings"]),
+            ("security setting", "target_state.py's TARGET_SECURITY", security,
+             "owner.sh's SECRET_PROTECTION", owner["security"]),
+            ("workflow setting", "target_state.py's TARGET_WORKFLOW", TARGET_WORKFLOW,
+             "owner.sh's actions_cannot_approve", owner["workflow"]),
+        ):
+            for key in sorted(set(target_keys) - owner_keys):
+                problems.append("%s declares %s %s, which %s does not write" % (target_name, family, key, owner_name))
+            for key in sorted(owner_keys - set(target_keys)):
+                problems.append("%s writes %s %s, which %s does not declare" % (owner_name, family, key, target_name))
+        for name in sorted(set(ruleset_names) - owner["rulesets"]):
+            problems.append("target_state.py's RULESET_NAMES declares ruleset %s, which owner.sh does not write"
+                            % name)
+        for name in sorted(owner["rulesets"] - set(ruleset_names)):
+            problems.append("owner.sh writes ruleset %s, which target_state.py's RULESET_NAMES does not declare"
+                            % name)
+        if owner["workflow_changed"] != {self.WORKFLOW_APPROVAL_KEY}:
+            problems.append("owner.sh's actions_cannot_approve changes the workflow settings %s, not only %s"
+                            % (", ".join(sorted(owner["workflow_changed"])) or "nothing", self.WORKFLOW_APPROVAL_KEY))
+        event_paths = self.declared_paths(EVENT_POLICY)
+        for path in sorted(event_paths - owner["event_policy"]):
+            problems.append("target_state.py's EVENT_POLICY declares event policy field %s, "
+                            "which owner.sh's event_policy() does not write" % self.path_label(path))
+        for path in sorted(owner["event_policy"] - event_paths):
+            problems.append("owner.sh's event_policy() writes event policy field %s, "
+                            "which target_state.py's EVENT_POLICY does not declare" % self.path_label(path))
+        text = self.initialize_rollback_paragraph()
+        for family, keys, prose in (
+            ("setting", set(settings), self.SETTING_ROLLBACK_PROSE),
+            ("security setting", set(security), self.SECURITY_ROLLBACK_PROSE),
+            ("workflow setting", {self.WORKFLOW_APPROVAL_KEY}, self.WORKFLOW_ROLLBACK_PROSE),
+        ):
+            for key in sorted(keys):
+                if key not in prose:
+                    problems.append("SKILL.md's Initialize rollback checklist has no prose mapped to %s %s"
+                                    % (family, key))
+                elif prose[key] not in text:
+                    problems.append("SKILL.md's Initialize rollback checklist does not name %s %s" % (family, key))
+        for name in sorted(set(ruleset_names)):
+            if name not in text:
+                problems.append("SKILL.md's Initialize rollback checklist does not name ruleset %s" % name)
+        for path in sorted(event_paths):
+            if path not in self.EVENT_POLICY_ROLLBACK_PROSE:
+                problems.append("SKILL.md's Initialize rollback checklist has no prose mapped to event policy "
+                                "field %s" % self.path_label(path))
+            elif self.EVENT_POLICY_ROLLBACK_PROSE[path] not in text:
+                problems.append("SKILL.md's Initialize rollback checklist does not name event policy field %s"
+                                % self.path_label(path))
+        for item, phrase in self.ROLLBACK_ITEMS:
+            if phrase not in text:
+                problems.append("SKILL.md's Initialize rollback checklist misses the item %s" % item)
+        return problems
+
+    def test_initialize_revert_checklist_parity_reads_target_state_and_the_latest_owner_script(self):
+        """ticket #480: the latest draft owner.sh writes exactly target_state.py's target keys, and SKILL.md
+        names every one of them in its Initialize rollback checklist."""
+        problems = self.initialize_rollback_problems()
+        self.assertEqual(problems, [], "Initialize rollback parity:\n" + "\n".join(problems))
+
+    def test_initialize_revert_checklist_parity_rejects_a_synthetic_target_key(self):
+        """ticket #480: a target key the other side lacks, or an unprose'd one, fails the parity check naming it."""
+        for family, overrides, expected in (
+            ("setting", {"settings": dict(TARGET_SETTINGS, allow_squash_merge_synthetic=True)},
+             "target_state.py's TARGET_SETTINGS declares setting allow_squash_merge_synthetic, "
+             "which owner.sh's SETTINGS does not write"),
+            ("security setting", {"security": dict(TARGET_SECURITY, secret_scanning_synthetic="enabled")},
+             "target_state.py's TARGET_SECURITY declares security setting secret_scanning_synthetic, "
+             "which owner.sh's SECRET_PROTECTION does not write"),
+            ("ruleset", {"ruleset_names": tuple(RULESET_NAMES) + ("Synthetic",)},
+             "target_state.py's RULESET_NAMES declares ruleset Synthetic, which owner.sh does not write"),
+        ):
+            with self.subTest(family=family):
+                problems = self.initialize_rollback_problems(**overrides)
+                self.assertIn(expected, problems)
+                self.assertTrue(any("SKILL.md's Initialize rollback checklist" in problem for problem in problems),
+                                problems)
+        problems = self.initialize_rollback_problems(settings={})
+        self.assertIn("owner.sh's SETTINGS writes setting allow_squash_merge, "
+                      "which target_state.py's TARGET_SETTINGS does not declare", problems)
 
     def test_the_frontmatter_has_the_shape_the_entry_check_proved(self):
         text = support.read_text(os.path.join(self.SKILL, "SKILL.md"))
