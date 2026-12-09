@@ -17,8 +17,15 @@ import time
 import uuid
 
 
-DURATIONS = {"codex": 30 * 60, "copilot": 15 * 60, "role": 24 * 3600, "merge": 24 * 3600}
-IDENTITIES = {"codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID"}
+DURATIONS = {"codex": 30 * 60, "copilot": 15 * 60, "role": 50 * 60, "merge": 50 * 60}
+IDENTITIES = {"codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID",
+              "claude": "CLAUDE_CODE_SESSION_ID"}
+# The 50-minute waits stay inside a one-hour server-side prompt cache, so the one notice a
+# deadline sends resumes the session on warm cache. Polls start fast and back off to five
+# minutes. Wall-clock time counts a suspended machine toward the deadline.
+BACKOFF = (15, 30, 60, 120, 240, 300)
+# A role wait may name whose round it waits for; merge waits use their own filter.
+DIRECTIONS = {"review": "Builder waiting for Reviewer", "builder": "Reviewer waiting for Builder"}
 MACHINE_ACCOUNT = "Habit098"
 CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
 
@@ -36,18 +43,22 @@ class Replaced(Exception):
 
 
 PAGE = "pageInfo { hasNextPage endCursor } nodes"
-COMMENT = "id lastEditedAt"
 REVIEW = "id state lastEditedAt"
-THREAD = "id isResolved comments(first: 100) { %s { %s } }" % (PAGE, COMMENT)
+THREAD_COMMENT = "id lastEditedAt"
+COMMENT = "id lastEditedAt author { login } body"
+THREAD = "id isResolved comments(first: 100) { %s { %s } }" % (PAGE, THREAD_COMMENT)
 QUERY = """
 query($owner: String!, $repo: String!, $number: Int!) {
-  repository(owner: $owner, name: $repo) { pullRequest(number: $number) {
-    id state headRefOid
-    commits(last: 1) { nodes { commit { oid status { contexts { id context state } } } } }
-    reviews(first: 100) { %s { %s } }
-    reviewThreads(first: 100) { %s { %s } }
-    comments(first: 100) { %s { %s } }
-  } }
+  repository(owner: $owner, name: $repo) {
+    owner { login }
+    pullRequest(number: $number) {
+      id state headRefOid
+      commits(last: 1) { nodes { commit { oid status { contexts { id context state } } } } }
+      reviews(first: 100) { %s { %s } }
+      reviewThreads(first: 100) { %s { %s } }
+      comments(first: 100) { %s { %s } }
+    }
+  }
 }""" % (PAGE, REVIEW, PAGE, THREAD, PAGE, COMMENT)
 
 
@@ -58,7 +69,8 @@ def snapshot(fetch, repository, number, active=lambda: True):
         return fetch(query, variables)
 
     owner, repo = repository.split("/")
-    pr = request(QUERY, {"owner": owner, "repo": repo, "number": number})["repository"]["pullRequest"]
+    root = request(QUERY, {"owner": owner, "repo": repo, "number": number})["repository"]
+    pr = root["pullRequest"]
     state = pr["state"]
     if state in ("MERGED", "CLOSED"):
         return {"state": state}
@@ -82,8 +94,9 @@ def snapshot(fetch, repository, number, active=lambda: True):
             }""" % (typename, field, PAGE, selection)
             result = request(query, {"id": parent["id"], "after": cursor})["node"][field]
 
-    def comments(parent, typename):
-        return {c["id"]: c["lastEditedAt"] for c in nodes(parent, typename, "comments", COMMENT)}
+    def thread_comments(parent):
+        return {c["id"]: c["lastEditedAt"]
+                for c in nodes(parent, "PullRequestReviewThread", "comments", THREAD_COMMENT)}
 
     commit, = pr["commits"]["nodes"]
     commit = commit["commit"]
@@ -91,25 +104,85 @@ def snapshot(fetch, repository, number, active=lambda: True):
         raise ValueError("head changed during read")
     statuses = [] if commit["status"] is None else commit["status"]["contexts"]
     return {
-        "state": state, "head": commit["oid"],
+        "state": state, "head": commit["oid"], "owner": root["owner"]["login"],
         "statuses": {s["context"]: (s["id"], s["state"]) for s in statuses},
         "reviews": {r["id"]: (r["state"], r["lastEditedAt"])
                     for r in nodes(pr, "PullRequest", "reviews", REVIEW)},
-        "threads": {t["id"]: (t["isResolved"], comments(t, "PullRequestReviewThread"))
+        "threads": {t["id"]: (t["isResolved"], thread_comments(t))
                     for t in nodes(pr, "PullRequest", "reviewThreads", THREAD)},
-        "comments": comments(pr, "PullRequest"),
+        "comments": {c["id"]: {"edited": c["lastEditedAt"],
+                               "author": (c.get("author") or {}).get("login") or "",
+                               "first": first_line(c["body"]), "body": c["body"]}
+                     for c in nodes(pr, "PullRequest", "comments", COMMENT)},
     }
 
 
-def event(baseline, current):
+def first_line(body):
+    lines = (body or "").splitlines()
+    return lines[0].strip() if lines else ""
+
+
+def added_or_edited(baseline, current, author=None, test=None):
+    """Whether a top-level comment appeared or changed, optionally by author and marker."""
+    for identifier, comment in current["comments"].items():
+        if identifier in baseline["comments"] and baseline["comments"][identifier] == comment:
+            continue
+        if author is not None and comment["author"] != author:
+            continue
+        if test is not None and not test(comment):
+            continue
+        return True
+    return False
+
+
+def merge_summary(comment):
+    return "merge summary" in comment["first"].casefold()
+
+
+# The governed Evidence comment opens with a head marker (`Head: <sha>`) or an Evidence
+# heading; its body then names the head it is bound to.
+EVIDENCE_MARKER = re.compile(r"(?i)^[^a-z0-9]*(?:evidence|head\b)")
+
+
+def evidence_for(comment, head):
+    """A Builder Evidence comment bound to head: a header marker plus the head SHA."""
+    if EVIDENCE_MARKER.search(comment["first"]) is None:
+        return False
+    return re.search(r"(?<![0-9a-f])%s(?![0-9a-f])" % re.escape(head), comment["body"]) is not None
+
+
+def event(baseline, current, readiness="broad"):
     if current["state"] != "OPEN":
         return current["state"].lower()
-    if baseline is not None:
+    if baseline is None:
+        return None
+    if readiness == "broad":
         if any(current[key] != baseline[key] for key in ("head", "statuses", "reviews", "threads")):
             return "change"
-        if any(key not in baseline["comments"] or baseline["comments"][key] != edited
-               for key, edited in current["comments"].items()):
+        if added_or_edited(baseline, current):
             return "change"
+    elif readiness == "review":
+        # Builder waiting for Reviewer: only the Reviewer's final status, its summary or
+        # an owner write is atomic. Mid-round reviews and replies stay silent.
+        if baseline["statuses"].get("Reviewer") != current["statuses"].get("Reviewer"):
+            return "change"
+        if added_or_edited(baseline, current, author=current["owner"]):
+            return "change"
+        if added_or_edited(baseline, current, test=merge_summary):
+            return "change"
+    elif readiness == "builder":
+        # Reviewer waiting for Builder: the head-bound Evidence update is the round's finish.
+        if added_or_edited(baseline, current, test=lambda c: evidence_for(c, current["head"])):
+            return "change"
+        if added_or_edited(baseline, current, author=current["owner"]):
+            return "change"
+    elif readiness == "merge":
+        if any(current[key] != baseline[key] for key in ("head", "statuses", "reviews")):
+            return "change"
+        if added_or_edited(baseline, current, author=current["owner"]):
+            return "change"
+    else:
+        raise ValueError("unknown readiness %s" % readiness)
     return None
 
 
@@ -187,13 +260,15 @@ class Slot:
             self.write(receipt, json.dumps(record))
 
 
-def watch(slot, kind, read, send, clock=time.monotonic, sleep=time.sleep):
+def watch(slot, kind, read, send, clock=time.time, sleep=time.sleep, readiness="broad"):
     nonce = slot.start()
     print("Registration nonce=%s" % nonce, flush=True)
     next_read = clock()
     deadline = next_read + DURATIONS[kind]
     failures = Counter()
     baseline = None
+    interval = 0
+
     def active():
         return slot.current() == nonce
 
@@ -203,9 +278,11 @@ def watch(slot, kind, read, send, clock=time.monotonic, sleep=time.sleep):
             slot.deliver(nonce, kind, "deadline", failures, send)
             break
         if now < next_read:
+            # Short chunks keep a replacement, a stop and the deadline noticeable while asleep.
             sleep(min(2, next_read - now, deadline - now))
             continue
-        next_read = now + 60
+        next_read = now + BACKOFF[min(interval, len(BACKOFF) - 1)]
+        interval += 1
         try:
             current = read(deadline, active)
         except Replaced:
@@ -225,7 +302,7 @@ def watch(slot, kind, read, send, clock=time.monotonic, sleep=time.sleep):
             if failures:
                 print("Recheck GitHub for activity during baseline recovery.", flush=True)
             print("Armed %s for %s in thread %s, nonce %s" % (slot.pr, kind, slot.thread, nonce), flush=True)
-        reason = event(baseline, current)
+        reason = event(baseline, current, readiness)
         if reason:
             slot.deliver(nonce, kind, reason, failures, send)
             break
@@ -332,6 +409,7 @@ def build_parser():
             target.add_argument("--registration", type=uuid.UUID)
         if action == "arm":
             sub.add_argument("kind", choices=DURATIONS)
+            sub.add_argument("--direction", choices=DIRECTIONS)
     return parser
 
 
@@ -354,6 +432,9 @@ def main():
         thread = str(uuid.UUID(os.environ[IDENTITIES[harness]]))
     except ValueError:
         parser.error("invalid %s" % IDENTITIES[harness])
+    if args.action == "arm" and args.direction and args.kind != "role":
+        parser.error("--direction names the round a role wait hands off")
+
     slot = Slot(private_root(), args.repo, args.number, thread, harness)
     if args.action == "stop":
         print(slot.stop(str(args.notice) if args.notice else None,
@@ -361,15 +442,14 @@ def main():
         return
 
     gh = github_cli(os.environ)
-    if harness == "antigravity":
-        send, clock = print_notice, time.time
-    else:
-        send, clock = codex_queue(thread), time.monotonic
+    send = codex_queue(thread) if harness == "codex" else print_notice
+    clock = time.time
+    readiness = "merge" if args.kind == "merge" else (args.direction or "broad")
 
     def read(deadline, active):
         return github_read(gh, args.repo, args.number, deadline, active, clock)
 
-    watch(slot, args.kind, read, send, clock=clock, sleep=time.sleep)
+    watch(slot, args.kind, read, send, clock=clock, sleep=time.sleep, readiness=readiness)
 
 
 if __name__ == "__main__":
