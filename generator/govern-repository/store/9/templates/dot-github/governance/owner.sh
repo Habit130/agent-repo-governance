@@ -18,7 +18,8 @@ exec /usr/bin/python3 -I - "$here" "$@" <<'PY'
    branch's head on GitHub; the record parses through the gate script's parser; and Actions
    can run the gate's workflow. Any failure stops the run with exit code 2. No Python module
    from the checkout is imported before the record: the gate script beside this one is
-   loaded by its path only once the copy is verified.
+   executed from its source bytes only once the copy is verified, never from an on-disk
+   bytecode cache.
 2. Rulesets: Gate, Merge and History, created, or updated in place from the first branch
    ruleset of that name on the default branch; a name held only by a ruleset elsewhere fails
    that item and leaves the holder alone. Only once all three are in place is every other
@@ -40,18 +41,19 @@ every item is in place, 1 when an item failed or is missing, or GitHub failed af
 write; 2 when the run stopped before any write.
 """
 
-import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+import types
 from urllib.parse import quote
 
 sys.dont_write_bytecode = True
 GOVERNANCE = sys.argv[1]
-# The gate script beside this one, loaded by load_gate() once preconditions() has verified the copy.
+# The gate script beside this one, loaded by load_gate() from its source bytes once
+# preconditions() has verified the copy.
 gate = None
 
 # A ruleset's bypass actor for the repository admin role.
@@ -202,13 +204,18 @@ def preconditions(report):
 
 
 def load_gate():
-    """Load the gate script beside this one by its path, leaving sys.path alone so its imports stay the
-    standard library's. Call it only after the copy is verified."""
+    """Execute the verified gate script beside this one from its source bytes, leaving sys.path alone
+    so its imports stay the standard library's. Compiling the bytes read here never consults an
+    on-disk bytecode cache, whose recorded mtime and size a planted file could match. Call it only
+    after the copy is verified."""
     global gate
-    spec = importlib.util.spec_from_file_location("gate", os.path.join(GOVERNANCE, "gate.py"))
-    module = importlib.util.module_from_spec(spec)
+    path = os.path.join(GOVERNANCE, "gate.py")
+    with open(path, "rb") as handle:
+        source = handle.read()
+    module = types.ModuleType("gate")
+    module.__file__ = path
     sys.modules["gate"] = module
-    spec.loader.exec_module(module)
+    exec(compile(source, path, "exec"), module.__dict__)
     gate = module
 
 

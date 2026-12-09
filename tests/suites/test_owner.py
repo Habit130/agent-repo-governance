@@ -245,6 +245,56 @@ class PreconditionsBeforeTheGateImport(OwnerCase):
                     self.assertNotIn("gate", loaded, ast.dump(node))
                     self.assertNotIn("insert", called, ast.dump(node))
 
+    @unittest.skipUnless(os.path.exists("/usr/bin/python3"), "owner.sh runs /usr/bin/python3, as on macOS")
+    def test_a_verified_copy_never_runs_a_matching_bytecode_cache(self):
+        """A planted cache beside gate.py is never executed: the gate loads from its source bytes.
+
+        The cache records the source's mtime and size, so the source-file loader would run it;
+        its payload writes the marker and defines no parser, so a run through it fails. The
+        verified source parses the record instead, and the run exits 0 writing nothing.
+        """
+        plant = (
+            "import importlib.util, marshal, os, struct, sys\n"
+            "gate_py, cache, marker = sys.argv[1:4]\n"
+            "st = os.stat(gate_py)\n"
+            "payload = \"open(%r, 'w').write('cached')\\n\" % marker\n"
+            "data = importlib.util.MAGIC_NUMBER + b'\\0\\0\\0\\0' + "
+            "struct.pack('<II', int(st.st_mtime) & 0xFFFFFFFF, st.st_size & 0xFFFFFFFF) + "
+            "marshal.dumps(compile(payload, gate_py, 'exec'))\n"
+            "open(cache, 'wb').write(data)\n"
+        )
+        for version in self.versions():
+            with self.subTest(version=version):
+                case = dict(ow.load_case("rerun-at-target"), version=version)
+                root = tempfile.mkdtemp(dir=self.tmp)
+                marker = os.path.join(root, "gate-cache-ran")
+                worktree, head = ow.prepare(root, case)
+                gate_py = os.path.join(worktree, ".github", "governance", "gate.py")
+                cache_dir = os.path.join(worktree, ".github", "governance", "__pycache__")
+                os.mkdir(cache_dir)
+                cache = os.path.join(cache_dir, "gate.cpython-39.pyc")
+                planted = subprocess.run(["/usr/bin/python3", "-c", plant, gate_py, cache, marker],
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+                self.assertEqual(planted.returncode, 0, planted.stderr)
+                # The control: the source-file loader itself runs the planted cache.
+                control = subprocess.run(["/usr/bin/python3", "-I", "-c",
+                                          "import importlib.util, sys; "
+                                          "spec = importlib.util.spec_from_file_location('gate', sys.argv[1]); "
+                                          "module = importlib.util.module_from_spec(spec); "
+                                          "spec.loader.exec_module(module)", gate_py],
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+                self.assertTrue(os.path.exists(marker), "the control never ran the planted cache\n" + control.stderr)
+                os.remove(marker)
+                recording = ow.recording(case, head, os.path.join(root, "gh.json"))
+                env, _, scratch = ow.owner_env(root, recording)
+                code, out, err = ow.run_owner(os.path.join(worktree, *ow.SCRIPT.split("/")), env)
+                result = {"code": code, "out": out, "err": err, "log": environment.read_log(scratch),
+                          "scratch": scratch}
+                self.assertFalse(os.path.exists(marker), "the planted bytecode cache ran\n" + out)
+                self.assert_safe(result)
+                self.assertEqual(code, 0, out + err)
+                self.assertEqual(ow.writes(result["log"]), [])
+
 
 class VersionTwoPermissions(OwnerCase):
     """#122: preserve the existing default while disabling Actions approval, at Seam D."""
