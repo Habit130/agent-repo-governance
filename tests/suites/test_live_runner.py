@@ -2646,6 +2646,240 @@ class EndToEndCommands(support.TempDirCase):
                 self.assertEqual([e["args"][:2] for e in environment.read_log(scratch)], [["pr", "view"]])
 
 
+SKILL = "generator/govern-repository/"
+CUT_STORE = SKILL + "store/2/"
+DRAFT_STORE = SKILL + "store/3/"
+REUSE_BASE = {
+    SKILL + "SKILL.md": "skill text\n",
+    SKILL + "conditional.md": "conditional guide\n",
+    SKILL + "scripts/govern.py": {"content": "generator script\n", "mode": "100755"},
+    SKILL + "store/1/manifest.json": "{\"version\": 1}\n",
+    SKILL + "store/1/change-note.md": "an older release\n",
+    CUT_STORE + "manifest.json": "{\"version\": 2}\n",
+    CUT_STORE + "change-note.md": "the cut's change note\n",
+    CUT_STORE + "templates/docs/agents/review.md": "review template\n",
+    CUT_STORE + "templates/dot-github/governance/gate.py": "gate template\n",
+    DRAFT_STORE + "manifest.json": "{\"version\": 3}\n",
+    DRAFT_STORE + "templates/docs/agents/review.md": "review template\n",
+    "README.md": "readme\n",
+    "docs/build/releasing.md": "releasing guide\n",
+    "tests/unit_durations.json": "{}\n",
+    "tests/target_state.py": "target state\n",
+    "tests/live/live.py": "runner\n",
+    "tests/live/probes/gate.py": "gate probe\n",
+    "tests/suites/test_store.py": "a suite\n",
+    "tests/fixtures/repositories/sandbox/repo/README.md": "seed\n",
+    "machine/scripts/machinelib/__init__.py": "machinelib\n",
+}
+
+
+class ReuseVerdict(support.TempDirCase):
+    """`live.py reuse`: whether a cutting PR's later head may cite an earlier commit's end-to-end run and live checks."""
+
+    def setUp(self):
+        super(ReuseVerdict, self).setUp()
+        patcher = mock.patch.dict(os.environ, support.isolated_env(), clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.repo = support.init_repo(self.path("repo"))
+        patcher = mock.patch.object(live, "REPO", self.repo)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def main(self, args):
+        import contextlib
+        import io
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = live.main(args)
+        return code, out.getvalue()
+
+    def commits(self, changes=None, removed=(), base=None):
+        """(tested, head): base committed, then base with changes written and removed paths gone."""
+        base = dict(REUSE_BASE if base is None else base)
+        tested = support.commit_tree(self.repo, base, "tested")
+        head_files = dict(base)
+        for path in removed:
+            del head_files[path]
+        head_files.update(changes or {})
+        head = support.commit_tree(self.repo, head_files, "head")
+        return tested, head
+
+    def verdict(self, tested, head, *extra):
+        before = (support.git(self.repo, "status", "--porcelain"), support.git(self.repo, "for-each-ref"),
+                  sorted(os.listdir(self.tmp)))
+        tested_args = [tested] if tested.startswith("--tested=") else ["--tested", tested]
+        code, out = self.main(["reuse"] + tested_args + ["--head", head] + list(extra))
+        # Read-only: no ref, file or index changes in the repository, and nothing left beside it.
+        self.assertEqual((support.git(self.repo, "status", "--porcelain"), support.git(self.repo, "for-each-ref"),
+                          sorted(os.listdir(self.tmp))), before)
+        return code, json.loads(out)
+
+    def assert_verdict(self, changes=None, removed=(), end_to_end=True, live_checks=True):
+        tested, head = self.commits(changes, removed)
+        code, verdict = self.verdict(tested, head)
+        self.assertIsNone(verdict["error"], verdict)
+        self.assertEqual((verdict["tested"], verdict["head"], verdict["version"]), (tested, head, 2))
+        self.assertEqual(verdict["end_to_end"]["reusable"], end_to_end, verdict)
+        self.assertEqual(verdict["live_checks"]["reusable"], live_checks, verdict)
+        self.assertEqual(code, 0 if end_to_end and live_checks else 1)
+        return verdict
+
+    def test_non_affecting_changes_keep_both_results(self):
+        cases = {
+            "change note": {CUT_STORE + "change-note.md": "the cut's change note, reworded\n"},
+            "test timing": {"tests/unit_durations.json": "{\"test_store.Store\": 1.0}\n"},
+            "docs": {"docs/build/releasing.md": "reordered\n", "README.md": "readme, edited\n", "GLOSSARY.md": "new\n"},
+            "next draft": {DRAFT_STORE + "templates/docs/agents/review.md": "the draft moves on\n"},
+            "a suite": {"tests/suites/test_store.py": "a suite, extended\n"},
+        }
+        for name, changes in cases.items():
+            with self.subTest(case=name):
+                verdict = self.assert_verdict(changes)
+                self.assertEqual(sorted(entry["path"] for entry in verdict["changed"]), sorted(changes))
+                self.assertEqual((verdict["end_to_end"]["affecting"], verdict["live_checks"]["affecting"]), ([], []))
+
+    def test_the_same_commit_is_reusable(self):
+        tested, _ = self.commits()
+        code, verdict = self.verdict(tested, tested)
+        self.assertEqual((code, verdict["changed"], verdict["end_to_end"]["reusable"],
+                          verdict["live_checks"]["reusable"]), (0, [], True, True))
+
+    def test_generator_and_cut_version_changes_need_both_reruns(self):
+        cases = (
+            SKILL + "SKILL.md",
+            SKILL + "conditional.md",
+            SKILL + "scripts/govern.py",
+            CUT_STORE + "manifest.json",
+            CUT_STORE + "templates/docs/agents/review.md",
+            CUT_STORE + "templates/dot-github/governance/gate.py",
+            "tests/fixtures/repositories/sandbox/repo/README.md",
+            "machine/scripts/machinelib/__init__.py",
+        )
+        for path in cases:
+            with self.subTest(path=path):
+                verdict = self.assert_verdict({path: "changed\n"}, end_to_end=False, live_checks=False)
+                self.assertEqual(verdict["end_to_end"]["affecting"], [path])
+                self.assertEqual(verdict["live_checks"]["affecting"], [path])
+
+    def test_runner_probe_and_target_state_changes_need_only_the_live_checks_rerun(self):
+        for path in ("tests/live/live.py", "tests/live/probes/gate.py", "tests/target_state.py"):
+            with self.subTest(path=path):
+                verdict = self.assert_verdict({path: "changed\n"}, end_to_end=True, live_checks=False)
+                self.assertEqual((verdict["end_to_end"]["affecting"], verdict["live_checks"]["affecting"]), ([], [path]))
+
+    def test_an_added_or_removed_file_outside_the_allowed_scope_affects(self):
+        self.assert_verdict({SKILL + "scripts/govlib/new.py": "new\n"}, end_to_end=False, live_checks=False)
+        self.assert_verdict(removed=(CUT_STORE + "templates/docs/agents/review.md",), end_to_end=False, live_checks=False)
+        self.assert_verdict({".github/workflows/ci.yml": "ci\n"}, end_to_end=False, live_checks=False)
+
+    def test_a_rename_out_of_an_affecting_path_names_both_sides(self):
+        verdict = self.assert_verdict({"docs/govern.py": "generator script\n"}, removed=(SKILL + "scripts/govern.py",),
+                                      end_to_end=False, live_checks=False)
+        self.assertEqual(verdict["end_to_end"]["affecting"], [SKILL + "scripts/govern.py"])
+        self.assertEqual(sorted(entry["path"] for entry in verdict["changed"]), ["docs/govern.py", SKILL + "scripts/govern.py"])
+
+    def test_a_mode_only_change_on_an_affecting_path_affects(self):
+        verdict = self.assert_verdict({SKILL + "scripts/govern.py": {"content": "generator script\n", "mode": "100644"}},
+                                      end_to_end=False, live_checks=False)
+        self.assertEqual(verdict["changed"], [{"status": "M", "path": SKILL + "scripts/govern.py",
+                                               "modes": ["100755", "100644"]}])
+
+    def test_a_chosen_version_must_be_the_cut_at_both_commits(self):
+        tested, head = self.commits({"README.md": "edited\n"})
+        code, verdict = self.verdict(tested, head, "--version", "2")
+        self.assertEqual((code, verdict["version"], verdict["error"]), (0, 2, None))
+        code, verdict = self.verdict(tested, head, "--version", "3")
+        self.assertEqual(code, 2)
+        self.assertIn("version 3", verdict["error"])
+
+    def assert_refused(self, tested, head, reason, *extra):
+        code, verdict = self.verdict(tested, head, *extra)
+        self.assertEqual(code, 2, verdict)
+        self.assertIn(reason, verdict["error"])
+        self.assertIsNone(verdict["version"])
+        self.assertEqual(verdict["changed"], [])
+        for name in ("end_to_end", "live_checks"):
+            self.assertEqual(verdict[name], {"reusable": False, "affecting": []})
+
+    def test_unknown_or_unreadable_commits_fail_closed(self):
+        tested, head = self.commits({"README.md": "edited\n"})
+        tree = support.git(self.repo, "rev-parse", "HEAD^{tree}").strip()
+        self.assert_refused("0" * 40, head, "isn't a commit in this repository")
+        self.assert_refused(tested, "no-such-ref", "isn't a commit in this repository")
+        self.assert_refused(tree, head, "isn't a commit in this repository")
+        code, verdict = self.verdict("--tested=-q", head)  # an option for git, never passed as one
+        self.assertEqual((code, verdict["tested"], verdict["end_to_end"]["reusable"]), (2, "-q", False))
+
+    def test_a_tested_commit_that_isnt_an_ancestor_of_the_head_fails_closed(self):
+        tested, head = self.commits({"README.md": "edited\n"})
+        self.assert_refused(head, tested, "isn't an earlier commit of")
+
+    def test_a_cut_version_that_differs_between_the_commits_fails_closed(self):
+        tested, head = self.commits({DRAFT_STORE + "change-note.md": "the draft released too\n"})
+        self.assert_refused(tested, head, "cuts version 2")
+
+    def test_no_released_version_fails_closed(self):
+        base = dict((path, value) for path, value in REUSE_BASE.items() if not path.endswith("change-note.md"))
+        tested, head = self.commits({"README.md": "edited\n"}, base=base)
+        self.assert_refused(tested, head, "no released version")
+
+    def test_this_repository_compares_its_own_head_from_the_command_line(self):
+        code, out, err = support.run_cli(os.path.join(LIVE, "live.py"), ["reuse", "--tested", "HEAD", "--head", "HEAD"],
+                                         cwd=support.REPO)
+        verdict = json.loads(out)
+        head = support.git(support.REPO, "rev-parse", "HEAD").strip()
+        self.assertEqual((code, verdict["tested"], verdict["head"], verdict["version"], verdict["error"]),
+                         (0, head, head, live.cut_of(support.REAL_STORE)[0], None), err)
+
+
+class RunnerGuides(unittest.TestCase):
+    """Every `live.py` command a build guide quotes names a subcommand the runner has, with that subcommand's flags."""
+
+    GUIDES = ("docs/build/releasing.md", "docs/build/live-checks.md", "docs/agents/build.md")
+
+    def test_quoted_commands_use_the_runners_subcommands_and_flags(self):
+        import argparse
+        import re
+
+        commands, = (action for action in live.build_parser()._actions
+                     if isinstance(action, argparse._SubParsersAction))
+        seen = set()
+        for guide in self.GUIDES:
+            text = support.read_text(os.path.join(support.REPO, guide))
+            for quoted in re.findall(r"`(?:python3 )?(?:tests/live/)?live\.py ([^`]+)`", text):
+                argv = quoted.split()
+                with self.subTest(guide=guide, command=quoted):
+                    if argv[0].startswith("-"):
+                        self.assertEqual(argv, ["--help"])
+                        continue
+                    self.assertIn(argv[0], commands.choices)
+                    options = commands.choices[argv[0]]._option_string_actions
+                    for index, arg in enumerate(argv[1:], 1):
+                        if arg.startswith("--"):
+                            self.assertIn(arg, options)
+                            action = options[arg]
+                            value = argv[index + 1] if index + 1 < len(argv) else None
+                            if action.choices and value and not value.startswith("<"):
+                                self.assertIn(value, action.choices)
+                    seen.add((guide, argv[0]))
+        for subcommand in ("reset", "end-to-end", "reuse"):
+            self.assertIn(("docs/build/releasing.md", subcommand), seen)
+
+    def test_the_cut_clears_review_before_the_sandbox_and_reuses_by_the_verdict(self):
+        cut = support.read_text(os.path.join(support.REPO, "docs", "build", "releasing.md"))
+        cut = " ".join(cut.split("\n## Cut a version\n", 1)[1].split("\n## ", 1)[0].split())
+        for statement in ("Review in this repository clears first",
+                          "the `bot-1` slot's review is complete and the Reviewer has no open Important finding. "
+                          "Only then run the reset, this run and the version's live checks",
+                          "Where the field for that result, `end_to_end` or `live_checks`, says `\"reusable\": true`",
+                          "Otherwise, or on an `error`, rerun it, the end-to-end run after a fresh reset."):
+            with self.subTest(statement=statement):
+                self.assertIn(statement, cut)
+        self.assertLess(cut.index("Review in this repository clears first"), cut.index("1. **The reset.**"))
+
+
 class CancelledRunProbe(ProbeCase):
     def test_cancelled_probe_is_public_and_prepares_v3_without_changing_other_probes(self):
         probe = probes.registered()["merge-watch-cancelled"]

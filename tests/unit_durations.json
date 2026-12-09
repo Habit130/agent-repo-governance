@@ -51,6 +51,8 @@
   "test_live_runner.ProbeProvenance": 0.3,
   "test_live_runner.ProbeSelection": 0.5,
   "test_live_runner.Registry": 0.2,
+  "test_live_runner.ReuseVerdict": 2.5,
+  "test_live_runner.RunnerGuides": 0.2,
   "test_machine_check.AppGlobalFiles": 16.0,
   "test_machine_check.AppRuleNotesUnderPluginsDirectory": 3.0,
   "test_machine_check.AppRuleNotesUnderBracketedHome": 3.0,

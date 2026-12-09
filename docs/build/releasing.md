@@ -18,13 +18,15 @@ Prepare both changes in the cutting PR.
    modes. Leave the root `change-note.md` out of the copy and change the top-level
    `version` integer in the copied `manifest.json` to N+1. Preserve every other byte.
 
-The cutting PR's end-to-end run (#44 §11) is an Initialize of the public sandbox, after CI
-and the [core Commands](../agents/build.md#commands) pass on the head. Every result names the head, so a later push
-reruns them, the live checks and this run, with a fresh reset. The version cut is the
-highest released one in the store: `reset` reads this checkout's, and `end-to-end` the
-store in the plugin it builds from the head's commit. Both read the version's manifest and
-refuse a version whose manifest names no supported review bots. From version 4, the reset
-describes one review bot slot and habit confirms the enabled list during Initialize.
+The cutting PR's end-to-end run (#44 §11) is an Initialize of the public sandbox. Review in
+this repository clears first: on the head, CI and the [core Commands](../agents/build.md#commands) pass,
+the `bot-1` slot's review is complete and the Reviewer has no open Important finding. Only then
+run the reset, this run and the version's live checks, so review fixes land before the sandbox
+runs. Every result names the commit it ran on. The version cut is the highest released one
+in the store: `reset` reads this checkout's, and `end-to-end` the store in the plugin it
+builds from the head's commit. Both read the version's manifest and refuse a version whose
+manifest names no supported review bots. From version 4, the reset describes one review bot
+slot and habit confirms the enabled list during Initialize.
 
 1. **The reset.** `live.py reset --sandbox public` opens a sandbox PR whose commit holds exactly
    the materialized seed, `tests/fixtures/repositories/sandbox/repo/`, checked against the
@@ -63,8 +65,8 @@ describes one review bot slot and habit confirms the enabled list during Initial
    inconclusive, habit may say “继续” (continue) in that original Builder chat. After product
    smoke passes, run the owner-script command when the Builder hands it to habit to restore Gate.
 4. **The outcomes.** The cutting PR's Builder posts each step's outcome on the cutting PR,
-   naming the head. The issue's `generator_identity` equals `end-to-end.json`'s identity; the
-   evidence includes habit's confirmation, the record at the version cut with the confirmed
+   naming the commit it ran on. The issue's `generator_identity` equals `end-to-end.json`'s
+   identity; the evidence includes habit's confirmation, the record at the version cut with the confirmed
    bot order, and the exact comparison. On the Initialize PR's head, verify self-verification,
    the Reviewer's Comment review and successful `Reviewer` status, and the Merge summary and
    high-risk report. For v3, record the completed review or valid owner waiver on that head
@@ -74,11 +76,22 @@ describes one review bot slot and habit confirms the enabled list during Initial
    report that it read the bots from the record the merge adds, say `No miss in this push event.`
    and have no `UNREADABLE` line. From v5 also require a successful push audit with no
    `INCOMPLETE` line. Record the after-merge report and the rulesets after the owner-script
-   run. Run the version's live checks on the same cutting head through `prepare` and `probe`.
+   run. Run the version's live checks on the cutting PR through `prepare` and `probe`.
    Route every finding in generator-owned fixed content from the release Initialize into one
    `needs-triage` issue (for example, #352), including any fixed in the cutting PR, each
    marked as fixed with its commit. Triage then handles each finding under `planner.md`,
    [Misses](../agents/planner.md#misses).
+
+After a later push, run `live.py reuse --tested <commit> --head <head>` once for each commit
+a passing result names, and post its JSON output on the cutting PR. It reads git only, refuses
+a commit that isn't an ancestor of the head, and judges each changed file; it proves the files
+equivalent, never that the cited result passed. Where the field for that result, `end_to_end`
+or `live_checks`, says `"reusable": true`, the result stands for the head with no reset or
+waiver. Otherwise, or on an `error`, rerun it, the end-to-end run after a fresh reset.
+A verdict speaks only for the `head` it names: after every push, run it again on the new head.
+Only changes to the cut's change note, the next draft, test timing, `docs/`, the top-level
+Markdown files and `tests/` outside the seed keep both results, except that a change to the
+live runner, its probes or the target state keeps only the end-to-end run.
 
 The cutting PR follows this repository's adopted version, version 8: one bot slot and a
 Reviewer whose vendor differs from every Builder session that pushed to the PR.
