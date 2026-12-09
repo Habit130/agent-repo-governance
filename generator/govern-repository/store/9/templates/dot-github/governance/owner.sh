@@ -18,7 +18,8 @@ exec /usr/bin/python3 -I - "$here" "$@" <<'PY'
    branch's head on GitHub; the record parses through the gate script's parser; and Actions
    can run the gate's workflow. Any failure stops the run with exit code 2. No Python module
    from the checkout is imported before the record: the gate script beside this one is
-   loaded by its path only once the copy is verified.
+   executed from its source bytes only once the copy is verified, never from an on-disk
+   bytecode cache.
 2. Rulesets: Gate, Merge and History, created, or updated in place from the first branch
    ruleset of that name on the default branch; a name held only by a ruleset elsewhere fails
    that item and leaves the holder alone. Only once all three are in place is every other
