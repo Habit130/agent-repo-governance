@@ -21,6 +21,7 @@ import wait_on_pr as wait
 RECORD = json.loads((ROOT / "tests/fixtures/wait-on-pr/pr-268.json").read_text())
 OWNER = "Habit130"
 AGENT = "Habit098"
+OUTSIDER = "outside-account"
 
 
 def page(nodes):
@@ -150,6 +151,15 @@ class DirectionalReadiness(unittest.TestCase):
         summary = github()
         summary["comments"] = page([comment("S1", "## Merge summary: high at " + RECORD["head"])])
         self.assertEqual(wait.event(self.baseline, snapshot(summary), "review"), "change")
+        # An outside account cannot wake the Builder by echoing a governed marker.
+        forged = github()
+        forged["comments"] = page([comment("S0", "## Merge summary: high at " + RECORD["head"],
+                                          author=OUTSIDER)])
+        self.assertIsNone(wait.event(self.baseline, snapshot(forged), "review"))
+        owner_summary = github()
+        owner_summary["comments"] = page([comment("S2", "## Merge summary: high at " + RECORD["head"],
+                                                  author=OWNER)])
+        self.assertEqual(wait.event(self.baseline, snapshot(owner_summary), "review"), "change")
         owner = github()
         owner["comments"] = page([comment("O1", "Please answer on the head.", author=OWNER)])
         self.assertEqual(wait.event(self.baseline, snapshot(owner), "review"), "change")
@@ -160,6 +170,15 @@ class DirectionalReadiness(unittest.TestCase):
         for state in ("MERGED", "CLOSED"):
             self.assertEqual(wait.event(self.baseline, snapshot({"state": state}), "review"),
                              state.lower())
+
+    def test_builder_waiting_for_reviewer_wakes_when_a_new_head_drops_the_status(self):
+        pushed = github()
+        pushed["headRefOid"] = pushed["commits"]["nodes"][0]["commit"]["oid"] = "b" * 40
+        pushed["commits"]["nodes"][0]["commit"]["status"] = None
+        self.assertEqual(wait.event(self.baseline, snapshot(pushed), "review"), "change")
+        without = github()
+        without["commits"]["nodes"][0]["commit"]["status"] = None
+        self.assertIsNone(wait.event(snapshot(without), snapshot(pushed), "review"))
 
     def test_reviewer_waiting_for_builder_ignores_a_bare_push_or_reply(self):
         raw = github()
@@ -179,6 +198,10 @@ class DirectionalReadiness(unittest.TestCase):
         stale = github()
         stale["comments"] = page([evidence("c" * 40)])
         self.assertIsNone(wait.event(baseline, snapshot(stale), "builder"))
+        # An outside account cannot forge the Builder's round completion.
+        forged = github()
+        forged["comments"] = page([comment("F1", "Head: `%s`" % RECORD["head"], author=OUTSIDER)])
+        self.assertIsNone(wait.event(baseline, snapshot(forged), "builder"))
         # A wait notice naming a head is not the Builder's Evidence comment.
         notice = comment("N1", "Waiting on habit: fill the bot slot on `%s`." % RECORD["head"])
         raw = github()
@@ -206,6 +229,10 @@ class DirectionalReadiness(unittest.TestCase):
         update["comments"] = page([comment("E2", "Evidence update for head `%s`\n\n- Verification"
                                            % RECORD["head"], edited="2026-12-09T00:02:45Z")])
         self.assertEqual(wait.event(baseline, snapshot(update), "builder"), "change")
+        # The owner may also signal; only outside authors stay silent.
+        owner_note = github()
+        owner_note["comments"] = page([comment("F2", "Head: `%s`" % RECORD["head"], author=OWNER)])
+        self.assertEqual(wait.event(baseline, snapshot(owner_note), "builder"), "change")
         pushed_head = "b" * 40
         pushed = github()
         pushed["headRefOid"] = pushed["commits"]["nodes"][0]["commit"]["oid"] = pushed_head

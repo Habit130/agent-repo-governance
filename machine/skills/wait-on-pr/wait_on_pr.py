@@ -135,6 +135,12 @@ def added_or_edited(baseline, current, author=None, test=None):
     return False
 
 
+def governed_author(current, comment):
+    """Only the machine agent account or the repository owner can signal a handoff."""
+    login = comment["author"].casefold()
+    return login in (MACHINE_ACCOUNT.casefold(), current["owner"].casefold())
+
+
 def merge_summary(comment):
     return "merge summary" in comment["first"].casefold()
 
@@ -168,11 +174,13 @@ def event(baseline, current, readiness="broad"):
             return "change"
         if added_or_edited(baseline, current, author=current["owner"]):
             return "change"
-        if added_or_edited(baseline, current, test=merge_summary):
+        if added_or_edited(baseline, current,
+                           test=lambda c: governed_author(current, c) and merge_summary(c)):
             return "change"
     elif readiness == "builder":
         # Reviewer waiting for Builder: the head-bound Evidence update is the round's finish.
-        if added_or_edited(baseline, current, test=lambda c: evidence_for(c, current["head"])):
+        if added_or_edited(baseline, current,
+                           test=lambda c: governed_author(current, c) and evidence_for(c, current["head"])):
             return "change"
         if added_or_edited(baseline, current, author=current["owner"]):
             return "change"

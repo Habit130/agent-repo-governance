@@ -68,9 +68,13 @@ handoff, so a mid-round write cannot wake the caller before the other role finis
 | Direction | Caller | Wakes on |
 | --- | --- | --- |
 | none | Any `role` or `codex` or `copilot` wait | Any change on the PR. |
-| `--direction review` | Builder waiting for Reviewer | A new or updated `Reviewer` commit status on the head, a new Merge summary, an owner comment, merge, close or deadline. |
-| `--direction builder` | Reviewer waiting for Builder | A new or edited Evidence comment bound to the current head (opening with a head marker or an Evidence heading, and the head SHA in the body), an owner comment, merge, close or deadline. |
-| `merge` | Builder waiting for habit’s merge | Merge, close, an owner comment, a changed head, status or review, or deadline. |
+| `--direction review` | Builder waiting for Reviewer | A new or updated `Reviewer` commit status on the current head (a new head that drops a previously present status also wakes), a new Merge summary from the agent account or the repository owner’s account, a comment by the repository owner’s account (habit), merge, close or deadline. |
+| `--direction builder` | Reviewer waiting for Builder | A new or edited Evidence comment from the agent account bound to the current head (opening with a head marker or an Evidence heading, and the head SHA in the body), a comment by the repository owner’s account (habit), merge, close or deadline. |
+
+A `merge` wait wakes on merge, close, a comment by the repository owner’s account (habit),
+a changed head, status or review, or the deadline. An owner comment is a comment by the
+login in `repository.owner.login`, which is habit’s account in a governed repository. A
+Merge summary or Evidence marker counts only when the agent account or that owner wrote it.
 
 ```sh
 /usr/bin/python3 -I "$HOME/.agents/skills/wait-on-pr/wait_on_pr.py" arm OWNER/REPO NUMBER KIND
