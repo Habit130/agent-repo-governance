@@ -25,21 +25,21 @@ v9 让 review bot 变为可选、独立 Reviewer 从 medium 起必备，统一�
 
 **本工具仓库的发布流程。** 见 PR #477 和 PR #495。下一次切版直接使用这些流程，不需要任何仓库 Upgrade。
 
-- 切版先在本仓库完成审查（CI、核心命令、`bot-1` 完成且 Reviewer 无未答 Important），审查通过后才重置和运行公开 sandbox，问题在 sandbox 运行前解决。
+- 切版先在本仓库完成审查（CI、核心命令、本仓库采用 v8 期间要求的 `bot-1` 完成或 habit 的同 head waiver，且 Reviewer 无未答 Important），审查通过后才重置和运行公开 sandbox，问题在 sandbox 运行前解决。
 - `live.py reuse` 给出裁决：后续 push 若只改了不影响 sandbox 结果的文件，之前通过的端到端运行和 live check 可以继续沿用；裁决为不可沿用时才重跑，端到端运行先重新 reset。
-- v9 切版不再要求任何 bot：reset 不描述 bot 槽，end-to-end 不请求 bot，prepare 以空的 enabled list 渲染 v9。
+- 本仓库采用 v9 后的切版不再要求任何 bot：reset 不描述 bot 槽，end-to-end 不请求 bot，prepare 以空的 enabled list 渲染 v9。
 
 ## 仓库采用 v9 后
 
 **Review bot 可选，Reviewer 从 medium 起必备。** 见 PR #494。
 
-- 强制的 `bot-1` 槽、bot 兜底补位、Copilot 陪审规则和 `bot-1` waiver 退役。此后没有任何 tier 要求 bot；可选 bot 若在 head 上运行，其 Important 发现仍然有效并记录为一次可选审查。拒绝可选 bot 的 Important 时，low 只升到 medium 并引入独立 Reviewer，medium 和 high 由该 tier 的 Reviewer 裁决，不再升 tier。
+- 强制的 `bot-1` 槽、为填补该槽的 Reviewer 替代规则、Copilot 陪审规则和 `bot-1` waiver 退役。此后没有任何 tier 要求 bot；请求 bot 审查时仍按 enabled list 的顺序进行，排在前面的 bot 不可用时尝试下一个。可选 bot 若在 head 上运行，其 Important 发现仍然有效并记录为一次可选审查。拒绝可选 bot 的 Important 时，low 只升到 medium 并引入独立 Reviewer，medium 和 high 由该 tier 的 Reviewer 裁决，不再升 tier。
 - medium 起必须有独立 Reviewer：medium 允许与 Builder 相同厂商的模型，high 必须使用不同厂商。`reviewer` waiver 扩展到 medium 和 high。Nit 在任何 tier 都只是建议，不再阻塞合并或拖住 Merge summary。
-- v9 的 Merge watch 按合并时 base 的版本审计：v9 及以后的仓库走无 bot 的审查阶梯，summary 只声明 `self-verification` 和 `reviewer`（high 另记安全审查适用性）。v4 到 v8 的历史审计规则保持不变。无 bot 运行的 probe（`merge-watch-v9-high`、`merge-watch-v9-medium`、`merge-watch-v9-miss`，enabled list 为空）覆盖三条路径。
+- v9 的 Merge watch 按合并时 base 的版本审计：v9 及以后的仓库走无 bot 必备的审查阶梯，summary 声明 `self-verification` 和 `reviewer`（high 另记安全审查适用性），可选 bot 未运行时不声明 `bot-1`，运行了才按完成或兜底声明。v4 到 v8 的历史审计规则保持不变。无 bot 运行的 probe（`merge-watch-v9-high`、`merge-watch-v9-medium`、`merge-watch-v9-miss`，enabled list 为空）是本工具仓库切版时在公开 sandbox 运行的检查工具，覆盖三条路径，不随 Upgrade 分发。
 
 **统一的 PR 等待路由和有界的自动唤醒。** 见 PR #496、PR #501 和 PR #505。采用 v9 后，Claude Code、OpenCode、deepseekharness Desktop、Codex Desktop Local 和 Antigravity app 的 Builder 与 Reviewer 都通过已安装的 `wait-on-pr` 等待，不再按 harness 分别处理。
 
-- Builder 与 Reviewer 的相互自动唤醒以 3 轮为上限：每轮的最后一次写入是 evidence comment，然后 arm 对应方向的等待；达到上限则升级给 habit，不再自动唤醒。
+- Builder 与 Reviewer 的相互自动唤醒以 3 轮为上限：Builder 在交出 Reviewer 或答完一轮后，最后更新 evidence comment 并 arm `--direction review` 的等待；Reviewer 在一轮以未答 Important 结束且未达上限时，在发送 Comment review 和 `Reviewer` status 后 arm `--direction builder` 的等待；达到上限则升级给 habit，不再自动唤醒。
 - Reviewer 在 Important 未决时保留 detached worktree，唤醒后刷新到 PR head 并从第一步重新审查；Merge summary 和交接完成后才删除该 worktree。
 - 审查已 clear 时，Builder 不为 Nit 单独 push，因为 pinned merge 命令绑定已审查的 head；确需修复时按新 head 走新一轮。
 - harness 行记录了已验证的观察：deepseekharness 的 `/name` 一次粘贴可用、子会话嵌套深度上限为 2；OpenCode 的 `@name` 一次粘贴可用（有文档和 habit 的实际观察）、只支持一级子 agent。等待方式本身只在统一段落里写一次。
@@ -50,12 +50,12 @@ v9 让 review bot 变为可选、独立 Reviewer 从 medium 起必备，统一�
 
 **Owner script 只从已核对的源码字节加载 gate script。** 见 PR #473 和 PR #485。核对通过后，owner script 直接编译它刚读到的 gate.py 源码，不再经过可能命中 `__pycache__` 字节码缓存的路径加载；工作树不一致、copy 不是默认分支 head 或身份不对时在加载前就拒绝，gate.py 不会被执行。报告和写入行为不变。
 
-**无法读取的 workflow 不引用原文。** 见 PR #482。检查无法解析的 workflow 时只用固定措辞说明原因，不再把原行或重复的 key 写进诊断输出。
+**无法读取的 workflow 不引用原文。** 见 PR #482。检查无法解析的 workflow 时只用固定措辞说明原因，不再把原行或重复的 key 写进诊断输出。这项 generator 行为随 install 更新即生效：此后任何会话运行新版 generator 做 Initialize 或 Upgrade，inspect 输出都不再引用无法解析的 workflow 原文。
 
 ## 离线预期和验证范围
 
-- PR #493 统一等待引擎后，离线 replay 覆盖五种 harness 的身份互斥、各自的 slot、方向性唤醒和 50 分钟墙钟期限。PR #501 和 PR #505 分别为 deepseekharness 和 OpenCode 新增 driver 测试：arm、stop、notice 生命周期，不合规的 session token 被拒且不打印原文。
-- PR #494 更新 Merge watch 的状态、声明和 historical policy 测试，并新增 v9 的 waiver 资格 fixture；v9 的 summary 对可选 bot 只声明完成或兜底，未运行的可选 bot 不声明，历史 v4 到 v8 的状态解析保持不变。PR #495 让 live runner 在 v9 切版、reset、end-to-end 和 prepare 时都不要求 bot，空的 enabled list 可以正常渲染和 compare。
+- PR #493 统一等待引擎并加入 Claude Code driver，PR #501 和 PR #505 再加入 deepseekharness Desktop 和 OpenCode 的 driver，之后离线 replay 覆盖五种 harness 的身份互斥、各自的 slot、方向性唤醒和 50 分钟墙钟期限。PR #501 和 PR #505 分别为 deepseekharness 和 OpenCode 新增 driver 测试：arm、stop、notice 生命周期，不合规的 session token 被拒且不打印原文。
+- PR #494 更新 Merge watch 的状态、声明和 historical policy 测试，并新增 v9 的 waiver 资格 fixture；v9 的 summary 对可选 bot 只声明完成或兜底，未运行的可选 bot 不声明，历史 v4 到 v8 的状态解析保持不变。PR #495 让 live runner 对 v9 及以后版本的切版、reset、end-to-end 和 prepare 都不要求 bot，空的 enabled list 可以正常渲染和 compare。
 - PR #475 新增 Initialize 审查范围和裸编号检测的测试（覆盖 v9 及以后每个渲染版本）。PR #473 和 PR #485 的测试向 owner script 的 preconditions 注入带标记的 gate.py 和字节码缓存：核对未通过时标记必须不存在，核对通过时只执行已核对的源码。
 - PR #476 让 inspect 为每个 PR job 输出 checkout 事实并同步 Initialize 回滚清单，PR #483 把回滚清单的核对改为从 target state 和最新 draft 的 owner script 派生。PR #482 新增测试，保证无法解析的 workflow 原文不会出现在 inspect 输出中。
 - PR #477 新增 reuse 裁决测试；PR #484 只刷新 `tests/unit_durations.json` 的计时数值，不改任何预期结果。PR #496 的测试用已安装 helper 的事件判断核对文档里的 evidence 首行和 Merge summary 标题正是唤醒对方的信号。
