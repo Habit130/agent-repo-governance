@@ -210,6 +210,7 @@
   "test_stored_form.StoredFormCheck": 0.4,
   "test_suite_runner.SuiteRunner": 10.2,
   "test_wait_on_pr.Changes": 0.2,
+  "test_wait_on_pr.DirectionalReadiness": 0.1,
   "test_wait_on_pr.GitHubReads": 0.3,
   "test_wait_on_pr.WaitLifecycle": 0.4
 }
