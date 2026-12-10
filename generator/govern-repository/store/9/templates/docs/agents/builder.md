@@ -15,8 +15,8 @@ Before exploring the project, read `domain.md`. Before a mid-session request or 
 5. **Commit** in English Conventional Commits. Never end commit/PR title with a ticket number; GitHub adds PR number on squash. Close ticket in PR body (or name spec/map for Planner's docs PR). Title references follow `issue-tracker.md`, Issue and PR references; keep quoted revert titles unchanged.
 6. **Self-verify**: before first push and every later push (fixes/syncs included), run full Verification on committed head (fix, commit, repeat if red). Once green, run a subagent under `review.md`, Subagents with no conversation context: run `code-review` on committed diff vs default-branch merge-base against ticket (or spec + tickets for whole-spec) and `AGENTS.md`, Code Review Rules, and classify tier independently. Deal with its findings and adopt higher tier before opening PR.
 7. **Open the PR**: push, title per step 5, fill `.github/PULL_REQUEST_TEMPLATE.md` (overrides `pr` shape; Summary & Merge Danger via `pr`, `Risk:` line per `review.md`, The tier), post [Evidence comment](#evidence-comment). Later pushes follow `review.md`, Rounds, and Syncing and waiting.
-8. **Review**: from medium, fill bot slot under [Review bots](review-bots.md) on every head needing one; answer findings and run rounds under `review.md`.
-9. **Hand over**: cause issues and merge conditions follow `review.md`, Rerun-only passes (file new cause issues as `needs-triage`, naming check, failed run, outcome; record pass & issue in evidence comment). At high, or medium when Reviewer required ([Review bots](review-bots.md)), give The Reviewer handoff and wait on PR. Use writer in `review.md`, Merge summary. If selected, first read [Merge summary](merge-summary.md).
+8. **Review**: from medium, hand over to the required Reviewer (step 9); an optional bot runs only when habit requests it ([Review bots](review-bots.md)). Answer findings and run rounds under `review.md`.
+9. **Hand over**: cause issues and merge conditions follow `review.md`, Rerun-only passes (file new cause issues as `needs-triage`, naming check, failed run, outcome; record pass & issue in evidence comment). At medium and high, give The Reviewer handoff and wait on PR. Use writer in `review.md`, Merge summary. If selected, first read [Merge summary](merge-summary.md).
 
 ## After merge
 
@@ -65,14 +65,14 @@ One Builder PR comment, bound to and updated on every pushed head:
 - checks passing after repair on head: failed run, repair, why it fixes failure;
 - each required check's rerun-only pass on head (failed run + open cause issue), or explicit statement of none;
 - self-verification finding count and dispositions;
-- each bot slot's state on this head in [Merge summary’s words](merge-summary.md#on-the-pr), plus waiver links;
+- each optional bot review that ran on this head, in [Merge summary’s words](merge-summary.md#on-the-pr), plus waiver links;
 - whether habit requested optional Codex security review and what it posted;
 - `pr` before-and-after evidence.
 
 ## The Reviewer handoff
 
 Start request (`AGENTS.md`, Talking to habit and to other agents), as final handoff (`handoff.md`):
-- **"给 habit"**: repeat dispatch difficulty and reason (spec entry for whole-spec); at high state vendor constraint (`review.md`, Minimum reviews) listing every pushing Builder's excluded model vendor from the evidence comment incl. marks before a takeover (at medium, an independent Reviewer may use the same vendor; missing marks: `review.md`, Session marks); list needed bot requests ([Review bots](review-bots.md)) with provider command/browser step; offer optional extra ([The Codex review bot](review-bots.md#the-codex-review-bot)) and record request/output in evidence comment.
+- **"给 habit"**: repeat dispatch difficulty and reason (spec entry for whole-spec); at high state vendor constraint (`review.md`, Minimum reviews) listing every pushing Builder's excluded model vendor from the evidence comment incl. marks before a takeover (at medium, an independent Reviewer may use the same vendor; missing marks: `review.md`, Session marks); list any optional bot requests habit chooses to make ([Review bots](review-bots.md)) with provider command/browser step; offer optional extra ([The Codex review bot](review-bots.md#the-codex-review-bot)) and record request/output in evidence comment.
 - **"粘贴给 agent"**: exact start block from `reviewer.md`, Start.
 - State whether Builder waits on PR or stopped, with return instruction ([After merge](after-merge.md)).
 
@@ -88,7 +88,6 @@ Stop affected work; escalation messages follow `handoff.md`, Three kinds of mess
 - **The ticket must change**: stop, escalate on ticket, follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
 - **An unforeseen high**: change is high and ticket Risk notes didn't foresee it.
 - **The round cap** (`review.md`, Rounds).
-- **An exhausted bot slot**: follow [Review bots](review-bots.md) for substitute or escalation.
 - **An Actions secret** named in ticket is missing, or work needs an unnamed one.
 - **Reverting a one-way door.**
 - **A broken gate or CI** blocking every merge (private repo out of Actions minutes included): habit disables Gate ruleset in browser, merges fix, immediately re-enables it; tell habit that disabling it also lifts deletion protection, the PR requirement, and required checks. History blocks force-pushes by everyone except repository administrators. The agent account is blocked. As administrator, habit can bypass History.

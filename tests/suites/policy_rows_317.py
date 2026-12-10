@@ -10,13 +10,15 @@ class AuditSection(Section):
 
     def read(self, text):
         start, end = self.heading
-        _, delimiter, remainder = text.partition("\n" + start + "\n")
-        if not delimiter or ("\n" + start + "\n") in remainder:
-            raise AssertionError("%s must contain one start for %r" % (self.path, start))
-        body, delimiter, _ = remainder.partition("\n" + end)
-        if not delimiter:
-            raise AssertionError("%s has no end %r for %r" % (self.path, end, start))
-        return start + "\n" + body
+        starts = start if isinstance(start, tuple) else (start,)
+        for candidate in starts:
+            _, delimiter, remainder = text.partition("\n" + candidate + "\n")
+            if delimiter and ("\n" + candidate + "\n") not in remainder:
+                body, delimiter, _ = remainder.partition("\n" + end)
+                if not delimiter:
+                    raise AssertionError("%s has no end %r for %r" % (self.path, end, candidate))
+                return candidate + "\n" + body
+        raise AssertionError("%s must contain one start for %r" % (self.path, start))
 
 
 AGENTS = "AGENTS.md"
@@ -46,7 +48,8 @@ GATE_STEPS = AuditSection(".github/governance/gate.py", (
     "Every rule runs and reports.",
 ))
 WATCH_PARSER = AuditSection(WATCH, (
-    "def parse_reviews(line, tier, *, require_minimum=True):", "def _summary_lines(",
+    ("def parse_reviews(line, tier, *, require_minimum=True):",
+     "def parse_reviews(line, tier, *, require_minimum=True, version=None):"), "def _summary_lines(",
 ))
 WATCH_REVIEW_MISSES = AuditSection(WATCH, (
     "  - **the Merge summary**: the historical agent account's newest comment titled",

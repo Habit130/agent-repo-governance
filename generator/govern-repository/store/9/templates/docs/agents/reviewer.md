@@ -27,7 +27,7 @@ Before exploring the project, read `domain.md`. Before a mid-session request or 
 5. **Review in full** with `code-review`: acceptance criteria, system fit, bugs; at Initialize, `review.md`, Initialize. Judge scope with `docs/agents/build.md` and [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules); direct-request tickets follow habit's quoted words.
 6. **Judge each answer** Builder gave to findings; reopen any disagreed rejection, stating why.
 7. **Verify the ticket on the pinned head.** Read `docs/agents/build.md` and [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules). If ticket records product smoke as `"not applicable"`, independently check its basis against the pinned PR head using [Product smoke](after-merge.md#product-smoke). Ticket scope follows [Closing a spec](issue-tracker.md#closing-a-spec). Where build doc maps required checks to Verification commands, confirm each covering check finished and passed on exactly the pinned head (excluding rerun-only passes under `review.md`, Rerun-only passes), cite covering runs, and rerun uncovered commands locally; if undocumented or any covering run fails these conditions, rerun full Verification in worktree.
-8. **Check the bot slot.** High: wait for completed bot review on head or habit's waiver ([Review bots](review-bots.md); `review.md`, Waivers). Medium: before substituting, verify all enabled bots are unavailable or list started empty (check actual requests/unavailability), then declare exhausted slot under [Review bots](review-bots.md) and [On the PR](merge-summary.md#on-the-pr); else review alongside completed bot if required. Judge Builder answers to bot findings. Decide security review under `review.md`, Security review, run if required, and record decision under `merge-summary.md`, On the PR.
+8. **Judge optional bot reviews and security.** If an optional bot completed on the head, judge Builder answers to its findings ([Review bots](review-bots.md)). Decide security review under `review.md`, Security review, run if required, and record decision under `merge-summary.md`, On the PR.
 9. **Remove your worktree** once outputs are posted.
 
 PR waiting/fallback follows `AGENTS.md`, How to start (habit says `"continue"` to resume; high Builder resumption: [After merge](after-merge.md)).
@@ -49,7 +49,6 @@ After repair push or sync, restart at step 1 before reviewing (`review.md`, Roun
 
 Escalation messages follow `handoff.md`, Three kinds of message, on the PR:
 - Finding turns on product/scope decision unsettled by ticket.
-- Exhausted bot slot at high: `review-bots.md`, No bot left at high.
 - Permission problems: follow Start and escalation message above.
 
 ## Skills this role relies on

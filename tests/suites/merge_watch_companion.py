@@ -194,7 +194,8 @@ class VersionSixCompanionInventory(RecordedMerge):
         self.api[self.record_path] = self.record
         self.change = case_file("v5/companion-change.json")["comparison"]
         self.api[self.change_path] = self.change
-        self.declare("medium", "bot-1=clear(copilot)")
+        reviews = ("bot-1=clear(copilot)", "reviewer=clear") if self.VERSION >= 9 else ("bot-1=clear(copilot)",)
+        self.declare("medium", *reviews)
 
     def test_qualified_files_follow_the_v6_manifest(self):
         manifest = json.loads(Path(support.REAL_STORE, str(self.VERSION), "manifest.json").read_text())
@@ -202,10 +203,15 @@ class VersionSixCompanionInventory(RecordedMerge):
             with self.subTest(path=entry["path"]):
                 status = "removed" if entry["class"] == "record" else "added"
                 self.change["files"] = [{"status": status, "filename": entry["path"]}]
-                self.replay(missing=() if entry["class"] == "skeleton" else ("merge-summary",))
+                # From version 9 there is no companion rule to qualify a file.
+                missing = () if self.VERSION >= 9 or entry["class"] == "skeleton" else ("merge-summary",)
+                self.replay(missing=missing)
 
     def test_v6_rendered_audit_keeps_the_v5_inventory_on_a_v5_base(self):
         self.api[self.record_path] = self.record.replace(f"version: {self.VERSION}", "version: 5")
+        if self.VERSION >= 9:
+            # The v5 base is judged under its own declaration shape, without a reviewer row.
+            self.declare("medium", "bot-1=clear(copilot)")
         for path, missing in ((".github/governance/handoff_recheck.py", ()),
                               ("docs/agents/class-retro.md", ()),
                               ("docs/agents/review.md", ("merge-summary",))):

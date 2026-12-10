@@ -31,7 +31,7 @@ from unittest import mock
 import draft_counterparts
 import materialized
 from policy_text import Section
-from merge_watch_states import ReviewGrammarCases
+from merge_watch_states import ReviewCase, ReviewGrammarCases
 from merge_watch_history import EARLY, LATE, HistoricalEvidence, RecordedMerge, load_v4_case_for_v5  # noqa: F401
 from merge_watch_dedup import DeduplicationReads
 from merge_watch_push import OpenRecordFailures, PushAndOpenRecords
@@ -660,9 +660,10 @@ class GeneratedReviewStates(ReviewGrammarCases, WaiverEligibilityMatrix, unittes
             with self.subTest(version=version), tempfile.TemporaryDirectory() as worktree:
                 watch = _render_watch(version, worktree)
                 rows = self.waiver_rows(waivers.read(Path(worktree, waivers.path).read_text(encoding="utf-8")))
-                self.assertEqual(set(rows), set(watch.KINDS), "Waivers rows vs Merge watch review kinds")
+                waiver_kinds = set(watch.KINDS) if version < 9 else set(watch.KINDS) - {"bot-1"}
+                self.assertEqual(set(rows), waiver_kinds, "Waivers rows vs Merge watch review kinds")
                 for kind, clause in rows.items():
-                    condition = clause.removesuffix(instructions.get(kind, ""))
+                    condition = clause.removesuffix(instructions.get(kind, "") if version < 9 else "")
                     for tier in tiers:
                         for security_applies in (False, True):
                             with self.subTest(kind=kind, tier=tier, security_applies=security_applies):
@@ -675,6 +676,104 @@ class GeneratedReviewStates(ReviewGrammarCases, WaiverEligibilityMatrix, unittes
                                 self.assertIn(condition, eligible, f"Unrecognized eligibility: {clause}")
                                 self.assertEqual(watch._waiver_eligible(tier, kind, security_applies), eligible[condition],
                                                  f"Merge watch vs Waivers: {clause}")
+
+
+class VersionNineMergeWatch(unittest.TestCase):
+    """Version 9's optional-bot ladder, judged by the rendered v9 audit on v9 and historical bases."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.watch = _load_watch(9)
+
+    def case(self, tier, reviews, base=9, decision="no"):
+        case = ReviewCase(base, tier)
+        case.declare(reviews, decision)
+        return case
+
+    def test_low_needs_only_self_verification_and_medium_and_high_need_reviewer(self):
+        self.case("low", ["self-verification=clear"]).check(self, self.watch)
+        for tier in ("medium", "high"):
+            with self.subTest(tier=tier):
+                reviews = ["self-verification=clear", "reviewer=clear"]
+                self.case(tier, reviews).check(self, self.watch)
+                case = self.case(tier, reviews)
+                case.statuses.clear()
+                case.check(self, self.watch, ("reviewer",))
+                case = self.case(tier, ["self-verification=clear", "reviewer=waived"])
+                case.waiver("reviewer")
+                case.statuses.clear()
+                case.check(self, self.watch)
+                case = self.case(tier, reviews)
+                case.summary["body"] = case.summary["body"].replace(", reviewer=clear", "")
+                case.check(self, self.watch, ("merge-summary",))
+
+    def test_empty_review_bots_and_an_absent_bot_pass_botlessly(self):
+        for bots in ((), ("codex", "copilot")):
+            with self.subTest(bots=bots):
+                case = self.case("medium", ["self-verification=clear", "reviewer=clear"])
+                case.order(bots)
+                case.check(self, self.watch)
+
+    def test_a_declared_optional_bot_needs_its_completion_on_the_head(self):
+        case = self.case("medium", ["self-verification=clear", "bot-1=clear(copilot)", "reviewer=clear"])
+        case.check(self, self.watch)
+        case.reviews[0]["state"] = "PENDING"
+        case.check(self, self.watch, ("bot-1",))
+
+    def test_a_declared_bot_off_the_enabled_list_or_out_of_order_passes_when_it_completed(self):
+        # Empty enabled list, and a later-listed bot requested directly: the audit verifies
+        # the declared provider's completion, not its place in the list.
+        for bots in ((), ("codex", "copilot")):
+            with self.subTest(bots=bots):
+                case = self.case("medium", ["self-verification=clear", "bot-1=clear(copilot)", "reviewer=clear"])
+                case.order(bots)
+                case.check(self, self.watch)
+                case.reviews[0]["state"] = "PENDING"
+                case.check(self, self.watch, ("bot-1",))
+
+    def test_bot_waiver_and_substitution_states_are_not_version_9_substitutes(self):
+        case = self.case("medium", ["self-verification=clear", "bot-1=waived(codex)"])
+        case.waiver("bot-1")
+        case.check(self, self.watch, ("bot-1", "merge-summary"))
+        for slot in ("unavailable(codex)", "no-provider(none)"):
+            with self.subTest(slot=slot):
+                case = self.case("medium", ["self-verification=clear", f"bot-1={slot}", "reviewer=clear"])
+                case.check(self, self.watch, ("bot-1",))
+                case.statuses.clear()
+                case.check(self, self.watch, ("bot-1", "reviewer"))
+
+    def test_no_copilot_companion_blocks_a_waived_reviewer_at_version_9(self):
+        case = self.case("medium", ["self-verification=clear", "reviewer=waived"])
+        case.change["files"][0]["filename"] = "AGENTS.md"
+        case.waiver("reviewer")
+        case.statuses.clear()
+        case.check(self, self.watch)
+
+    def test_waiver_eligibility_is_version_aware(self):
+        watch = self.watch
+        self.assertTrue(watch._waiver_eligible("medium", "reviewer", False, version=9))
+        self.assertTrue(watch._waiver_eligible("high", "reviewer", False, version=9))
+        self.assertFalse(watch._waiver_eligible("medium", "bot-1", False, version=9))
+        self.assertFalse(watch._waiver_eligible("high", "bot-1", False, version=9))
+        self.assertTrue(watch._waiver_eligible("medium", "bot-1", False, version=8))
+        self.assertFalse(watch._waiver_eligible("medium", "reviewer", False, version=8))
+        self.assertTrue(watch._waiver_eligible("high", "reviewer", False, version=8))
+
+    def test_version_4_to_8_bases_keep_their_bot_rules_under_the_v9_audit(self):
+        for base in (4, 5, 6, 7, 8):
+            with self.subTest(base=base):
+                case = ReviewCase(base, "medium")
+                head = case.head if base >= 5 else case.head[:7]
+                case.declare(["self-verification=clear", "bot-1=clear(copilot)"], title_head=head)
+                case.statuses.clear()
+                case.check(self, self.watch)
+                case = ReviewCase(base, "medium")
+                case.declare(["self-verification=clear", "bot-1=no-provider(none)", "reviewer=clear"],
+                             title_head=head)
+                case.order(())
+                case.check(self, self.watch)
+                case.statuses.clear()
+                case.check(self, self.watch, ("bot-1",) if base == 4 else ("bot-1", "reviewer"))
 
 
 class VersionFour(unittest.TestCase):

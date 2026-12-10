@@ -96,11 +96,17 @@ class ReviewCase:
 # Independent policy examples. The script supplies the states to visit.
 MINIMUM = {"low": ("self-verification",), "medium": ("self-verification", "bot-1"),
            "high": ("self-verification", "bot-1", "reviewer")}
+MINIMUM_V9 = {"low": ("self-verification",), "medium": ("self-verification", "reviewer"),
+              "high": ("self-verification", "reviewer")}
 CLEAR = {"self-verification": "clear", "bot-1": "clear(copilot)", "reviewer": "clear", "security": "clear"}
 
 
+def minimum_for(version, tier):
+    return MINIMUM_V9[tier] if version >= 9 else MINIMUM[tier]
+
+
 def items(watch, tier, overrides=None):
-    rows = {kind: CLEAR[kind] for kind in MINIMUM[tier]}
+    rows = {kind: CLEAR[kind] for kind in watch.REQUIRED[tier]}
     rows.update(overrides or {})
     return [f"{kind}={rows[kind]}" for kind in watch.KINDS if rows.get(kind) is not None]
 
@@ -121,7 +127,8 @@ class ReviewGrammarCases:
                 for example in fixture["cases"]:
                     with self.subTest(version=version, field=field, time=example["time"]):
                         case = ReviewCase(version, "high")
-                        case.declare(items(watch, "high"))
+                        declared = {"bot-1": "clear(copilot)"} if version >= 9 else {}
+                        case.declare(items(watch, "high", declared))
                         witnesses = {"created_at": case.summary, "updated_at": case.summary,
                                      "submitted_at": case.reviews[0], "completed_at": case.checks[0],
                                      "status": case.statuses[0]}
@@ -147,7 +154,8 @@ class ReviewGrammarCases:
         for version, watch in self.versions():
             if version >= 7:
                 case = ReviewCase(version, "high")
-                case.declare(items(watch, "high"))
+                declared = {"bot-1": "clear(copilot)"} if version >= 9 else {}
+                case.declare(items(watch, "high", declared))
                 case.reviews.insert(0, dict(case.reviews[0], submitted_at=case.pr["merged_at"]))
                 case.check(self, watch)
 
@@ -156,7 +164,8 @@ class ReviewGrammarCases:
             if version < 7:
                 continue
             case = ReviewCase(version, "high")
-            case.declare(items(watch, "high", {"reviewer": "waived"}))
+            declared = {"reviewer": "waived", **({"bot-1": "clear(copilot)"} if version >= 9 else {})}
+            case.declare(items(watch, "high", declared))
             case.statuses.clear()
             case.reviews.clear()
             waiver = case.waiver("reviewer")
@@ -174,7 +183,8 @@ class ReviewGrammarCases:
             if version >= 7:
                 for state in ("success", "failure"):
                     case = ReviewCase(version, "high")
-                    case.declare(items(watch, "high"))
+                    declared = {"bot-1": "clear(copilot)"} if version >= 9 else {}
+                    case.declare(items(watch, "high", declared))
                     case.statuses[0]["state"] = state
                     case.statuses.insert(0, dict(case.statuses[0], created_at=case.pr["merged_at"]))
                     case.check(self, watch, missing=() if state == "success" else ("reviewer",))
@@ -206,7 +216,8 @@ class ReviewGrammarCases:
             for base in (3, 4, 7):
                 with self.subTest(template=version, base=base):
                     case = ReviewCase(base, "high")
-                    case.declare(items(watch, "high"), decision="yes",
+                    declared = {"bot-1": "clear(copilot)"} if version >= 9 else {}
+                    case.declare(items(watch, "high", declared), decision="yes",
                                  title_head=case.head if base >= 5 else case.head[:7])
                     case.statuses.clear()
                     missing = ("reviewer",) if base < 5 else ("reviewer", "security", "merge-summary")
@@ -234,7 +245,9 @@ class ReviewGrammarCases:
                 continue
             for base in (4, 5, 7):
                 case = ReviewCase(base, "high")
-                case.declare(items(watch, "high", {"self-verification": "waived"}), decision="no",
+                declared = {"self-verification": "waived",
+                            **({"bot-1": "clear(copilot)"} if version >= 9 else {})}
+                case.declare(items(watch, "high", declared), decision="no",
                              title_head=case.head if base >= 5 else case.head[:7])
                 author = case.summary["user"]["login"]
                 header, reviews, security = case.summary["body"].splitlines()
@@ -270,7 +283,7 @@ class ReviewGrammarCases:
             self.assertEqual(set(watch.REQUIRED), set(MINIMUM))
             for tier, required in watch.REQUIRED.items():
                 with self.subTest(version=version, tier=tier):
-                    self.assertEqual(required, MINIMUM[tier])
+                    self.assertEqual(required, minimum_for(version, tier))
                     case = ReviewCase(version, tier)
                     rows = items(watch, tier)
                     case.declare(rows)
@@ -298,6 +311,17 @@ class ReviewGrammarCases:
 
     def test_slot_state_and_provider_order(self):
         def slot_verdict(state, provider, order, tier, version):
+            if version >= 9:
+                # Optional bot: a declared completion is verified by its head evidence
+                # whatever its list place; an exhaustion state or a bot waiver is never
+                # a valid v9 declaration.
+                if state in ("clear", "fallback"):
+                    return ()
+                if state in ("unavailable", "no-provider"):
+                    return ("bot-1",)
+                if state == "waived":
+                    return ("bot-1",)
+                self.fail(f"no evidence example for slot state {state}")
             if state == "clear":
                 return () if provider in order[:1] else ("bot-1",)
             if state == "fallback":
@@ -341,12 +365,21 @@ class ReviewGrammarCases:
                                             case.comments.insert(index, waiver)
                                         elif state in ("unavailable", "no-provider"):
                                             status = case.statuses.pop()
-                                            case.check(self, watch, ("bot-1", "reviewer"))
-                                            case.statuses.append(status)
-                                            saved = case.summary["body"]
-                                            case.summary["body"] = saved.replace(", reviewer=clear", "")
-                                            case.check(self, watch, ("bot-1",))
-                                            case.summary["body"] = saved
+                                            if version >= 9:
+                                                case.check(self, watch, ("reviewer",))
+                                                case.statuses.append(status)
+                                                saved = case.summary["body"]
+                                                case.summary["body"] = saved.replace(", reviewer=clear", "")
+                                                case.check(self, watch,
+                                                           ("merge-summary",) if tier in ("medium", "high") else ())
+                                                case.summary["body"] = saved
+                                            else:
+                                                case.check(self, watch, ("bot-1", "reviewer"))
+                                                case.statuses.append(status)
+                                                saved = case.summary["body"]
+                                                case.summary["body"] = saved.replace(", reviewer=clear", "")
+                                                case.check(self, watch, ("bot-1",))
+                                                case.summary["body"] = saved
                                         else:
                                             witnesses = {"codex": (case.comments, codex),
                                                          "copilot": (case.reviews, case.reviews[0])}
@@ -378,7 +411,7 @@ class ReviewGrammarCases:
                                 else:
                                     # The row itself is the writer's attestation. Optional rows may be omitted.
                                     case.declare(items(watch, tier, {kind: None}), decision)
-                                    case.check(self, watch, ("merge-summary",) if kind in MINIMUM[tier] else ())
+                                    case.check(self, watch, ("merge-summary",) if kind in minimum_for(version, tier) else ())
                             elif state == "waived":
                                 self.check_waiver(case, watch, kind, version)
                             else:
@@ -390,7 +423,7 @@ class ReviewGrammarCases:
         good = row["body"]
         self.assertEqual(watch.WAIVER.fullmatch(good).group(1), kind)
         row["user"]["login"] = case.owner.swapcase()
-        eligible = kind in MINIMUM[case.tier] or (case.tier == "high" and kind == "security")
+        eligible = kind in minimum_for(version, case.tier) or (case.tier == "high" and kind == "security")
         case.check(self, watch, () if version < 7 or eligible else (kind,))
         for author in ("HistoricalAgent", "AnotherAccount"):
             row["user"]["login"] = author
@@ -497,7 +530,11 @@ class ReviewGrammarCases:
             case.declare(items(watch, "medium"))
             case.check(self, watch)
             case.change["files"][0]["filename"] = "AGENTS.md"
-            case.check(self, watch, ("merge-summary",))
+            if version >= 9:
+                # No companion rule: the declared, satisfied Reviewer is the whole requirement.
+                case.check(self, watch)
+            else:
+                case.check(self, watch, ("merge-summary",))
             case.declare(items(watch, "medium", {"reviewer": "clear"}))
             case.check(self, watch)
             case.statuses.clear()
@@ -543,7 +580,8 @@ class ReviewGrammarCases:
             case = ReviewCase(version, "medium")
             case.declare(items(watch, "medium", {"bot-1": "no-provider(none)", "reviewer": "clear"}))
             case.order(())
-            case.check(self, watch)
+            # From version 9 the retired substitution state is a missing bot, not a fill.
+            case.check(self, watch, ("bot-1",) if version >= 9 else ())
             case.order(None)
             case.check(self, watch, problems=("#54 policy: historical record omits review_bots",))
 
@@ -564,7 +602,7 @@ class ReviewGrammarCases:
                                 valid = provider is None
                             else:
                                 allowed = {"clear": set(watch.PROVIDERS),
-                                           "fallback": set() if tier == "low" else set(watch.PROVIDERS),
+                                           "fallback": set() if tier == "low" and version < 9 else set(watch.PROVIDERS),
                                            "waived": {*watch.PROVIDERS, "none"}, "unavailable": set(watch.PROVIDERS),
                                            "no-provider": {"none"}}
                                 self.assertIn(state, allowed)

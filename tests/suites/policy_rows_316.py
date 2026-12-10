@@ -2,6 +2,7 @@
 
 from policy_rows_on_demand import moved_from_version_seven
 from policy_rows_v7 import from_version_seven
+from policy_rows_v9 import V9_ROW_30, from_version_nine
 from policy_text import Clause, PolicyRow, Section
 
 START = Section("AGENTS.md", "## How to start")
@@ -162,7 +163,7 @@ ROWS = (
         ),
     ),
     # R121-122 B165-166 V51-52 V98-100 F56-57
-    moved_from_version_seven(PolicyRow(
+    from_version_nine(moved_from_version_seven(PolicyRow(
         "30",
         home=(Clause(BOTS, "No bot left at high.** Escalate to habit, who waits or waives the slot (Waivers). "
                            "The Reviewer's review proceeds either way."),),
@@ -178,7 +179,7 @@ ROWS = (
                       "unavailable or the list started empty. A Reviewer session substitutes only when one of these conditions holds.",
             ),)),
         ),
-    )),
+    )), V9_ROW_30),
     # R262-266 R32 V57-59 R332-337 M55-63 R353-358 F83-85
     from_version_seven(PolicyRow(
         "32",

@@ -10,7 +10,7 @@ Applies to PR delivery.
   | PR state | Action |
   | --- | --- |
   | Closed without merge / unrelated / mismatch | Report discrepancy and stop. |
-  | Open | Check current head for findings lacking required Builder answer (Nits included even if `Reviewer` status is `success`). If missing, answer (`review.md`, Answering findings; repair push triggers `review.md`, Rounds); if all answered on head, resume merge wait where supported without replying again. |
+  | Open | Check current head for open Important findings lacking a required Builder answer; Nits need none. If missing, answer (`review.md`, Answering findings; repair push triggers `review.md`, Rounds); if all answered on head, resume merge wait where supported without replying again. |
   | Merged | Confirm habit merged into intended default branch, the full PR head SHA at merge matches pinned reviewed head, GitHub names squash commit; only then begin verification without another habit message. |
   | Wait unsupported / interrupted / inconclusive | State pending evidence, keep worktree, stop. habit may say `“继续”` in original Builder chat to resume (repeat same GitHub checks, open-PR check included). Other sessions leave chat/worktree alone; never ask habit back solely for cleanup. |
 

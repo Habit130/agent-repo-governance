@@ -120,7 +120,8 @@ class VersionSixConsolidatedDeclarations(RecordedMerge):
         reviewer, = self.statuses
         for slot, lacks_summary in (
             ("bot-1=clear(copilot)", ()),
-            (None, ("merge-summary",)),
+            # From version 9 the bot row is optional, so omitting it needs no merge-summary miss.
+            (None, () if self.VERSION >= 9 else ("merge-summary",)),
         ):
             reviews = ("reviewer=clear",) if slot is None else (slot, "reviewer=clear")
             self.declare("medium", *reviews)
@@ -142,7 +143,9 @@ class VersionSixConsolidatedDeclarations(RecordedMerge):
             with self.subTest(head=sha, status=status):
                 marker = {"code_review": {"commit_sha": sha, "status": status}}
                 completion["body"] = f"<!-- codex-review-state:v1 {json.dumps(marker)} -->"
-                self.replay(missing=missing)
+                # From version 9 this declaration omits the required reviewer row.
+                expected = missing + (("merge-summary",) if self.VERSION >= 9 else ())
+                self.replay(missing=expected)
 
 
 DraftConsolidatedDeclarations = draft_counterparts.draft_class(
@@ -158,8 +161,9 @@ class WaiverEligibilityMatrix:
                 self.check_waiver_eligibility_matrix(version, watch)
 
     def check_waiver_eligibility_matrix(self, version, watch):
-        # The fixture records the eligibility agreed in #361.
-        eligible = case_file("v7/waiver-eligibility.json")["eligible"]
+        # The fixture records the eligibility agreed in #361; version 9 records its own.
+        eligible = case_file("v9/waiver-eligibility.json" if version >= 9
+                               else "v7/waiver-eligibility.json")["eligible"]
         for tier, kind in product(watch.REQUIRED, watch.KINDS):
             decisions = ("no", "yes") if tier == "high" else (None,)
             for decision in decisions:
@@ -167,6 +171,8 @@ class WaiverEligibilityMatrix:
                     case = ReviewCase(version, tier)
                     overrides = {"security": "clear"} if decision == "yes" else {}
                     overrides[kind] = "waived(copilot)" if kind == "bot-1" else "waived"
+                    if version >= 9 and tier == "medium" and kind != "reviewer":
+                        overrides["reviewer"] = "clear"
                     case.declare(items(watch, tier, overrides), decision)
                     case.waiver(kind)
                     policy = "high-with-security" if decision == "yes" else tier

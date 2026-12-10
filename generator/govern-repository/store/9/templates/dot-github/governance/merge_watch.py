@@ -28,7 +28,7 @@ time or retry budget runs out. For each pushed commit:
     digits. Known v1–v4 bases use the first seven, including a v4-to-v5 Upgrade.
     From v5, a missing required declaration yields `merge-summary`; see `parse_reviews` for
     incomplete lines and `_declared_missing` for the declarations they still carry;
-  - **a bot slot** is filled by a completed review on the head from a provider enabled in the
+  - **a bot slot** (versions 4 to 8) is filled by a completed review on the head from a provider enabled in the
     record at the merge's base, the commit before the squash commit. A PR can't lower its own
     requirements by changing that list. When GitHub answers that the base holds no record at
     all, as at an Initialize, the record the merge adds names the providers instead: there is
@@ -47,20 +47,27 @@ time or retry budget runs out. For each pushed commit:
     Sessions verify actual requests and unavailability evidence. From v5 a declared
     `unavailable` or `no-provider` slot needs that medium substitution even with a slot
     waiver. With a known bot policy, either state at low or high records a missing bot.
-    For an unused low slot, see `docs/agents/merge-summary.md`, On the PR.
+    From version 9, review bots are optional and no tier requires a bot slot: a declared
+    optional bot entry still needs its named provider's completed review on the head,
+    whatever that provider's place in the enabled list. An `unavailable` or `no-provider` declaration is not
+    a valid version 9 declaration and records a missing bot; neither state substitutes for
+    the required Reviewer. For an unused low slot, see `docs/agents/merge-summary.md`, On the PR.
     `PROVIDERS` holds one reader per provider.
     Only enabled providers are read or reported.
   - **`reviewer`**: the agent account's newest `Reviewer` status on the head is `success`.
     From v5, on a medium merge changing fixed content or either instruction file,
     if Copilot alone completed an enabled bot review, require that status and a matching
-    `reviewer=clear` entry. An owner waiver cannot supply either witness;
+    `reviewer=clear` entry. An owner waiver cannot supply either witness. From version 9
+    that companion rule no longer applies: `reviewer` is required at medium and high, met by
+    the status or by an eligible exact-head owner waiver;
   - **`self-verification`** and **`security`**: the writer attests to completion. At high,
     summaries from v5 give the writer's security applicability decision on the third line.
     An applicable review needs a `security` declaration;
   - **a waiver** requires the repository owner's PR comment for one required item on
     the exact head, in the fixed form `WAIVER` reads. From v5, only a `waived` declaration
     can use it. A named bot must be enabled. From v7, the waiver also needs tier
-    eligibility under `docs/agents/review.md`, Waivers. V5 and v6 bases keep their
+    eligibility under `docs/agents/review.md`, Waivers. From version 9, `bot-1` is not an
+    eligible waiver item and `reviewer` is eligible at medium and high. V5 and v6 bases keep their
     published rule that `security=waived` at high with `Security review applies: no`
     records a missing security review.
     An omitted required row still yields `merge-summary` even when a waiver covers
@@ -151,11 +158,23 @@ SUMMARY_REVIEWS = "Required reviews: "
 KINDS = ("self-verification", "bot-1", "reviewer", "security")
 BOT_SLOTS = ("bot-1",)
 MERGE_SUMMARY = "merge-summary"
-REQUIRED = {
+HISTORICAL_REQUIRED = {
     "low": ("self-verification",),
     "medium": ("self-verification", "bot-1"),
     "high": ("self-verification", "bot-1", "reviewer"),
 }
+# From version 9, review bots are optional: the independent Reviewer is required from medium.
+REQUIRED = {
+    "low": ("self-verification",),
+    "medium": ("self-verification", "reviewer"),
+    "high": ("self-verification", "reviewer"),
+}
+OPTIONAL_BOTS_VERSION = 9
+
+
+def required_for(version, tier):
+    """The required reviews under the merge base's own version."""
+    return HISTORICAL_REQUIRED[tier] if version < OPTIONAL_BOTS_VERSION else REQUIRED[tier]
 # A bot slot's state names its provider; `none` only when no enabled provider is left.
 SLOT_STATES = {"clear": "provider", "fallback": "provider", "unavailable": "provider",
                "waived": "provider or none", "no-provider": "none"}
@@ -957,14 +976,15 @@ def _copilot(pull, *, presence_only=False):
 PROVIDERS = {"codex": _codex, "copilot": _copilot}
 
 
-def parse_reviews(line, tier, *, require_minimum=True):
+def parse_reviews(line, tier, *, require_minimum=True, version=None):
     """The `Required reviews:` line as {kind: (state, provider or None)}, or None when it doesn't read.
 
     It reads when every item is `<kind>=<state>`, a bot slot's state with its provider in
     parentheses, the kinds in their order and none twice, and it lists every kind the tier
     requires. V5 also reads individual declarations when a required kind is omitted.
     A provider is one `PROVIDERS` holds, or `none` where the state allows it, and
-    `fallback` stands in `bot-1` at medium and high.
+    `fallback` stands in `bot-1` at medium and high, and declares an optional bot at any tier from version 9. The tier's minimum is the one its
+    version requires: version 9 needs no bot entry, earlier versions need `bot-1` from medium.
     """
     if not line.startswith(SUMMARY_REVIEWS):
         return None
@@ -982,13 +1002,14 @@ def parse_reviews(line, tier, *, require_minimum=True):
                 return None
             if provider != NO_PROVIDER and (provider not in PROVIDERS or "provider" not in allowed):
                 return None
-            if state == "fallback" and tier not in ("medium", "high"):
+            if state == "fallback" and tier not in ("medium", "high") and (MODEL_VERSION if version is None else version) < OPTIONAL_BOTS_VERSION:
                 return None
         elif state not in OTHER_STATES or provider is not None:
             return None
         states[kind] = (state, provider)
         order.append(KINDS.index(kind))
-    if order != sorted(order) or (require_minimum and any(kind not in states for kind in REQUIRED[tier])):
+    minimum = required_for(MODEL_VERSION if version is None else version, tier)
+    if order != sorted(order) or (require_minimum and any(kind not in states for kind in minimum)):
         return None
     return states
 
@@ -1024,7 +1045,7 @@ def _summary_lines(pull, agent_account, tier, version):
 def _summary_reviews(lines, tier, version):
     if lines is UNKNOWN:
         return UNKNOWN
-    return parse_reviews(lines[1], tier, require_minimum=version == 4) if lines and len(lines) > 1 else None
+    return parse_reviews(lines[1], tier, require_minimum=version == 4, version=version) if lines and len(lines) > 1 else None
 
 
 def waived(pull, owner):
@@ -1059,9 +1080,22 @@ def earlier_version_missing(pull, agent_account, owner, tier, version, lines):
     return missing
 
 
-def _bot_slot(pull, summary, bots, tier, agent):
+def _bot_slot(pull, summary, bots, tier, agent, version=None):
+    if version is None:
+        version = MODEL_VERSION
     if bots is None:
         return UNKNOWN
+    if version >= OPTIONAL_BOTS_VERSION:
+        # Optional at version 9: only a declared completion is a valid bot entry, verified
+        # by that provider's completion on the head whatever its place in the enabled
+        # list. An exhaustion or waiver declaration records a missing bot and never fills
+        # the separately required Reviewer.
+        if not isinstance(summary, dict) or "bot-1" not in summary:
+            return True
+        state, provider = summary["bot-1"]
+        if state in ("clear", "fallback"):
+            return PROVIDERS[provider](pull)
+        return False
     if summary is None or summary is UNKNOWN or "bot-1" not in summary:
         completed = any_evidence(PROVIDERS[bot](pull) for bot in bots)
         if summary is not UNKNOWN:
@@ -1081,8 +1115,10 @@ def _bot_slot(pull, summary, bots, tier, agent):
             and summary.get("reviewer") == ("clear", None) and pull.at_merge("reviewer_status", agent))
 
 
-def _waiver_eligible(tier, kind, security_applies):
-    return kind in REQUIRED[tier] or (tier == "high" and kind == "security" and security_applies)
+def _waiver_eligible(tier, kind, security_applies, *, version=None):
+    if version is None:
+        version = MODEL_VERSION
+    return kind in required_for(version, tier) or (tier == "high" and kind == "security" and security_applies)
 
 
 def _declared_missing(pull, summary, bots, tier, agent, waivers, version, security_applies):
@@ -1091,12 +1127,12 @@ def _declared_missing(pull, summary, bots, tier, agent, waivers, version, securi
     for kind, (state, provider) in summary.items():
         if state == "waived":
             evidence = waivers[kind]
-            if version >= 7 and not _waiver_eligible(tier, kind, security_applies):
+            if version >= 7 and not _waiver_eligible(tier, kind, security_applies, version=version):
                 evidence = False
             if kind == "bot-1" and provider != NO_PROVIDER and bots is not None and provider not in bots:
                 evidence = False
         elif kind == "bot-1":
-            evidence = _bot_slot(pull, summary, bots, tier, agent)
+            evidence = _bot_slot(pull, summary, bots, tier, agent, version)
         elif kind == "reviewer":
             evidence = pull.at_merge("reviewer_status", agent)
         else:
@@ -1156,7 +1192,7 @@ def missing_reviews(pull, agent_account, owner, tier, bots, version, lines):
     """Establish ordinary misses first and defer any additional companion reads."""
     summary = _summary_reviews(lines, tier, version)
     waivers = waived(pull, owner)
-    minimum = REQUIRED[tier]
+    minimum = required_for(version, tier)
     missing = set()
     if version >= 5 and isinstance(summary, dict):
         decision = _security_decision(lines)
@@ -1177,14 +1213,15 @@ def missing_reviews(pull, agent_account, owner, tier, bots, version, lines):
     elif summary is None:
         missing.add(MERGE_SUMMARY)
     if "bot-1" in minimum and waivers["bot-1"] is not True:
-        slot = _bot_slot(pull, summary, bots, tier, agent_account)
+        slot = _bot_slot(pull, summary, bots, tier, agent_account, version)
         if pull.required(any_evidence((slot, waivers["bot-1"])), "bot-1") is False:
             missing.add("bot-1")
     if "reviewer" in minimum and waivers["reviewer"] is not True:
         status = pull.at_merge("reviewer_status", agent_account)
         if pull.required(any_evidence((status, waivers["reviewer"])), "reviewer") is False:
             missing.add("reviewer")
-    companion = _companion_missing(pull, bots, summary, agent_account, version) if version >= 5 and tier == "medium" else ()
+    companion = (_companion_missing(pull, bots, summary, agent_account, version)
+                 if 5 <= version < OPTIONAL_BOTS_VERSION and tier == "medium" else ())
     return missing, companion
 
 

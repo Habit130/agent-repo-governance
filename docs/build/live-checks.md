@@ -40,6 +40,15 @@ planted high-risk miss must name the probe's head, its declared tier and the mis
 token's read of the merge-time PR description. An `INCOMPLETE` line identifies
 the evidence the workflow could not establish and appears in the probe result.
 
+For **version 9**, prepare the botless `merge-watch-v9-high`, `merge-watch-v9-medium`
+and `merge-watch-v9-miss` probes in the public sandbox (`--version 9`). No bot runs:
+the clean probes post a successful `Reviewer` status and a summary listing only
+`self-verification` and `reviewer` (the high probe also records
+`Security review applies: no`), and habit merges each with its printed pinned
+command. The planted miss is a medium merge with no `Reviewer` status and a summary
+omitting `reviewer`; its push run must report exactly one `missing-review` record
+lacking `reviewer, merge-summary`.
+
 - **GitHub's facts it relies on**, from github/docs at `6cbe641`, read 2026-10-30:
   - `on.workflow_run.workflows` takes the patterns of the workflow syntax's Filter pattern
     cheat sheet ("You can use special characters in path, branch, tag, and workflow name

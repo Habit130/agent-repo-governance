@@ -11,7 +11,8 @@ Judge the change independently of its author and ticket. The PR body's `Risk: <t
 | Decision | Action |
 | --- | --- |
 | Raise | Self-verification subagent, bot tier challenge or Reviewer may raise. Builder updates the line. Reviews at the lower tier do not count. |
-| Reject a bot's Important at low or medium | Builder first raises the PR to high. |
+| Reject an optional bot's Important at low | Builder first raises the PR to medium, bringing in an independent Reviewer. |
+| Reject an optional bot's Important at medium or high | The tier's Reviewer adjudicates the rejection; no tier raise is needed. |
 | Lower | Only habit lowers a tier, in a PR comment. Builder updates the line and links that comment in the reason. Apply the floors and confirmed-revert rules in the [gate contract](../../.github/governance/gate.py), steps 3–4. |
 | Pure Upgrade | Exact comparison reports no differences and the record's confirmed part matches the default branch. |
 
@@ -20,11 +21,10 @@ Judge the change independently of its author and ticket. The PR body's `Risk: <t
 | Review | Low | Medium | High |
 | --- | --- | --- | --- |
 | Self-verification | Yes | Yes | Yes |
-| Bot slot | — | `bot-1` | `bot-1` |
-| Reviewer | — | Reviewer substitute for the bot slot or Reviewer required alongside the bot, same vendor allowed under [Review bots](review-bots.md) | Required. Use a vendor different from every pushing Builder's, per Session marks. |
+| Reviewer | — | Required; same vendor as Builder allowed. | Required. Use a vendor different from every pushing Builder's, per Session marks. |
 | Security review | — | — | See [Security review](#security-review) |
 
-- Every review run on the head binds. A Reviewer substitute may fill the bot slot only at medium. An unmet required review blocks merge unless habit waives it for this head under [Waivers](#waivers). For the summary writer, see [Merge summary](#merge-summary).
+- Every review run on the head binds, including an optional review bot's when one runs. An unmet required review blocks merge unless habit waives it for this head under [Waivers](#waivers). For the summary writer, see [Merge summary](#merge-summary).
 - Before merge require green required checks, a Merge summary naming the head, the [evidence comment](builder.md#evidence-comment) on that head, the `Risk:` line, no open Important from any review on the head, and the rerun history check below.
 - At high give plain before-and-after evidence. Rehearse each one-way door on a copy, attach the result and perform its recovery once. For answers required on this head, apply [Checks first](merge-summary.md#checks-first), item 2. Keep only the high part in the PR. After merge get habit's go-ahead for each one-way-door step ([After merge](after-merge.md)).
 
@@ -54,7 +54,7 @@ Explicitly start separate subagents for self-verification and security review wi
 
 ## Review state
 
-Assign one state per review per head: clear (completed with no open Important finding), flagged (an Important finding is open), waived or unavailable. A slot may use a fallback or have no enabled provider. Never count an older head.
+Assign one state per review per head: clear (completed with no open Important finding), flagged (an Important finding is open), waived or unavailable. Never count an older head.
 
 ## Waivers
 
@@ -63,8 +63,7 @@ Only habit may waive one named required item on one PR at one head.
 | Item | Eligible |
 | --- | --- |
 | `self-verification` | Every tier. |
-| `bot-1` | Medium and high. If habit waives an exhausted medium slot, name `bot-1`. |
-| `reviewer` | High only. Keep the Reviewer on fixed content or instruction files when Copilot is the head's only completed bot. |
+| `reviewer` | Medium and high. |
 | `security` | High with `Security review applies: yes`. |
 | `verification "<the row's text>"` | A required row of the repository's verification table. |
 
@@ -78,7 +77,7 @@ Only habit may waive one named required item on one PR at one head.
 - Never waive required status checks, the `Risk:` line, evidence comment or Merge summary. For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](merge-summary.md#the-merge-handoff) for habit's command.
 - **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read [Merge summary](merge-summary.md), run its checks and give the merge handoff.
 - No different vendor at high: proceed only with habit's eligible `reviewer` waiver on this head. A same-vendor review still binds but cannot satisfy the requirement. Declare `reviewer=waived`. Say in the report's evidence if a review ran on a Builder vendor or if none ran.
-- The summary writer checks the [Copilot condition](review-bots.md#copilot-code-review) on Reviewer waivers and the author, head and item of a verification waiver.
+- The summary writer checks the author, head and item of a verification waiver.
 
 ## Exceptions
 
@@ -91,13 +90,13 @@ Classify findings and decide blocking under [Findings](../../AGENTS.md#findings)
 | Finding | Action |
 | --- | --- |
 | Important | Fix and reply "Fixed in `<sha>`", or reject with "Not fixing:" and a command plus output or a concrete fact. Resolve the thread. Before rejecting a bot's Important finding, apply [The tier](#the-tier). Reviewer judges each rejection and reopens any it disputes. At Initialize, see [Initialize](#initialize). |
-| Nit | Optional at low and medium. At high answer each. |
+| Nit | Optional at every tier. Nits never block merge or hold the Merge summary. |
 | Pre-existing | Group Important-severity findings in one `needs-triage` issue per PR. Link it from the Merge summary. |
 
 ## Rounds
 
 - One round comprises every required review on one head plus Builder's response. Self-verification runs before opening the PR and outside every round. From round 2 apply `AGENTS.md`, From round 2.
-- On every new head, including a sync, Builder runs self-verification before pushing the committed head (`builder.md`, step 6), handles findings and updates evidence after pushing. Get the applicable bot-slot review under [Review bots](review-bots.md) and a Reviewer pass over the change at high or if a Reviewer ran at medium.
+- On every new head, including a sync, Builder runs self-verification before pushing the committed head (`builder.md`, step 6), handles findings and updates evidence after pushing. Get the required Reviewer pass at medium and high; an optional bot review, when habit requests one under [Review bots](review-bots.md), binds like any review on the head.
 - After three rounds with an Important still open, Builder escalates. Offer a changed approach, split, more rounds or drop.
 
 ## Security review
@@ -128,4 +127,4 @@ A failing or missing comparison keeps the other rules.
 
 ## Merge summary
 
-After the last clear review, Builder writes at low and medium unless a Reviewer ran at medium. That Reviewer writes it. At high, Reviewer writes the high-risk report unless habit waived that Reviewer, in which case Builder writes it. Before writing, read [Merge summary](merge-summary.md).
+After the last clear review, Builder writes at low. At medium and high, Reviewer writes it unless habit waived that Reviewer, in which case Builder writes it. Before writing, read [Merge summary](merge-summary.md).
