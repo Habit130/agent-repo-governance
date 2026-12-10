@@ -122,10 +122,10 @@ class Rendering(RenderCase):
         shutil.copytree(support.REAL_STORE, root)
         code, facts = support.govern(["store", "--store", root])
         self.assertEqual((code, facts["versions"], facts["released"], facts["installed_version"]),
-                         (0, list(range(1, 10)), list(range(1, 9)), 8))
+                         (0, list(range(1, 11)), list(range(1, 10)), 9))
         before_store = snapshot_tree(root)
         with_bots = dict(TALLY_CONFIRMED, review_bots=["codex", "copilot"])
-        for version in range(1, 9):
+        for version in range(1, 10):
             dest = self.path("released-%d" % version)
             code, facts = self.render(root, dest, confirmed=with_bots if version >= 3 else TALLY_CONFIRMED,
                                       extra=["--version", str(version)])
@@ -134,29 +134,29 @@ class Rendering(RenderCase):
                                          "--version", str(version)] + VALUES)
             self.assertEqual((code, facts["version"], facts["differences"]), (0, version, []), facts)
             code, facts = support.govern(["compare", "--store", root, "--worktree", dest] + VALUES)
-            self.assertEqual((code, facts["version"]), (0 if version == 8 else 1, 8), facts)
-            self.assertEqual(bool(facts["differences"]), version != 8)
+            self.assertEqual((code, facts["version"]), (0 if version == 9 else 1, 9), facts)
+            self.assertEqual(bool(facts["differences"]), version != 9)
 
         dest = self.path("draft")
         support.write_tree(dest, {"keep.txt": "repository-owned\n"})
         before = snapshot_tree(dest)
         for command, option in (("render", "--dest"), ("compare", "--worktree")):
-            code, facts = support.govern([command, "--store", root, option, dest, "--version", "9"] + VALUES)
+            code, facts = support.govern([command, "--store", root, option, dest, "--version", "10"] + VALUES)
             self.assertEqual(code, 2, facts)
             self.assertIn("unreleased", facts["error"])
             self.assertEqual(snapshot_tree(dest), before)
-        code, facts = self.render(root, dest, confirmed=with_bots, extra=["--version", "9", "--allow-unreleased"])
-        self.assertEqual((code, facts["version"]), (0, 9), facts)
+        code, facts = self.render(root, dest, confirmed=with_bots, extra=["--version", "10", "--allow-unreleased"])
+        self.assertEqual((code, facts["version"]), (0, 10), facts)
         code, facts = support.govern(["compare", "--store", root, "--worktree", dest,
-                                     "--version", "9", "--allow-unreleased"] + VALUES)
-        self.assertEqual((code, facts["version"], facts["differences"]), (0, 9, []), facts)
+                                     "--version", "10", "--allow-unreleased"] + VALUES)
+        self.assertEqual((code, facts["version"], facts["differences"]), (0, 10, []), facts)
         before = snapshot_tree(dest)
         for command, option in (("render", "--dest"), ("compare", "--worktree")):
-            code, facts = support.govern([command, "--store", root, option, dest, "--version", "9"] + VALUES)
+            code, facts = support.govern([command, "--store", root, option, dest, "--version", "10"] + VALUES)
             self.assertEqual(code, 2, facts)
             self.assertEqual(snapshot_tree(dest), before)
         code, facts = self.render(root, self.path("ordinary"), confirmed=with_bots)
-        self.assertEqual((code, facts["version"]), (0, 8), facts)
+        self.assertEqual((code, facts["version"]), (0, 9), facts)
         self.assertEqual(snapshot_tree(root), before_store)
 
     def test_invalid_names_and_token_values_refuse_both_clis_without_writes(self):
