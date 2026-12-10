@@ -395,7 +395,7 @@ SLIMMED_BY_SECTION = {
 HIGH_ANSWERS_V9 = (
     "2. At high, match every open Important finding on the reviewed head to the Builder's actual GitHub "
     "answer. A status, resolved thread or report mention cannot answer one. Hold the report and pinned "
-    "command for any missing Important answer. [Wait as the harness permits](../../AGENTS.md#how-to-start), "
+    "command for any missing Important answer. [Wait for the Builder](reviewer.md#waiting-for-the-builder), "
     "then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). "
     "Nits are advisory: they never hold the report or pinned command, and a reasoned same-head answer can "
     "settle one without a push. When all Important answers and other merge requirements pass, publish and "

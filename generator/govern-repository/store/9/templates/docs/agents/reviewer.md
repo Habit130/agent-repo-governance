@@ -41,7 +41,7 @@ Post only Reviewer's own findings (`AGENTS.md`, Hard limits and Voices).
 
 ## Waiting for the Builder
 
-After a `failure` status at medium or high, print one terminal line saying you wait for the Builder (no final handoff, nothing asked of habit) and arm `wait-on-pr` `role --direction builder` (`AGENTS.md`, How to start). On wake, reread the PR. For a new head or a same-head answer, refresh the kept worktree (`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 in that worktree, reviewing under `AGENTS.md`, From round 2. Post a new Comment review and `Reviewer` status on that head. At the round cap, stop waiting and follow Escalations.
+Below the round cap, after a `failure` status at medium or high, print one terminal line saying you wait for the Builder (no final handoff, nothing asked of habit) and arm `wait-on-pr` `role --direction builder` (`AGENTS.md`, How to start). On wake, reread the PR. For a new head or a same-head answer, refresh the kept worktree (`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 in that worktree, reviewing under `AGENTS.md`, From round 2. Post a new Comment review and `Reviewer` status on that head. At the cap, follow Escalations instead.
 
 ## Escalations
 

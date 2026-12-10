@@ -180,7 +180,7 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         waiting = flat(Section("docs/agents/builder.md", "## Syncing and waiting").read(builder))
         self.assertIn("**Round handoff**: after the Reviewer handoff and each Reviewer round, write in this order: push any repair, "
                       "reply to and resolve threads, update the evidence comment last (same-head rebuttals too), "
-                      "then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start).", waiting)
+                      "then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start); at the round cap escalate instead.", waiting)
         # The documented first line, filled in, is what wakes a Reviewer waiting for the Builder.
         opening = re.search(r"first line `([^`]+)`", evidence).group(1)
         helper = self.helper()
@@ -230,14 +230,14 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
                       "merge handoff, or after an escalation that ends the session.", steps)
         waiting = flat(Section("docs/agents/reviewer.md", "## Waiting for the Builder").read(reviewer))
         for clause in (
-            "After a `failure` status at medium or high, print one terminal line saying you wait for the Builder "
+            "Below the round cap, after a `failure` status at medium or high, print one terminal line saying you wait for the Builder "
             "(no final handoff, nothing asked of habit) and arm `wait-on-pr` `role --direction builder` "
             "(`AGENTS.md`, How to start).",
             "On wake, reread the PR. For a new head or a same-head answer, refresh the kept worktree "
             "(`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 in that worktree, "
             "reviewing under `AGENTS.md`, From round 2.",
             "Post a new Comment review and `Reviewer` status on that head.",
-            "At the round cap, stop waiting and follow Escalations.",
+            "At the cap, follow Escalations instead.",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, waiting)
