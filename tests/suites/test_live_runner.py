@@ -22,6 +22,7 @@ import time
 import unittest
 from unittest import mock
 
+import draft_counterparts
 import machine_support as ms
 import owner_support as ow
 import support
@@ -2054,6 +2055,8 @@ class MergeWatchV9Registration(unittest.TestCase):
 
 
 class MergeWatchV9Probes(support.TempDirCase):
+    VERSION = 9
+
     def setUp(self):
         support.TempDirCase.setUp(self)
         self.sandbox = MergeWatchV3Sandbox(tempfile.mkdtemp(prefix="check-", dir=self.tmp))
@@ -2145,15 +2148,20 @@ class MergeWatchV9Probes(support.TempDirCase):
     def test_the_real_version_9_audit_judges_the_probe_facts(self):
         import test_merge_watch as watch_tests
         from merge_watch_states import ReviewCase
-        watch = watch_tests._load_watch(9)
+        watch = watch_tests._load_watch(self.VERSION)
         for spec in v9_probes.SPECS:
             with self.subTest(probe=spec.name):
-                case = ReviewCase(9, spec.tier)
+                case = ReviewCase(self.VERSION, spec.tier)
                 case.declare(spec.summary.split(", "), decision="no")
                 if not spec.reviewer:
                     case.statuses.clear()
                 missing = tuple(spec.lacks.split(", ")) if spec.lacks else ()
                 case.check(self, watch, missing)
+
+
+DraftMergeWatchV9Probes = draft_counterparts.draft_class(
+    MergeWatchV9Probes, name="DraftMergeWatchV9Probes",
+    methods=["test_the_real_version_9_audit_judges_the_probe_facts"])
 
 
 class MergeWatchCommands(support.TempDirCase):
@@ -2587,8 +2595,10 @@ class EndToEndCommands(support.TempDirCase):
         self.assertIn("--head", created[0]["args"])
         self.assertEqual(created[0]["args"][created[0]["args"].index("--head") + 1], name)
         self.assertIn("\nRisk: high — ", created[0]["body"])
-        self.assertIn("so that version 8's end-to-end run starts an Initialize", created[0]["body"])
-        self.assertIn("Version 8's cut uses one review bot slot. habit confirms the enabled list during Initialize.", out)
+        self.assertIn("so that version 9's end-to-end run starts an Initialize", created[0]["body"])
+        self.assertIn("Version 9's cut requires no review bot", out)
+        self.assertIn("supported bots are optional extras", out)
+        self.assertNotIn("one review bot slot", out)
         self.assertNotIn("whose review bots are", out)
         self.assertNotIn("Bugbot", out + created[0]["body"])
         self.assertIn("ghm pr merge 31 --repo %s --admin --squash --match-head-commit %s" % (PUBLIC, head), out)
@@ -2649,11 +2659,13 @@ class EndToEndCommands(support.TempDirCase):
         self.assertEqual(support.git(state["checkout"], "remote", "get-url", "origin").strip(), self.remote)
         self.assertIn(live.start_command(state["checkout"], state["plugin"]), out)
         self.assertIn("Type /cut:govern-repository, never the bare /govern-repository", out)
-        self.assertEqual((state["version"], state["review_bots"]), (8, ["codex", "copilot"]))
-        self.assertIn("the run is version 8's Initialize", out)
-        self.assertIn("one completed review bot slot on the head", out)
-        self.assertIn("request the first bot in the order you confirmed", out)
-        self.assertIn("try the next enabled bot only if the Builder says the current bot is unavailable", out)
+        self.assertEqual((state["version"], state["review_bots"]), (9, ["codex", "copilot"]))
+        self.assertIn("the run is version 9's Initialize", out)
+        self.assertIn("no review bot is required on the head", out)
+        self.assertIn("from version 9 they are optional extras", out)
+        self.assertIn("request one only if you enabled it during Initialize and the Builder asks for it", out)
+        self.assertNotIn("one completed review bot slot on the head", out)
+        self.assertNotIn("request the first bot in the order you confirmed", out)
         self.assertIn("a Reviewer whose model vendor differs from every Builder session that pushed to the PR", out)
         self.assertNotIn("a Codex review bot request", out)
         self.assertNotIn("a Copilot request", out)
@@ -2719,7 +2731,7 @@ class EndToEndCommands(support.TempDirCase):
     def test_the_cut_reads_the_highest_released_version_and_its_review_bots(self):
         store = self.path("store")
         shutil.copytree(support.REAL_STORE, store)
-        self.assertEqual(live.cut_of(store), (8, ["codex", "copilot"]))
+        self.assertEqual(live.cut_of(store), (9, ["codex", "copilot"]))
         self.assertEqual(live.review_bot_names(["copilot"]), "Copilot code review")
         os.remove(os.path.join(store, "3", "change-note.md"))
         for version in os.listdir(store):

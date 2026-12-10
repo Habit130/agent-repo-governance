@@ -33,7 +33,7 @@ and v5 follow-on in the offline `merge-watch` suite check the transition under t
 On incomplete evidence the workflow prints `INCOMPLETE`, posts independently supported
 miss records and exits 1.
 
-For **version 6 and later**, prepare the same three public-sandbox probes with the version
+For **version 6 through 8**, prepare the same three public-sandbox probes with the version
 under test (for the v8 cut, `--version 8`). The
 planted high-risk miss must name the probe's head, its declared tier and the missing
 `reviewer, merge-summary` in the squash commit's push run. This exercises the workflow

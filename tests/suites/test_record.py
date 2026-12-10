@@ -9,6 +9,7 @@ import json
 import os
 import unittest
 
+import draft_counterparts
 import materialized
 import support
 from govlib import GovernError, record, store
@@ -149,6 +150,8 @@ if __name__ == "__main__":
 class VersionThreeReviewBots(support.TempDirCase):
     """#148: from version 3 the confirmed values hold the enabled review bots, in preference order."""
 
+    VERSION = 9
+
     def render(self, version, confirmed):
         dest = self.path("out-%d" % len(os.listdir(self.tmp)))
         values = self.path("confirmed-%d.json" % len(os.listdir(self.tmp)))
@@ -184,17 +187,17 @@ class VersionThreeReviewBots(support.TempDirCase):
     def test_version_nine_renders_zero_one_and_more_enabled_bots_and_the_gate_reads_each(self):
         import parsers
 
-        gate = parsers.load_gate(9)
+        gate = parsers.load_gate(self.VERSION)
         for bots in ([], ["codex"], ["copilot"], ["codex", "copilot"], ["copilot", "codex"]):
             with self.subTest(bots=bots):
                 confirmed = dict(TALLY, review_bots=bots)
-                code, facts, dest = self.render(9, confirmed)
+                code, facts, dest = self.render(self.VERSION, confirmed)
                 self.assertEqual(code, 0, facts)
                 with open(os.path.join(dest, *RECORD.split("/")), "rb") as handle:
                     data = handle.read()
                 self.assertEqual(record.parse(data)["confirmed"], confirmed)
                 self.assertEqual(gate.parse_record(data)["confirmed"], confirmed)
-                self.compare_clean(dest, 9)
+                self.compare_clean(dest, self.VERSION)
 
     def test_upgrade_and_repair_from_versions_four_to_eight_keep_populated_and_empty_bot_lists_at_nine(self):
         for old in (4, 5, 6, 7, 8):
@@ -245,3 +248,8 @@ class VersionThreeReviewBots(support.TempDirCase):
             self.assertEqual(code, 0, (version, facts))
             with open(os.path.join(dest, *RECORD.split("/")), "rb") as handle:
                 self.assertEqual(record.parse(handle.read())["confirmed"], TALLY)
+
+
+DraftVersionNineReviewBots = draft_counterparts.draft_class(
+    VersionThreeReviewBots, name="DraftVersionNineReviewBots",
+    methods=["test_version_nine_renders_zero_one_and_more_enabled_bots_and_the_gate_reads_each"])
