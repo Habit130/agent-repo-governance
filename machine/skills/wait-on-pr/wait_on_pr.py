@@ -19,7 +19,7 @@ import uuid
 
 DURATIONS = {"codex": 30 * 60, "copilot": 15 * 60, "role": 50 * 60, "merge": 50 * 60}
 IDENTITIES = {"codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID",
-              "claude": "CLAUDE_CODE_SESSION_ID"}
+              "claude": "CLAUDE_CODE_SESSION_ID", "dsh": "DSH_SESSION_ID"}
 # The 50-minute waits stay inside a one-hour server-side prompt cache, so the one notice a
 # deadline sends resumes the session on warm cache. Polls start fast and back off to five
 # minutes. Wall-clock time counts a suspended machine toward the deadline.
@@ -200,6 +200,7 @@ class Slot:
     def __init__(self, root, repo, number, thread, harness="codex"):
         self.pr = "%s#%d" % (repo.lower(), number)
         self.thread = thread
+        self.harness = harness
         # Preserve existing Codex registrations during an install/upgrade.
         identity = thread if harness == "codex" else harness + ":" + thread
         key = hashlib.sha256((identity + "/" + self.pr).encode()).hexdigest()
@@ -309,7 +310,8 @@ def watch(slot, kind, read, send, clock=time.time, sleep=time.sleep, readiness="
         if baseline is None:
             if failures:
                 print("Recheck GitHub for activity during baseline recovery.", flush=True)
-            print("Armed %s for %s in thread %s, nonce %s" % (slot.pr, kind, slot.thread, nonce), flush=True)
+            where = "dsh session" if getattr(slot, "harness", None) == "dsh" else "thread " + slot.thread
+            print("Armed %s for %s in %s, nonce %s" % (slot.pr, kind, where, nonce), flush=True)
         reason = event(baseline, current, readiness)
         if reason:
             slot.deliver(nonce, kind, reason, failures, send)
@@ -436,10 +438,16 @@ def main():
     present = {name for name, key in IDENTITIES.items() if key in os.environ}
     if present != {harness}:
         parser.error("expected only %s for this wait" % IDENTITIES[harness])
-    try:
-        thread = str(uuid.UUID(os.environ[IDENTITIES[harness]]))
-    except ValueError:
-        parser.error("invalid %s" % IDENTITIES[harness])
+    raw = os.environ[IDENTITIES[harness]]
+    if harness == "dsh":
+        if re.fullmatch(r"[A-Za-z0-9_-]+", raw) is None:
+            parser.error("invalid %s" % IDENTITIES[harness])
+        thread = raw
+    else:
+        try:
+            thread = str(uuid.UUID(raw))
+        except ValueError:
+            parser.error("invalid %s" % IDENTITIES[harness])
     if args.action == "arm" and args.direction and args.kind != "role":
         parser.error("--direction names the round a role wait hands off")
 

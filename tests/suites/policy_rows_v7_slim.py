@@ -422,11 +422,12 @@ REVIEWER_MINIMUM_V9 = (
     "every pushing Builder's, per Session marks. |"
 )
 PR_WAITING_V9 = (
-    "**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local and Antigravity app arm the "
-    "installed `wait-on-pr` skill (50-minute wall-clock deadline) after their round's last GitHub write."
+    "**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local, Antigravity app "
+    "and deepseekharness Desktop arm installed `wait-on-pr` (50-minute wall-clock deadline) "
+    "after round's last GitHub write."
 )
 PR_WAITING_FALLBACK_V9 = (
-    "Any other harness (OpenCode, deepseekharness), a missing skill or a failed startup: stop and say what "
+    "OpenCode or any other harness, missing skill or failed startup: stop, say what "
     "you wait for; Codex may first poll ≤5 min."
 )
 V9_OVERRIDES = {
@@ -469,6 +470,11 @@ V9_OVERRIDES = {
         "`ghm`/Actions-secret writes (instructions only).",
         PR_WAITING_V9,
     ),
+    '| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; '
+    "`/name`; habit picks sandbox | No generator. |":
+        '| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; '
+        "`/name`; habit picks sandbox | `/name` 1 paste supported (contract + habit); "
+        "depth-2 nesting cap observed. No generator. |",
     "Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, "
     "else polls ≤5 min or stops and says what it waits for.": PR_WAITING_FALLBACK_V9,
     "PR waiting/fallback follows `AGENTS.md`, How to start":

@@ -1,6 +1,6 @@
 ---
 name: wait-on-pr
-description: Arm a Builder or Reviewer PR wait in Codex Desktop Local, the Antigravity desktop app or Claude Code. Handle its notice or habit’s manual continuation.
+description: Arm a Builder or Reviewer PR wait in Codex Desktop Local, the Antigravity desktop app, Claude Code or deepseekharness Desktop. Handle its notice or habit’s manual continuation.
 ---
 
 # Wait on a PR
@@ -9,7 +9,7 @@ Use the installed helper in the assigned conversation and worktree for the assig
 Follow the repository’s waiting rules for this harness. If they do not enable this route,
 stop and report the outstanding condition. Keep the app’s current sandbox and approvals.
 Codex defaults to `--harness codex`. In Antigravity append `--harness antigravity` to both
-commands; in Claude Code append `--harness claude`.
+commands; in Claude Code append `--harness claude`; in deepseekharness append `--harness dsh`.
 
 The helper reads GitHub read-only with capped exponential backoff (15s, 30s, 60s, 120s,
 240s, then every 300s) under a wall-clock deadline, so machine sleep counts. `role` and
@@ -22,8 +22,8 @@ stops. It never re-arms or sends a heartbeat.
 
 An **Antigravity idle reminder** (about every 30 awake minutes) requires zero tool calls.
 Leave the waiter running and end the turn. Handle a matching
-`wait-on-pr OWNER/REPO#NUMBER event=EVENT nonce=UUID` from Antigravity or Claude Code, and
-the queued Codex completion, as a completion. A replaced task’s exit without this line
+`wait-on-pr OWNER/REPO#NUMBER event=EVENT nonce=UUID` from Antigravity, Claude Code or
+deepseekharness, and the queued Codex completion, as a completion. A replaced task’s exit without this line
 leaves the current waiter running. Manual “继续” or “continue” from habit in the original
 conversation takes precedence over a delayed completion.
 
@@ -95,11 +95,18 @@ Merge summary or Evidence marker counts only when the agent account or that owne
   helper gates the conversation on `CLAUDE_CODE_SESSION_ID`, writes its private wait
   directory, prints one completion line and exits; that completion reaches this
   conversation. Run a foreground stop before acting on the PR after a completion.
+- **deepseekharness Desktop**. Use one native background `bash` command
+  (`run_in_background`) running the same arm line with `--harness dsh`. The helper gates
+  the conversation on `DSH_SESSION_ID`, writes its private wait directory, prints one
+  completion line and exits; that completion wakes this conversation. The wake was verified
+  under `danger-full-access`; a narrower sandbox that refuses the start stops and reports.
+  Run a foreground stop before acting on the PR after a completion.
 
 Until `Armed`, exit or the startup limit, poll the original task in bounded intervals
-with Antigravity `manage_task` status, the original Codex terminal or the Claude Code
-background task. `Registration nonce=UUID` alone does not confirm startup. On a successful
-Antigravity or Claude Code exit without a completion line, end the turn. Codex receives its
+with Antigravity `manage_task` status, the original Codex terminal, the Claude Code
+background task or the deepseekharness background job. `Registration nonce=UUID` alone
+does not confirm startup. On a successful Antigravity, Claude Code or deepseekharness
+exit without a completion line, end the turn. Codex receives its
 completion in the queued chat message.
 
 Allow one retry after the first `Baseline unavailable`. A second reaches the startup
