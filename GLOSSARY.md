@@ -132,16 +132,16 @@ OpenAI's PR review bot, distinct from the Codex harness.
 GitHub Copilot's PR review bot.
 
 **Bot slot**:
-The review bot that medium and high require, named by its position, `bot-1`, never by a bot.
+Historical (versions 3 to 8): a required review-bot position (`bot-1`, plus `bot-2` in version 3). Retired from version 9 when review bots became optional.
 
 **Enabled review bots**:
-The ordered list of review bots that habit confirmed for a repository. Its order is the order in which bots are tried for the bot slot, and a supported bot left off it is disabled.
+The ordered list of optional review bots that habit confirmed for a repository (empty by default from version 9; historical versions 3 to 8 use its order to fill mandatory bot slots). A supported bot left off it is disabled.
 
 **Fallback**:
-The next enabled review bot filling the bot slot when the one before it was unavailable, at medium or high.
+The next enabled review bot tried when an earlier enabled provider is unavailable (optional at every tier from version 9; historically filled the mandatory `bot-1` slot at medium or high in versions 4 to 8).
 
 **Reviewer substitute**:
-A Reviewer session filling the bot slot in place of a review bot.
+Historical (versions 4 to 8): a Reviewer session filling the medium bot slot in place of an unavailable review bot. From version 9 an independent Reviewer session is required directly at medium and high.
 
 **Codex security review**:
 OpenAI's optional security review of a PR, offered on a PR that is high for authentication, privacy or secret handling. Its findings bind when it runs, but it is never a required review.

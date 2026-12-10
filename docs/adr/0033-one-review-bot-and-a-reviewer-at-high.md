@@ -1,5 +1,7 @@
 # One review bot from medium, and a Reviewer session only at high
 
+Superseded from version 9 by [ADR 0044](0044-optional-review-bots-and-reviewer-from-medium.md), which makes review bots optional and requires an independent Reviewer session from medium. Repositories on versions 4 through 8 keep the one-slot ladder below.
+
 From version 4, the tier sets independent agent review this way:
 
 - low: self-verification only;

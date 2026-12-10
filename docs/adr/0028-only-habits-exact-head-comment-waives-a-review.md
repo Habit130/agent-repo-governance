@@ -8,6 +8,6 @@ At low and medium, versions 1 and 2 let the Codex review bot stand in for an una
 - Waiving review bots only, and having no waiver at all, were both rejected: habit holds the final decision and isn't locked out by an unavailable service.
 - The required status checks, the `Risk:` line, the evidence comment and the Merge summary are never waived.
 
-This replaces the substitute and the one-bot-fewer exception that [ADR 0021](0021-review-minimums-checked-after-merge.md) mentions.
+This replaces the substitute and the one-bot-fewer exception that [ADR 0021](0021-review-minimums-checked-after-merge.md) mentions. From version 9 ([ADR 0044](0044-optional-review-bots-and-reviewer-from-medium.md)), `bot-1` is no longer a required review or eligible waiver item, and `reviewer` waivers apply at both medium and high.
 
 Decided in [Decision: decouple review providers and batch governance updates](https://github.com/Habit130/agent-repo-governance/issues/127) and [Version 3: provider-independent review requirements, exact-head waivers, Copilot in and Bugbot out](https://github.com/Habit130/agent-repo-governance/issues/148).
