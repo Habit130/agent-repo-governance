@@ -20,15 +20,17 @@ Prepare both changes in the cutting PR.
 
 The cutting PR's end-to-end run (#44 §11) is an Initialize of the public sandbox. Review in
 this repository clears first: on the head, CI and the [core Commands](../agents/build.md#commands) pass,
-every review this repository's adopted policy requires on that head is complete, and the
-Reviewer has no open Important finding. Only then run the reset, this run and the version's
-live checks, so review fixes land before the sandbox
+every review this repository's adopted policy requires on that head is complete — under the
+adopted version 8 policy that includes the `bot-1` slot's completed review — and the Reviewer
+has no open Important finding. Only then run the reset, this run and the version's live
+checks, so review fixes land before the sandbox
 runs. Every result names the commit it ran on. The version cut is the highest released one
 in the store: `reset` reads this checkout's, and `end-to-end` the store in the plugin it
 builds from the head's commit. Both read the version's manifest. Below version 9 they refuse a
 version whose manifest names no supported review bots. From version 9 the supported bots are
-optional extras: an empty enabled list is valid, neither step requires or requests a bot, and
-the reset names no bot slot. From version 4 to 8, the reset describes one review bot
+optional extras in the sandbox Initialize: an empty enabled list is valid, neither sandbox
+step requires or requests a bot, and the reset names no bot slot. From version 4 to 8, the
+reset describes one review bot
 slot and habit confirms the enabled list during Initialize.
 
 1. **The reset.** `live.py reset --sandbox public` opens a sandbox PR whose commit holds exactly

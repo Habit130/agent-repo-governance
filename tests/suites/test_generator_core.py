@@ -1541,6 +1541,15 @@ class ReviewBotsPrecondition(unittest.TestCase):
         self.assertTrue(step["detail"].endswith("to Habit130/tally; enabling none needs no connection"))
         self.assertNotIn("Bugbot", step["detail"])
 
+    def test_version_nine_naming_no_supported_bots_needs_no_connection_step_at_all(self):
+        for manifest in ({"version": 9}, {"version": 9, "review_bots": []}):
+            with self.subTest(manifest=manifest):
+                items, checklist = self.item(manifest)
+                self.assertEqual(items, [{"item": "review bots", "status": "pass", "detail":
+                                          "from version 9 review bots are optional extras and this version "
+                                          "names no supported bots, so no bot needs connecting"}])
+                self.assertEqual(checklist, [])
+
     def test_version_eight_keeps_requiring_the_supported_bots_connections(self):
         items, checklist = self.item({"version": 8, "review_bots": ["codex", "copilot"]})
         self.assertEqual(items[0]["detail"],

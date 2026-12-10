@@ -72,6 +72,12 @@ OPTIONAL_BOTS_VERSION = 9
 def review_bots_item(result, manifest, repository, private):
     """The review bots on habit's checklist: the installed version's supported bots, or version 1 and 2's pair."""
     where = repository or "the repository"
+    version = manifest.get("version") if manifest else None
+    optional = isinstance(version, int) and version >= OPTIONAL_BOTS_VERSION
+    if optional and not (manifest or {}).get("review_bots"):
+        result.add("review bots", "pass", "from version 9 review bots are optional extras and this version "
+                                          "names no supported bots, so no bot needs connecting")
+        return
     if not manifest or "review_bots" not in manifest:
         result.add("review bots", "habit", "the agent can't read Bugbot's or the Codex review bot's connection")
         result.ask(
@@ -81,8 +87,7 @@ def review_bots_item(result, manifest, repository, private):
         )
         return
     bots = [REVIEW_BOTS[bot] for bot in manifest["review_bots"]]
-    version = manifest.get("version")
-    if isinstance(version, int) and version >= OPTIONAL_BOTS_VERSION:
+    if optional:
         result.add(
             "review bots", "habit",
             "the agent can't read %s connection; from version 9 the supported review bots are "

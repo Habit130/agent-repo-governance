@@ -3009,7 +3009,7 @@ class ReuseVerdict(support.TempDirCase):
         tested, head = self.commits({"README.md": "edited\n"}, base=base)
         self.assert_refused(tested, head, "no released version")
 
-    def test_a_version_nine_cut_reuses_by_the_same_verdict_with_no_enabled_bots(self):
+    def test_a_version_nine_cut_reuses_by_the_same_verdict(self):
         base = dict(REUSE_BASE)
         base[SKILL + "store/9/manifest.json"] = "{\"version\": 9}\n"
         base[SKILL + "store/9/change-note.md"] = "version 9's cut\n"
@@ -3064,17 +3064,27 @@ class RunnerGuides(unittest.TestCase):
         for subcommand in ("reset", "end-to-end", "reuse"):
             self.assertIn(("docs/build/releasing.md", subcommand), seen)
 
+    def test_live_checks_guide_matches_the_botless_version_nine_prepare(self):
+        guide = " ".join(support.read_text(os.path.join(support.REPO, "docs", "build", "live-checks.md")).split())
+        for statement in ("Prepare renders version 9 with an empty enabled bot list, and no bot runs",
+                          "Version 9 checks connect no bot: its supported bots are optional extras and its "
+                          "probes render with zero enabled bots."):
+            with self.subTest(statement=statement):
+                self.assertIn(statement, guide)
+
     def test_the_cut_clears_review_before_the_sandbox_and_reuses_by_the_verdict(self):
         cut = support.read_text(os.path.join(support.REPO, "docs", "build", "releasing.md"))
         cut = " ".join(cut.split("\n## Cut a version\n", 1)[1].split("\n## ", 1)[0].split())
         for statement in ("Review in this repository clears first",
-                          "every review this repository's adopted policy requires on that head is complete, and "
-                          "the Reviewer has no open Important finding. Only then run the reset, this run and "
-                          "the version's live checks",
+                          "every review this repository's adopted policy requires on that head is complete "
+                          "— under the adopted version 8 policy that includes the `bot-1` slot's completed "
+                          "review — and the Reviewer has no open Important finding. Only then run the reset, "
+                          "this run and the version's live checks",
                           "Below version 9 they refuse a version whose manifest names no supported review bots. "
-                          "From version 9 the supported bots are optional extras: an empty enabled list is "
-                          "valid, neither step requires or requests a bot, and the reset names no bot slot. "
-                          "From version 4 to 8, the reset describes one review bot slot",
+                          "From version 9 the supported bots are optional extras in the sandbox Initialize: "
+                          "an empty enabled list is valid, neither sandbox step requires or requests a bot, "
+                          "and the reset names no bot slot. From version 4 to 8, the reset describes one "
+                          "review bot slot",
                           "From version 9, supported bots are optional extras with an empty list proposed by "
                           "default, so habit confirms none or any subset in preference order; no bot request "
                           "follows unless habit enabled one and the Builder asks.",
