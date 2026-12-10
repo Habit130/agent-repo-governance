@@ -138,7 +138,7 @@ Historical (versions 3 to 8): a required review-bot position (`bot-1`, plus `bot
 The ordered list of optional review bots that habit confirmed for a repository (empty by default from version 9; historical versions 3 to 8 use its order to fill mandatory bot slots). A supported bot left off it is disabled.
 
 **Fallback**:
-Historical (versions 4 to 8): the next enabled review bot filling the mandatory bot slot when the one before it was unavailable, at medium or high.
+The next enabled review bot tried when an earlier enabled provider is unavailable (optional at every tier from version 9; historically filled the mandatory `bot-1` slot at medium or high in versions 4 to 8).
 
 **Reviewer substitute**:
 Historical (versions 4 to 8): a Reviewer session filling the medium bot slot in place of an unavailable review bot. From version 9 an independent Reviewer session is required directly at medium and high.
