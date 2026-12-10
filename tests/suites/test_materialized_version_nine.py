@@ -178,14 +178,30 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         self.assertIn("One Builder PR comment, first line `Head: <40-char SHA>`, updated on every pushed head "
                       "and every answered round, naming the round:", evidence)
         waiting = flat(Section("docs/agents/builder.md", "## Syncing and waiting").read(builder))
-        self.assertIn("**Round handoff**: after each Reviewer round write in this order: push any repair, "
+        self.assertIn("**Round handoff**: after the Reviewer handoff and each Reviewer round, write in this order: push any repair, "
                       "reply to and resolve threads, update the evidence comment last (same-head rebuttals too), "
                       "then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start).", waiting)
+        # The documented first line, filled in, is what wakes a Reviewer waiting for the Builder.
+        opening = re.search(r"first line `([^`]+)`", evidence).group(1)
         helper = self.helper()
         head = "a" * 40
-        comment = {"author": "agent", "first": "Head: " + head, "body": "Head: " + head + "\nRound 2 answered."}
-        self.assertTrue(helper["evidence_for"](comment, head))
-        self.assertFalse(helper["evidence_for"](comment, "b" * 40))
+        body = opening.replace("<40-char SHA>", head) + "\nRound 2 answered."
+        base = self.snapshot(head)
+        self.assertEqual(helper["event"](base, self.snapshot(head, comment=(helper["MACHINE_ACCOUNT"], body)),
+                                         "builder"), "change")
+        self.assertIsNone(helper["event"](base, self.snapshot(head, comment=(helper["MACHINE_ACCOUNT"], "Fixed.")),
+                                          "builder"))
+        stale = body.replace(head, "b" * 40)
+        self.assertIsNone(helper["event"](base, self.snapshot(head, comment=(helper["MACHINE_ACCOUNT"], stale)),
+                                          "builder"))
+
+    def snapshot(self, head, comment=None, status=None):
+        comments = {}
+        if comment is not None:
+            author, body = comment
+            comments["c1"] = {"edited": None, "author": author, "first": body.splitlines()[0], "body": body}
+        return {"state": "OPEN", "head": head, "owner": "habit", "reviews": {}, "threads": {},
+                "statuses": {} if status is None else {"Reviewer": status}, "comments": comments}
 
     def test_reviewer_posts_the_status_after_the_comment_review(self):
         reviewer = self.text("docs/agents/reviewer.md")
@@ -193,9 +209,18 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         self.assertIn("On exact head, as agent account, in this order:", outputs)
         self.assertLess(outputs.index("**Comment review**"), outputs.index("**`Reviewer` commit status**"))
         self.assertIn("- **Final handoff**, immediately after a `success` status. First read", outputs)
+        # Each Reviewer finish wakes a Builder waiting for the Reviewer: the status, then the summary header.
         summary = self.text("docs/agents/merge-summary.md")
-        self.assertIn("## Merge summary: <tier> at <full head sha>", summary)
-        self.assertTrue(self.helper()["merge_summary"]({"first": "## Merge summary: medium at " + "a" * 40}))
+        header = re.search(r"(?m)^## Merge summary: <tier> at <full head sha>$", summary).group(0)
+        helper = self.helper()
+        head = "a" * 40
+        base = self.snapshot(head)
+        self.assertEqual(helper["event"](base, self.snapshot(head, status=("s1", "FAILURE")), "review"), "change")
+        filled = header.replace("<tier>", "medium").replace("<full head sha>", head)
+        self.assertEqual(helper["event"](base, self.snapshot(head, comment=(helper["MACHINE_ACCOUNT"], filled)),
+                                         "review"), "change")
+        self.assertIsNone(helper["event"](base, self.snapshot(head, comment=(helper["MACHINE_ACCOUNT"], "Fixed.")),
+                                          "review"))
 
     def test_reviewer_keeps_its_worktree_and_waits_quietly_for_the_builder(self):
         reviewer = self.text("docs/agents/reviewer.md")
@@ -212,10 +237,12 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
             "(`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 in that worktree, "
             "reviewing under `AGENTS.md`, From round 2.",
             "Post a new Comment review and `Reviewer` status on that head.",
-            "At the round cap (`review.md`, Rounds), stop waiting and escalate.",
+            "At the round cap, stop waiting and follow Escalations.",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, waiting)
+        escalations = flat(Section("docs/agents/reviewer.md", "## Escalations").read(reviewer))
+        self.assertIn("- The round cap (`review.md`, Rounds) with an Important finding still open.", escalations)
         self.assertNotIn("## A new head", reviewer)
         self.assertNotIn("Remove your worktree** once outputs are posted", reviewer)
 
@@ -234,3 +261,4 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         handoff = flat(Section("docs/agents/merge-summary.md", "## The merge handoff").read(
             self.text("docs/agents/merge-summary.md")))
         self.assertIn("2. **At medium and high**, use the original Builder's wait state", handoff)
+        self.assertIn("If it stopped at its deadline or under the wait fallback, habit may say", handoff)
