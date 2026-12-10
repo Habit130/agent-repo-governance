@@ -237,7 +237,7 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    <branch> --confirmed <file>`. Confirmed JSON shape:
    `{"sensitive_paths": [], "required_checks": [], "review_bots": []}`. Fill the lists with
    habit's confirmed values. Include review bots only when the version's manifest lists them,
-   in habit's order. Never invent the review bot list: from version 9, habit's empty list renders
+   in habit's order. Never invent the review bot list. From version 9, habit's empty list renders
    as an empty `review_bots`, and no enabled bot fills it. Upgrade retains confirmed values habit
    didn't change.
    For `drift.markers`, first run `<entry> mend-markers --worktree <worktree>` and quote each

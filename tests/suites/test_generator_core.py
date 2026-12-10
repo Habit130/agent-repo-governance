@@ -828,7 +828,7 @@ class SkillFiles(unittest.TestCase):
             with self.subTest(clause=clause):
                 self.assertIn(clause, confirmation)
         writing = self.smoke_section("5. Writing")
-        self.assertIn("Never invent the review bot list: from version 9, habit's empty list renders as "
+        self.assertIn("Never invent the review bot list. From version 9, habit's empty list renders as "
                       "an empty `review_bots`, and no enabled bot fills it.", writing)
 
     def test_build_document_ci_coverage_follows_the_inspected_checkout_ref(self):
