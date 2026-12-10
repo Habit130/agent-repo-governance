@@ -209,7 +209,7 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
             "(no final handoff, nothing asked of habit) and arm `wait-on-pr` `role --direction builder` "
             "(`AGENTS.md`, How to start).",
             "On wake, reread the PR. For a new head or a same-head answer, refresh the kept worktree "
-            "(`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 (step 3 reuses it), "
+            "(`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 in that worktree, "
             "reviewing under `AGENTS.md`, From round 2.",
             "Post a new Comment review and `Reviewer` status on that head.",
             "At the round cap (`review.md`, Rounds), stop waiting and escalate.",
