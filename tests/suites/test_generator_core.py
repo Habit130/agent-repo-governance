@@ -807,6 +807,30 @@ class SkillFiles(unittest.TestCase):
             with self.subTest(heading=heading, clause=clause):
                 self.assertIn(clause, self.smoke_section(heading))
 
+    def test_version_nine_review_bots_are_optional_extras_with_an_empty_default(self):
+        judgment = self.smoke_section("2. Judgment")
+        for clause in (
+            "from version 9, present the supported bots as optional extras and propose an empty enabled "
+            "list by default; name what each needs from habit (the `preconditions` checklist) only for a "
+            "bot habit enables.",
+            "habit may opt into any supported bots in preference order, including none, one or more.",
+            "Before version 9, propose those bots, enabled in the manifest's order, and name what each "
+            "needs from habit (the `preconditions` checklist); a shorter list is allowed.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, judgment)
+        confirmation = self.smoke_section("3. The confirmation")
+        for clause in (
+            "when the version's manifest lists `review_bots`, the enabled review bots in preference "
+            "order — from version 9, the optional extras, with an empty list proposed by default.",
+            "From version 9, an empty enabled list is a valid confirmed value and needs no connection step.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, confirmation)
+        writing = self.smoke_section("5. Writing")
+        self.assertIn("Never invent the review bot list. From version 9, habit's empty list renders as "
+                      "an empty `review_bots`, and no enabled bot fills it.", writing)
+
     def test_build_document_ci_coverage_follows_the_inspected_checkout_ref(self):
         """Spec #467: Initialize states CI coverage from each PR job's checkout fact, never from a guess."""
         step = self.smoke_section("5. Writing").split(" 4. ", 1)[1].split(" 5. ", 1)[0]
@@ -1502,6 +1526,35 @@ class ReviewBotsPrecondition(unittest.TestCase):
         self.assertIn("Copilot code review", step["detail"])
         self.assertNotIn("Bugbot", step["detail"])
         self.assertTrue(step["detail"].endswith("to Habit130/tally; on a private repository, each one's access to it"))
+
+    def test_version_nine_presents_the_supported_bots_as_optional_extras_needing_no_connection_when_none_is_enabled(self):
+        items, checklist = self.item({"version": 9, "review_bots": ["codex", "copilot"]})
+        self.assertEqual(items, [{"item": "review bots", "status": "habit", "detail":
+                                  "the agent can't read the Codex review bot's or Copilot code review's connection; "
+                                  "from version 9 the supported review bots are optional extras, so an empty "
+                                  "enabled list needs no connection"}])
+        (step,) = checklist
+        self.assertEqual(step["step"], "review bots")
+        self.assertIn("connect only the review bots habit enables at Initialize", step["detail"])
+        self.assertIn("the Codex review bot (its connector's repository list)", step["detail"])
+        self.assertIn("Copilot code review (offered as a PR reviewer by habit's Copilot plan)", step["detail"])
+        self.assertTrue(step["detail"].endswith("to Habit130/tally; enabling none needs no connection"))
+        self.assertNotIn("Bugbot", step["detail"])
+
+    def test_version_nine_naming_no_supported_bots_needs_no_connection_step_at_all(self):
+        for manifest in ({"version": 9}, {"version": 9, "review_bots": []}):
+            with self.subTest(manifest=manifest):
+                items, checklist = self.item(manifest)
+                self.assertEqual(items, [{"item": "review bots", "status": "pass", "detail":
+                                          "from version 9 review bots are optional extras and this version "
+                                          "names no supported bots, so no bot needs connecting"}])
+                self.assertEqual(checklist, [])
+
+    def test_version_eight_keeps_requiring_the_supported_bots_connections(self):
+        items, checklist = self.item({"version": 8, "review_bots": ["codex", "copilot"]})
+        self.assertEqual(items[0]["detail"],
+                         "the agent can't read the Codex review bot's or Copilot code review's connection")
+        self.assertTrue(checklist[0]["detail"].startswith("connect the Codex review bot"))
 
     def test_a_version_without_review_bots_keeps_bugbot_and_the_codex_review_bot(self):
         items, checklist = self.item({"version": 2})

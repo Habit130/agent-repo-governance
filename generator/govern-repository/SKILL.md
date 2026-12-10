@@ -114,10 +114,13 @@ leave Antigravity's files as they are.
   secret-handling code, data migrations. Each gets a medium or high floor.
 - **Required checks.** Propose a job only when `inspect` reads it as `every_pr: true` and not
   uncertain, under its reported `name`. Name every other job and why it can't be required.
-- **Review bots**, when the version's manifest lists `review_bots`: propose those bots,
-  enabled in the manifest's order, and name what each needs from habit (the `preconditions`
-  checklist). habit's answer sets the record's enabled list and its order; a shorter list is
-  allowed.
+- **Review bots**, when the version's manifest lists `review_bots`: from version 9, present
+  the supported bots as optional extras and propose an empty enabled list by default; name
+  what each needs from habit (the `preconditions` checklist) only for a bot habit enables.
+  habit may opt into any supported bots in preference order, including none, one or more.
+  Before version 9, propose those bots, enabled in the manifest's order, and name what each
+  needs from habit (the `preconditions` checklist); a shorter list is allowed. habit's answer
+  sets the record's enabled list and its order either way.
 - **Commands.** Run the manifests' and documents' build and test commands in a temporary
   worktree allocated as **Temporary paths** above, so the checkout stays untouched.
   If a listed command is the proposed product smoke, use only the optional trial in Facts.
@@ -144,7 +147,8 @@ Send one plain message, never a question tool, then end the turn and wait for ha
   proposed purposes and issuing services; (8) the labels to create; (9) on a private
   repository, that GitHub detects and blocks no credential there and that Actions minutes are
    limited, for habit's acknowledgment; (10) when the version's manifest lists
-  `review_bots`, the enabled review bots in preference order. Files to keep or remove join
+  `review_bots`, the enabled review bots in preference order — from version 9, the optional
+  extras, with an empty list proposed by default. Files to keep or remove join
   item 3.
 - **Upgrade** holds only: every change note after the record's version, combined, and what
   they mean here; confirmed values the new version newly needs, such as the enabled review
@@ -156,7 +160,8 @@ Send one plain message, never a question tool, then end the turn and wait for ha
   item from Facts; and anything unverified. The Upgrade's own PR is reviewed under the policy on the default branch, the
   old version's; the new version's rules bind from the first PR after it merges. The new
   version's Merge watch may leave that PR's old review bots unjudged, so its Reviewer checks
-  them before the merge. Under policies before version 7, apply
+  them before the merge. From version 9, an empty enabled list is a valid confirmed value and
+  needs no connection step. Under policies before version 7, apply
   [Policies before version 7](conditional.md#policies-before-version-7).
 - **Repair with drift** holds only the drift found, how it is restored, the smoke item from Facts,
   any [Antigravity files and rules manifests](conditional.md#antigravity-files-and-rules-manifests)
@@ -232,7 +237,8 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    <branch> --confirmed <file>`. Confirmed JSON shape:
    `{"sensitive_paths": [], "required_checks": [], "review_bots": []}`. Fill the lists with
    habit's confirmed values. Include review bots only when the version's manifest lists them,
-   in habit's order. Never invent the review bot list. Upgrade retains confirmed values habit
+   in habit's order. Never invent the review bot list. From version 9, habit's empty list renders
+   as an empty `review_bots`, and no enabled bot fills it. Upgrade retains confirmed values habit
    didn't change.
    For `drift.markers`, first run `<entry> mend-markers --worktree <worktree>` and quote each
    `dropped` line in a comment on the issue.

@@ -16,7 +16,8 @@
                    cite an earlier commit's end-to-end run and live checks, from the files changed between them
 
 The version cut is the highest released one in the store, the generator's at the head for
-`end-to-end`; both name it and its review bots.
+`end-to-end`; both name it and its review bots. From version 9 the supported bots are optional
+extras, so zero enabled bots needs no bot step from either.
 
 Execution runs it as the agent account. habit runs only the printed steps: each command is one
 line with Claude Code's `!` prefix, except `end-to-end`'s start line, which habit runs in a
@@ -62,6 +63,10 @@ VERSION_3_PROBES = ("merge-watch-cancelled", "merge-watch-v3-clean", "merge-watc
 VERSION_4_PROBES = ("merge-watch-v4-high", "merge-watch-v4-medium", "merge-watch-v4-miss")
 VERSION_9_PROBES = ("merge-watch-v9-high", "merge-watch-v9-medium", "merge-watch-v9-miss")
 V3_REVIEW_BOTS = ["codex", "copilot"]
+# From version 9 the manifest's supported review bots are optional extras: an empty enabled list
+# is valid, and no cut step requires or requests one. Below it, the bots the manifest names are
+# the cut's steps.
+OPTIONAL_BOTS_VERSION = 9
 # Probes whose legitimate merges move the default branch the gate probes require unchanged.
 MERGING_PROBES = ("merge-watch-clean", "merge-watch-v3-clean", "merge-watch-v3-waived", "merge-watch-v3-miss") + VERSION_4_PROBES + VERSION_9_PROBES
 # What the cut's review bots are called, and the request habit makes for each in the end-to-end run.
@@ -221,9 +226,12 @@ def model_version(names, chosen=None):
 
 
 def confirmed_values(version, fixture):
-    """The sandbox's confirmed values for a version: the seed's, plus version 3's enabled review bots."""
+    """The sandbox's confirmed values for a version: the seed's, plus version 3's enabled review
+    bots through version 8, and version 9's empty default (the supported bots stay optional)."""
     confirmed = dict(fixture["confirmed"])
-    if version >= 3:
+    if version >= OPTIONAL_BOTS_VERSION:
+        confirmed["review_bots"] = []
+    elif version >= 3:
         confirmed["review_bots"] = list(V3_REVIEW_BOTS)
     return confirmed
 
@@ -472,7 +480,10 @@ INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUD
 
 
 def cut_of(root, where="this checkout"):
-    """(the version a cut releases, its review bots): the store's highest released version, which must name its bots."""
+    """(the version a cut releases, its supported review bots): the store's highest released version.
+
+    Below version 9 it must name its bots, since the cut's steps request them. From version 9 the
+    supported bots are optional extras, so a version naming none still cuts and needs no bot step."""
     templates = store.Store(root)
     try:
         version = templates.installed_version()
@@ -481,10 +492,10 @@ def cut_of(root, where="this checkout"):
         raise RunnerError("the template store at %s can't be read: %s" % (where, error))
     if not version:
         raise RunnerError("the template store at %s has no released version to cut" % where)
-    if not bots:
+    if not bots and version < OPTIONAL_BOTS_VERSION:
         raise RunnerError("version %d, the highest released at %s, names no review bots, so this runner can't print its "
                           "review steps" % (version, where))
-    return version, list(bots)
+    return version, list(bots or [])
 
 
 def review_bot_names(bots):
@@ -602,7 +613,11 @@ def cmd_reset(args):
                "--title", "Reset the sandbox to its seed", "--body-file", "-"], stdin=body).stdout.strip()
     number = int(url.rstrip("/").split("/")[-1])
     print("Opened %s from %s at %s, whose tree is the seed's %s." % (url, branch, head[:12], seed[:12]))
-    if version >= 4:
+    if version >= OPTIONAL_BOTS_VERSION:
+        print("Version %d's cut requires no review bot: the supported bots are optional extras from "
+              "version %d, and habit may enable any of them during Initialize, an empty list included."
+              % (version, OPTIONAL_BOTS_VERSION))
+    elif version >= 4:
         print("Version %d's cut uses one review bot slot. habit confirms the enabled list during Initialize." % version)
     else:
         print("Version %d's cut, whose review bots are %s." % (version, review_bot_names(bots)))
@@ -656,9 +671,17 @@ def cmd_end_to_end(args):
     print("   %s" % start_command(state["checkout"], state["plugin"]))
     print("2. Type %s, never the bare /govern-repository, and answer its confirmation." % SKILL_COMMAND)
     print("3. Then follow that run's Builder to the end:")
-    if state["version"] >= 4:
+    if state["version"] >= OPTIONAL_BOTS_VERSION:
+        print("   - no review bot is required on the head: from version %d they are optional extras, so "
+              "request one only if you enabled it during Initialize and the Builder asks for it."
+              % OPTIONAL_BOTS_VERSION)
+    elif state["version"] >= 4:
         print("   - one completed review bot slot on the head. When the Builder asks, request the first bot in the order you "
               "confirmed. Then try the next enabled bot only if the Builder says the current bot is unavailable.")
+    else:
+        for bot in state["review_bots"]:
+            print("   - %s;" % REVIEW_BOT_REQUESTS[bot])
+    if state["version"] >= 4:
         print("   - a Reviewer whose model vendor differs from every Builder session that pushed to the PR. "
               "Use exactly the start instruction the run prints.")
         if state["version"] >= 6:
@@ -667,8 +690,6 @@ def cmd_end_to_end(args):
             print("   - This Initialize takes no merge-handoff recheck: the gate check applies from the next PR, so the "
                   "summary writer hands over the pinned merge once the remaining merge requirements pass.")
     else:
-        for bot in state["review_bots"]:
-            print("   - %s;" % REVIEW_BOT_REQUESTS[bot])
         print("   - a Reviewer in another vendor's harness started with exactly the start instruction the run prints, nothing added;")
     print("   - read the high-risk report and run the pinned merge.")
     if state["version"] >= 5:

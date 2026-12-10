@@ -228,6 +228,13 @@ class ChosenVersion(support.TempDirCase):
             live.model_version(["merge-watch-v3-clean"], 2)
         self.assertEqual(live.confirmed_values(4, live.seed_fixture())["review_bots"], ["codex", "copilot"])
 
+    def test_version_nine_prepare_values_enable_no_review_bots(self):
+        self.assertEqual(live.confirmed_values(9, live.seed_fixture())["review_bots"], [])
+        self.assertEqual(live.confirmed_values(8, live.seed_fixture())["review_bots"], ["codex", "copilot"])
+        state = {"sandbox": PUBLIC, "visibility": "public", "commit": COMMIT, "sandbox_pr": 1,
+                 "probes": ["merge-watch-v9-high"], "version": 9}
+        self.assertEqual(live.context(state, self.tmp).confirmed["review_bots"], [])
+
     def test_probes_read_the_prepared_version_back(self):
         state = {"sandbox": PUBLIC, "visibility": "public", "commit": COMMIT, "sandbox_pr": 1,
                  "probes": ["gate-trigger", "owner-state"]}
@@ -2533,10 +2540,11 @@ class EndToEndCommands(support.TempDirCase):
             code = live.main(args)
         return code, out.getvalue()
 
-    def head_repository(self, draft=None):
+    def head_repository(self, draft=None, released=None):
         """This repository's stand-in: the generator committed, then an ignored .DS_Store beside it; returns the commit.
 
-        With draft set, recreate the store from before that version's release."""
+        With draft set, recreate the store from before that version's release. With released set, that version
+        carries a change note, as in a cutting PR ready for its end-to-end run."""
         head = support.init_repo(self.path("head"))
         skill = os.path.join(head, live.SKILL_PATH)
         shutil.copytree(os.path.join(support.REPO, live.SKILL_PATH), skill,
@@ -2547,6 +2555,9 @@ class EndToEndCommands(support.TempDirCase):
                 if int(version) > draft:
                     shutil.rmtree(os.path.join(store_root, version))
             os.remove(os.path.join(store_root, str(draft), "change-note.md"))
+        if released is not None:
+            support.write_tree(head, {"generator/govern-repository/store/%d/change-note.md" % released:
+                                      "urgency: when convenient\nmust-act: no\n\nVersion %d's cut.\n" % released})
         support.write_tree(head, {".gitignore": ".DS_Store\n"})
         support.git(head, "add", "-A")
         support.git(head, "commit", "-q", "-m", "head")
@@ -2716,6 +2727,57 @@ class EndToEndCommands(support.TempDirCase):
                 shutil.rmtree(os.path.join(store, version))
         with self.assertRaises(live.RunnerError):
             live.cut_of(store)
+
+    def test_the_cut_at_version_nine_names_supported_bots_but_needs_none(self):
+        store = self.path("store-v9")
+        shutil.copytree(support.REAL_STORE, store)
+        support.write_tree(store, {"9/change-note.md": "urgency: when convenient\nmust-act: no\n\nVersion 9's cut.\n"})
+        self.assertEqual(live.cut_of(store), (9, ["codex", "copilot"]))
+        manifest_path = os.path.join(store, "9", "manifest.json")
+        with open(manifest_path) as handle:
+            manifest = json.load(handle)
+        del manifest["review_bots"]
+        with open(manifest_path, "w") as handle:
+            json.dump(manifest, handle, indent=2)
+        self.assertEqual(live.cut_of(store), (9, []))
+
+    def test_reset_at_version_nine_describes_no_required_bot(self):
+        self.sandbox({"AGENTS.md": "governed\n", ".github/governance/record.yml": "version: 1\n"})
+        store = self.path("store-v9-reset")
+        shutil.copytree(support.REAL_STORE, store)
+        support.write_tree(store, {"9/change-note.md": "urgency: when convenient\nmust-act: no\n\nVersion 9's cut.\n"})
+        url = "https://github.com/%s/pull/31\n" % PUBLIC
+        scratch = self.github([("Gate", "active"), ("Merge", "active"), ("History", "active")],
+                              extra=[{"accepts": ["pr", "create"], "stdout": url}])
+        with mock.patch.object(live, "STORE", store):
+            code, out = self.main(["reset", "--sandbox", "public"])
+        self.assertEqual(code, 0, out)
+        self.assertIn("Version 9's cut requires no review bot", out)
+        self.assertIn("supported bots are optional extras", out)
+        self.assertNotIn("one review bot slot", out)
+        created = [e for e in environment.read_log(scratch) if e["args"][:2] == ["pr", "create"]]
+        self.assertIn("so that version 9's end-to-end run starts an Initialize", created[0]["body"])
+
+    def test_end_to_end_at_version_nine_requires_no_bot_and_keeps_the_cross_vendor_reviewer(self):
+        commit = self.head_repository(released=9)
+        self.sandbox(self.seed_files())
+        self.github([("Gate", "disabled"), ("Merge", "active"), ("History", "active")], head=commit)
+        code, out = self.main(["end-to-end", "--pr", str(self.PR), "--sandbox", "public"])
+        self.assertEqual(code, 0, out)
+        (directory,) = os.listdir(self.path("temp"))
+        with open(self.path("temp", directory, "end-to-end.json")) as handle:
+            state = json.load(handle)
+        self.assertEqual((state["version"], state["review_bots"]), (9, ["codex", "copilot"]))
+        self.assertIn("the run is version 9's Initialize", out)
+        self.assertIn("no review bot is required on the head", out)
+        self.assertIn("from version 9 they are optional extras", out)
+        self.assertIn("request one only if you enabled it during Initialize and the Builder asks for it", out)
+        self.assertNotIn("one completed review bot slot on the head", out)
+        self.assertNotIn("request the first bot in the order you confirmed", out)
+        self.assertIn("a Reviewer whose model vendor differs from every Builder session that pushed to the PR", out)
+        self.assertIn("Open that Reviewer outside the Antigravity app", out)
+        self.assertIn("This Initialize takes no merge-handoff recheck", out)
+        self.assertIn("If the original Initialize Builder is waiting, no reply is needed", out)
 
     def test_end_to_end_refuses_and_leaves_nothing_behind(self):
         commit = self.head_repository()
@@ -2947,6 +3009,19 @@ class ReuseVerdict(support.TempDirCase):
         tested, head = self.commits({"README.md": "edited\n"}, base=base)
         self.assert_refused(tested, head, "no released version")
 
+    def test_a_version_nine_cut_reuses_by_the_same_verdict(self):
+        base = dict(REUSE_BASE)
+        base[SKILL + "store/9/manifest.json"] = "{\"version\": 9}\n"
+        base[SKILL + "store/9/change-note.md"] = "version 9's cut\n"
+        tested, head = self.commits({"README.md": "edited\n"}, base=base)
+        code, verdict = self.verdict(tested, head, "--version", "9")
+        self.assertEqual((code, verdict["version"], verdict["end_to_end"]["reusable"],
+                          verdict["live_checks"]["reusable"], verdict["error"]), (0, 9, True, True, None), verdict)
+        tested, head = self.commits({SKILL + "SKILL.md": "changed\n"}, base=base)
+        code, verdict = self.verdict(tested, head)
+        self.assertEqual((code, verdict["version"], verdict["end_to_end"]["reusable"],
+                          verdict["live_checks"]["reusable"]), (1, 9, False, False), verdict)
+
     def test_this_repository_compares_its_own_head_from_the_command_line(self):
         code, out, err = support.run_cli(os.path.join(LIVE, "live.py"), ["reuse", "--tested", "HEAD", "--head", "HEAD"],
                                          cwd=support.REPO)
@@ -2989,12 +3064,34 @@ class RunnerGuides(unittest.TestCase):
         for subcommand in ("reset", "end-to-end", "reuse"):
             self.assertIn(("docs/build/releasing.md", subcommand), seen)
 
+    def test_live_checks_guide_matches_the_botless_version_nine_prepare(self):
+        guide = " ".join(support.read_text(os.path.join(support.REPO, "docs", "build", "live-checks.md")).split())
+        for statement in ("Prepare renders version 9 with an empty enabled bot list, and no bot runs",
+                          "Version 9 checks connect no bot: its supported bots are optional extras and its "
+                          "probes render with zero enabled bots."):
+            with self.subTest(statement=statement):
+                self.assertIn(statement, guide)
+
     def test_the_cut_clears_review_before_the_sandbox_and_reuses_by_the_verdict(self):
         cut = support.read_text(os.path.join(support.REPO, "docs", "build", "releasing.md"))
         cut = " ".join(cut.split("\n## Cut a version\n", 1)[1].split("\n## ", 1)[0].split())
         for statement in ("Review in this repository clears first",
-                          "the `bot-1` slot's review is complete and the Reviewer has no open Important finding. "
-                          "Only then run the reset, this run and the version's live checks",
+                          "every review this repository's adopted policy requires on that head is complete "
+                          "— under the adopted version 8 policy that includes the `bot-1` slot's completed "
+                          "review — and the Reviewer has no open Important finding. Only then run the reset, "
+                          "this run and the version's live checks",
+                          "Below version 9 they refuse a version whose manifest names no supported review bots. "
+                          "From version 9 the supported bots are optional extras in the sandbox Initialize: "
+                          "an empty enabled list is valid, neither sandbox step requires or requests a bot, "
+                          "and the reset names no bot slot. From version 4 to 8, the reset describes one "
+                          "review bot slot",
+                          "From version 9, supported bots are optional extras with an empty list proposed by "
+                          "default, so habit confirms none or any subset in preference order; no bot request "
+                          "follows unless habit enabled one and the Builder asks.",
+                          "From version 9 no bot is required on the Initialize PR's head",
+                          "From version 9, record the cross-vendor Reviewer's Comment review and successful "
+                          "status and, only if an optional bot ran on the head, its completed review; no bot "
+                          "slot, fallback or waiver is recorded for it.",
                           "Where the field for that result, `end_to_end` or `live_checks`, says `\"reusable\": true`",
                           "Otherwise, or on an `error`, rerun it, the end-to-end run after a fresh reset."):
             with self.subTest(statement=statement):

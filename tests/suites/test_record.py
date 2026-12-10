@@ -175,6 +175,55 @@ class VersionThreeReviewBots(support.TempDirCase):
             listed = "".join('    - "%s"\n' % bot for bot in bots)
             self.assertTrue(text.endswith("  review_bots:\n" + listed), text)
 
+    def compare_clean(self, dest, version):
+        code, facts = support.govern([
+            "compare", "--store", support.REAL_STORE, "--worktree", dest, "--version", str(version),
+            "--allow-unreleased", "--repository", "Habit130/tally", "--default-branch", "main"])
+        self.assertEqual((code, facts["differences"]), (0, []), facts)
+
+    def test_version_nine_renders_zero_one_and_more_enabled_bots_and_the_gate_reads_each(self):
+        import parsers
+
+        gate = parsers.load_gate(9)
+        for bots in ([], ["codex"], ["copilot"], ["codex", "copilot"], ["copilot", "codex"]):
+            with self.subTest(bots=bots):
+                confirmed = dict(TALLY, review_bots=bots)
+                code, facts, dest = self.render(9, confirmed)
+                self.assertEqual(code, 0, facts)
+                with open(os.path.join(dest, *RECORD.split("/")), "rb") as handle:
+                    data = handle.read()
+                self.assertEqual(record.parse(data)["confirmed"], confirmed)
+                self.assertEqual(gate.parse_record(data)["confirmed"], confirmed)
+                self.compare_clean(dest, 9)
+
+    def test_upgrade_and_repair_from_versions_four_to_eight_keep_populated_and_empty_bot_lists_at_nine(self):
+        for old in (4, 5, 6, 7, 8):
+            for bots in ([], ["codex", "copilot"]):
+                with self.subTest(old=old, bots=bots):
+                    confirmed = dict(TALLY, review_bots=bots)
+                    code, facts, dest = self.render(old, confirmed)
+                    self.assertEqual((code, facts["version"]), (0, old), facts)
+                    with open(os.path.join(dest, *RECORD.split("/")), "rb") as handle:
+                        retained = record.parse(handle.read())["confirmed"]
+                    self.assertEqual(retained, confirmed)
+                    code, facts, upgraded = self.render(9, retained)
+                    self.assertEqual(code, 0, facts)
+                    with open(os.path.join(upgraded, *RECORD.split("/")), "rb") as handle:
+                        self.assertEqual(record.parse(handle.read())["confirmed"], confirmed)
+                    self.compare_clean(upgraded, 9)
+                    # Repair: rendering version 9 again over its own tree with the retained values stays clean.
+                    values = self.path("repair-%d-%d.json" % (old, len(bots)))
+                    with open(values, "w") as handle:
+                        json.dump(retained, handle)
+                    code, facts = support.govern([
+                        "render", "--store", support.REAL_STORE, "--version", "9", "--allow-unreleased",
+                        "--dest", upgraded, "--repository", "Habit130/tally", "--default-branch", "main",
+                        "--confirmed", values])
+                    self.assertEqual(code, 0, facts)
+                    with open(os.path.join(upgraded, *RECORD.split("/")), "rb") as handle:
+                        self.assertEqual(record.parse(handle.read())["confirmed"], confirmed)
+                    self.compare_clean(upgraded, 9)
+
     def test_version_three_refuses_no_list_and_writes_nothing(self):
         code, facts, dest = self.render(3, TALLY)
         self.assertEqual(code, 2, facts)
