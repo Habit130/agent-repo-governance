@@ -1,6 +1,6 @@
 # Risk tiers scale independent agent review, not human approvals
 
-Superseded from version 4 by [ADR 0033](0033-one-review-bot-and-a-reviewer-at-high.md), which keeps this principle with a new ladder. A repository on version 3 or earlier still follows its version's ladder.
+Superseded from version 4 by [ADR 0033](0033-one-review-bot-and-a-reviewer-at-high.md) (versions 4 through 8) and from version 9 by [ADR 0044](0044-optional-review-bots-and-reviewer-from-medium.md), both keeping this principle with a new ladder. A repository on version 3 or earlier still follows its version's ladder.
 
 habit reads no code at any tier, so the human part is the same everywhere: habit reads a plain-language Merge summary and merges. In a governed repository the tier sets how much independent agent review a change must pass instead:
 
