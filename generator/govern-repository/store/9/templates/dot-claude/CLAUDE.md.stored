@@ -12,7 +12,7 @@ The import above supplies `AGENTS.md`. Translate only. Never add, relax or contr
 | Manual skill | Type `/` and paste the whole start block once (`AGENTS.md`, How to start). Verified only as a fresh session's first message. Terminal argument unverified. |
 | Subagent with no conversation context | Use a general-purpose Agent call, never a fork (`review.md`, Subagents with no conversation context). |
 
-**Waiting** on a PR: run a background command that wakes the session on completion.
+**Waiting** on a PR: run the installed `wait-on-pr` skill with `--harness claude`, its arm line as one background Bash command (`AGENTS.md`, How to start).
 <!-- governance:end -->
 
 ## Claude Code notes

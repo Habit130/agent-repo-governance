@@ -28,27 +28,26 @@ Before exploring the project, read `domain.md`. Before a mid-session request or 
 6. **Judge each answer** Builder gave to findings; reopen any disagreed rejection, stating why.
 7. **Verify the ticket on the pinned head.** Read `docs/agents/build.md` and [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules). If ticket records product smoke as `"not applicable"`, independently check its basis against the pinned PR head using [Product smoke](after-merge.md#product-smoke). Ticket scope follows [Closing a spec](issue-tracker.md#closing-a-spec). Where build doc maps required checks to Verification commands, confirm each covering check finished and passed on exactly the pinned head (excluding rerun-only passes under `review.md`, Rerun-only passes), cite covering runs, and rerun uncovered commands locally; if undocumented or any covering run fails these conditions, rerun full Verification in worktree.
 8. **Judge optional bot reviews and security.** If an optional bot completed on the head, judge Builder answers to its findings ([Review bots](review-bots.md)). Decide security review under `review.md`, Security review, run if required, and record decision under `merge-summary.md`, On the PR.
-9. **Remove your worktree** once outputs are posted.
-
-PR waiting/fallback follows `AGENTS.md`, How to start (habit says `"continue"` to resume; high Builder resumption: [After merge](after-merge.md)).
+9. **Keep or remove your worktree.** Keep it while an Important finding is open ([Waiting for the Builder](#waiting-for-the-builder)). Remove it after the Merge summary and merge handoff, or after an escalation that ends the session.
 
 ## Outputs
 
-On exact head, as agent account:
+On exact head, as agent account, in this order:
 - **Comment review**: `gh api repos/{owner}/{repo}/pulls/<n>/reviews` with `commit_id=<head>`, `event=COMMENT`, inline findings; body opens with Important, Nit, Pre-existing counts, own session marks at medium/high (`review.md`, Session marks), and any habit-supplied Builder mark with `(as habit said)` (agent account cannot approve own PR).
 - **`Reviewer` commit status**: `gh api repos/{owner}/{repo}/statuses/<sha> -f context=Reviewer -f state=<state>` (`failure` while Important finding open, `success` otherwise).
-- **Final handoff.** First read [Merge summary](merge-summary.md). Complete [Checks first](merge-summary.md#checks-first) before posting Merge summary (high-risk report at high), then follow [The merge handoff](merge-summary.md#the-merge-handoff) for pinned command and instructions.
+- **Final handoff**, immediately after a `success` status. First read [Merge summary](merge-summary.md). Complete [Checks first](merge-summary.md#checks-first) before posting Merge summary (high-risk report at high), then follow [The merge handoff](merge-summary.md#the-merge-handoff) for pinned command and instructions.
 
 Post only Reviewer's own findings (`AGENTS.md`, Hard limits and Voices).
 
-## A new head
+## Waiting for the Builder
 
-After repair push or sync, restart at step 1 before reviewing (`review.md`, Rounds), posting a new Comment review and `Reviewer` status on the new head.
+Below the round cap, after a `failure` status at medium or high, print one terminal line saying you wait for the Builder (no final handoff, nothing asked of habit) and arm `wait-on-pr` `role --direction builder` (`AGENTS.md`, How to start). On wake, reread the PR. For a new head or a same-head answer, refresh the kept worktree (`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 in that worktree, reviewing under `AGENTS.md`, From round 2. Post a new Comment review and `Reviewer` status on that head. At the cap, arm nothing and follow Escalations.
 
 ## Escalations
 
 Escalation messages follow `handoff.md`, Three kinds of message, on the PR:
 - Finding turns on product/scope decision unsettled by ticket.
+- The round cap (`review.md`, Rounds) with an Important finding still open.
 - Permission problems: follow Start and escalation message above.
 
 ## Skills this role relies on

@@ -185,6 +185,10 @@ V9_WORDING = {
     ("On the PR", "Waived provider and exhausted slot"): NO_BOT_RAN,
     ("On the PR", "Unused low slot"): NO_BOT_RAN,
     ("In the terminal", "Seven required items"): TERMINAL_ITEMS_V9,
+    ("The merge handoff", "Stopped wait resumes with “继续”"):
+        "If it stopped at its deadline or under the wait fallback, habit may say “继续” in that chat for the same checks.",
+    ("The merge handoff", "High uses original Builder's wait state"):
+        "2. **At medium and high**, use the original Builder's wait state ([After merge](after-merge.md)).",
     ("In the terminal", "Waiver item, reason and link; each fallback"): TERMINAL_WAIVERS_V9,
     ("In the terminal", "Medium bot or exact-head waiver"):
         "| Builder at medium, Reviewer waived | Name each optional bot that reviewed, or state that none ran. |",
