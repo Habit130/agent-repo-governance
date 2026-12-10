@@ -4,7 +4,7 @@
 
 Applies to PR delivery.
 
-- **Wait**: a clear review at medium or high is `Important: 0` with a `Reviewer` `success` status or a Merge summary on the head. Then the Builder pushes no commit, Nits included, since the pinned merge names that head, and arms a 50-minute `merge` wait (`AGENTS.md`, How to start). On merge it begins verification and Product smoke without another habit message. A Builder unable to wait keeps its worktree and stops; nobody nudges it.
+- **Wait**: a clear review at medium or high is `Important: 0` with a `Reviewer` `success` status or a Merge summary on the head. Then the Builder pushes no commit for Nits, since the pinned merge names that head (a needed repair is a new head under `review.md`, Rounds), and arms a 50-minute `merge` wait (`AGENTS.md`, How to start). On merge it begins verification and Product smoke without another habit message. A Builder unable to wait keeps its worktree and stops; nobody nudges it.
 - **In-session return** (medium and high): original Builder rereads intended repo and PR on GitHub, then acts by state:
 
   | PR state | Action |

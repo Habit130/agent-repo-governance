@@ -249,12 +249,13 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
     def test_builder_keeps_the_reviewed_head_and_waits_for_the_merge(self):
         builder = flat(Section("docs/agents/builder.md", "## Syncing and waiting").read(
             self.text("docs/agents/builder.md")))
-        self.assertIn("After a clear review, push nothing, Nits included, and follow [After merge](after-merge.md), "
+        self.assertIn("After a clear review, push nothing for Nits and follow [After merge](after-merge.md), "
                       "Wait.", builder)
         after = flat(self.text("docs/agents/after-merge.md"))
         self.assertIn("- **Wait**: a clear review at medium or high is `Important: 0` with a `Reviewer` `success` "
-                      "status or a Merge summary on the head. Then the Builder pushes no commit, Nits included, "
-                      "since the pinned merge names that head, and arms a 50-minute `merge` wait "
+                      "status or a Merge summary on the head. Then the Builder pushes no commit for Nits, "
+                      "since the pinned merge names that head (a needed repair is a new head under `review.md`, Rounds), "
+                      "and arms a 50-minute `merge` wait "
                       "(`AGENTS.md`, How to start).", after)
         self.assertIn("A Builder unable to wait keeps its worktree and stops; nobody nudges it.", after)
         self.assertIn("- **In-session return** (medium and high):", after)
