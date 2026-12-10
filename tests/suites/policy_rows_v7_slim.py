@@ -474,7 +474,7 @@ V9_OVERRIDES = {
     "PR waiting/fallback follows `AGENTS.md`, How to start":
         "Keep it while an Important finding is open ([Waiting for the Builder](#waiting-for-the-builder)).",
     "PR waiting/fallback follow `AGENTS.md`, How to start":
-        "then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start).",
+        "then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start)",
     "head 40-char SHA;":
         "One Builder PR comment, first line `Head: <40-char SHA>`, updated on every pushed head and every "
         "answered round, naming the round:",

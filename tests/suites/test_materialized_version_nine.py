@@ -237,7 +237,7 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
             "(`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 in that worktree, "
             "reviewing under `AGENTS.md`, From round 2.",
             "Post a new Comment review and `Reviewer` status on that head.",
-            "At the cap, follow Escalations instead.",
+            "At the cap, arm nothing and follow Escalations.",
         ):
             with self.subTest(clause=clause):
                 self.assertIn(clause, waiting)
