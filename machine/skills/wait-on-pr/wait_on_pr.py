@@ -19,7 +19,10 @@ import uuid
 
 DURATIONS = {"codex": 30 * 60, "copilot": 15 * 60, "role": 50 * 60, "merge": 50 * 60}
 IDENTITIES = {"codex": "CODEX_THREAD_ID", "antigravity": "ANTIGRAVITY_CONVERSATION_ID",
-              "claude": "CLAUDE_CODE_SESSION_ID", "dsh": "DSH_SESSION_ID"}
+              "claude": "CLAUDE_CODE_SESSION_ID", "dsh": "DSH_SESSION_ID",
+              "opencode": "OPENCODE_SESSION_ID"}
+# Harnesses whose session id is an opaque token, never printed; the rest carry a UUID thread.
+OPAQUE = ("dsh", "opencode")
 # The 50-minute waits stay inside a one-hour server-side prompt cache, so the one notice a
 # deadline sends resumes the session on warm cache. Polls start fast and back off to five
 # minutes. Wall-clock time counts a suspended machine toward the deadline.
@@ -310,7 +313,8 @@ def watch(slot, kind, read, send, clock=time.time, sleep=time.sleep, readiness="
         if baseline is None:
             if failures:
                 print("Recheck GitHub for activity during baseline recovery.", flush=True)
-            where = "dsh session" if getattr(slot, "harness", None) == "dsh" else "thread " + slot.thread
+            harness_name = getattr(slot, "harness", None)
+            where = "%s session" % harness_name if harness_name in OPAQUE else "thread " + slot.thread
             print("Armed %s for %s in %s, nonce %s" % (slot.pr, kind, where, nonce), flush=True)
         reason = event(baseline, current, readiness)
         if reason:
@@ -439,7 +443,7 @@ def main():
     if present != {harness}:
         parser.error("expected only %s for this wait" % IDENTITIES[harness])
     raw = os.environ[IDENTITIES[harness]]
-    if harness == "dsh":
+    if harness in OPAQUE:
         if re.fullmatch(r"[A-Za-z0-9_-]+", raw) is None:
             parser.error("invalid %s" % IDENTITIES[harness])
         thread = raw

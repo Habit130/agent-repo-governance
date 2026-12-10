@@ -422,12 +422,12 @@ REVIEWER_MINIMUM_V9 = (
     "every pushing Builder's, per Session marks. |"
 )
 PR_WAITING_V9 = (
-    "**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local, Antigravity app "
-    "and deepseekharness Desktop arm installed `wait-on-pr` (50-minute wall-clock deadline) "
-    "after round's last GitHub write."
+    "**PR waiting**: Builder/Reviewer in Claude Code, Codex Desktop Local, Antigravity app, "
+    "deepseekharness Desktop and OpenCode arm `wait-on-pr` (50-min wall-clock deadline) "
+    "after round's last write."
 )
 PR_WAITING_FALLBACK_V9 = (
-    "OpenCode or any other harness, missing skill or failed startup: stop, say what "
+    "Other harness/missing skill/failed startup: stop, say what "
     "you wait for; Codex may first poll ≤5 min."
 )
 V9_OVERRIDES = {
@@ -466,8 +466,8 @@ V9_OVERRIDES = {
     # Version 9 unifies PR waiting in one AGENTS.md rule and closes the Builder–Reviewer
     # auto-wake loop; the Evidence comment's first line is the Reviewer's wake marker.
     _BASELINE_DEFAULT: (
-        "**Default** unless row overrides: one paste unverified; no machine rules against "
-        "`ghm`/Actions-secret writes (instructions only).",
+        "**Default** unless row overrides: 1-paste unverified; no machine rules against "
+        "`ghm`/Actions-secret writes (instruction only).",
         PR_WAITING_V9,
     ),
     '| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; '

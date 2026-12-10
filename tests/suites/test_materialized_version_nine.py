@@ -147,15 +147,15 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
     def helper(self):
         return runpy.run_path(os.path.join(support.REPO, "machine/skills/wait-on-pr/wait_on_pr.py"))
 
-    def test_agents_routes_the_four_waiting_harnesses_to_wait_on_pr_once(self):
+    def test_agents_routes_the_five_waiting_harnesses_to_wait_on_pr_once(self):
         agents = self.text("AGENTS.md")
         start = flat(Section("AGENTS.md", "## How to start").read(agents))
-        self.assertIn("**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local, Antigravity app "
-                      "and deepseekharness Desktop arm installed `wait-on-pr` (50-minute wall-clock deadline) "
-                      "after round's last GitHub write.", start)
-        self.assertIn("OpenCode or any other harness, missing skill or failed startup: "
+        self.assertIn("**PR waiting**: Builder/Reviewer in Claude Code, Codex Desktop Local, Antigravity app, "
+                      "deepseekharness Desktop and OpenCode arm `wait-on-pr` (50-min wall-clock deadline) "
+                      "after round's last write.", start)
+        self.assertIn("Other harness/missing skill/failed startup: "
                       "stop, say what you wait for; Codex may first poll ≤5 min.", start)
-        self.assertIn("At deadline, report what you await, keep worktree, stop. "
+        self.assertIn("At deadline report what you await, keep worktree, stop. "
                       "habit's \"continue\" resumes.", start)
         self.assertEqual(agents.count("`wait-on-pr`"), 1)
         self.assertNotIn("PR waiting unverified", start)
@@ -172,6 +172,13 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         self.assertIn("depth-2 nesting cap observed", dsh_row)
         self.assertIn("No generator.", dsh_row)
         self.assertNotIn("wait-on-pr", dsh_row)
+        # The OpenCode row records ticket 498's observations and keeps its machine-rule
+        # and generator notes; its waiting route is the unified paragraph above.
+        opencode_row = rows["OpenCode"]
+        self.assertIn("`@name` 1-paste supported (documented + habit)", opencode_row)
+        self.assertIn("level-1 subagents only", opencode_row)
+        self.assertIn("Machine rules block `ghm`/Actions-secret writes; generator runs.", opencode_row)
+        self.assertNotIn("wait-on-pr", opencode_row)
 
     def test_claude_code_translates_waiting_to_the_skill(self):
         claude = self.text(".claude/CLAUDE.md")
