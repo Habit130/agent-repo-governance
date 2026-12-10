@@ -151,7 +151,7 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         agents = self.text("AGENTS.md")
         start = flat(Section("AGENTS.md", "## How to start").read(agents))
         self.assertIn("**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local, Antigravity app "
-                      "and deepseekharness arm the installed `wait-on-pr` (50-minute wall-clock deadline) "
+                      "and deepseekharness Desktop arm installed `wait-on-pr` (50-minute wall-clock deadline) "
                       "after round's last GitHub write.", start)
         self.assertIn("OpenCode or any other harness, missing skill or failed startup: "
                       "stop, say what you wait for; Codex may first poll ≤5 min.", start)
@@ -168,7 +168,7 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         # The deepseekharness row records ticket 487's observations and keeps "No generator";
         # its waiting route is the unified paragraph above, named once.
         dsh_row = rows["deepseekharness"]
-        self.assertIn("1 paste supported (contract + habit report)", dsh_row)
+        self.assertIn("1 paste supported (contract + habit)", dsh_row)
         self.assertIn("depth-2 nesting cap observed", dsh_row)
         self.assertIn("No generator.", dsh_row)
         self.assertNotIn("wait-on-pr", dsh_row)

@@ -98,8 +98,9 @@ Merge summary or Evidence marker counts only when the agent account or that owne
 - **deepseekharness Desktop**. Use one native background `bash` command
   (`run_in_background`) running the same arm line with `--harness dsh`. The helper gates
   the conversation on `DSH_SESSION_ID`, writes its private wait directory, prints one
-  completion line and exits; that completion wakes this conversation. Run a foreground
-  stop before acting on the PR after a completion.
+  completion line and exits; that completion wakes this conversation. The wake was verified
+  under `danger-full-access`; a narrower sandbox that refuses the start stops and reports.
+  Run a foreground stop before acting on the PR after a completion.
 
 Until `Armed`, exit or the startup limit, poll the original task in bounded intervals
 with Antigravity `manage_task` status, the original Codex terminal, the Claude Code

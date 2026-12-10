@@ -423,7 +423,7 @@ REVIEWER_MINIMUM_V9 = (
 )
 PR_WAITING_V9 = (
     "**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local, Antigravity app "
-    "and deepseekharness arm the installed `wait-on-pr` (50-minute wall-clock deadline) "
+    "and deepseekharness Desktop arm installed `wait-on-pr` (50-minute wall-clock deadline) "
     "after round's last GitHub write."
 )
 PR_WAITING_FALLBACK_V9 = (
@@ -473,7 +473,7 @@ V9_OVERRIDES = {
     '| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; '
     "`/name`; habit picks sandbox | No generator. |":
         '| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; '
-        "`/name`; habit picks sandbox | `/name` 1 paste supported (contract + habit report); "
+        "`/name`; habit picks sandbox | `/name` 1 paste supported (contract + habit); "
         "depth-2 nesting cap observed. No generator. |",
     "Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, "
     "else polls ≤5 min or stops and says what it waits for.": PR_WAITING_FALLBACK_V9,
