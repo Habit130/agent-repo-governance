@@ -57,8 +57,7 @@ When dispatched to re-land an outside PR, rebuild on own branch crediting author
 
 ## Evidence comment
 
-One Builder PR comment, bound to and updated on every pushed head:
-- head 40-char SHA;
+One Builder PR comment, first line `Head: <40-char SHA>`, updated on every pushed head and every answered round, naming the round:
 - every pushing Builder's session mark across all tiers, kept on updates ([Session marks](review.md#session-marks));
 - each distinct Verification command and result from full run on head;
 - pure Upgrade: both facts in [the tier definition](review.md#the-tier);
@@ -80,7 +79,7 @@ Start request (`AGENTS.md`, Talking to habit and to other agents), as final hand
 
 - **Sync**: only on conflict or habit's request, by merging default branch; never rebase pushed branch. New head follows `review.md`, Rounds, and `AGENTS.md`, From round 2.
 - **PR-body updates**: after pushing to existing PR, wait for current head's active `governance-gate` workflow to complete (passed gate-judgment step alone is insufficient) before routine body edits; batch edits, then wait for edit-triggered gate run before handoff (prior pass doesn't substitute). Completion need not succeed: fix failed gate inputs without passing old run first; failures/cancellations/unavailable checks follow repair, escalation, `review.md`, Rerun-only passes. Applies to PR-body edits only, not issue/evidence comments; step 7's evidence and review prerequisites still apply, and others' concurrent edits can still cancel runs.
-- **Wait**: PR waiting/fallback follow `AGENTS.md`, How to start (background command/poll where supported). High merge waits: [After merge](after-merge.md); other waits: habit says "continue".
+- **Round handoff**: after each Reviewer round write in this order: push any repair, reply to and resolve threads, update the evidence comment last (same-head rebuttals too), then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start). After a clear review, push nothing, Nits included, and follow [After merge](after-merge.md), Wait.
 
 ## Escalations
 

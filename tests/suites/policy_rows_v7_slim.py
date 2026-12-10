@@ -421,6 +421,14 @@ REVIEWER_MINIMUM_V9 = (
     "| Reviewer | — | Required; same vendor as Builder allowed. | Required. Use a vendor different from "
     "every pushing Builder's, per Session marks. |"
 )
+PR_WAITING_V9 = (
+    "**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local and Antigravity app arm the "
+    "installed `wait-on-pr` skill (50-minute wall-clock deadline) after their round's last GitHub write."
+)
+PR_WAITING_FALLBACK_V9 = (
+    "Any other harness (OpenCode, deepseekharness), a missing skill or a failed startup: stop and say what "
+    "you wait for; Codex may first poll ≤5 min."
+)
 V9_OVERRIDES = {
     HIGH_ANSWERS: HIGH_ANSWERS_V9,
     REVIEW_KINDS: REVIEW_KINDS_V9,
@@ -454,6 +462,31 @@ V9_OVERRIDES = {
     "or no quota; a review with findings counts as completed), try the next enabled bot (**fallback**).":
         "When it is unavailable (no completed review on the head within its wait after one more request, "
         "error, or no quota; a review with findings counts as completed), try the next enabled bot.",
+    # Version 9 unifies PR waiting in one AGENTS.md rule and closes the Builder–Reviewer
+    # auto-wake loop; the Evidence comment's first line is the Reviewer's wake marker.
+    _BASELINE_DEFAULT: (
+        "**Default** unless row overrides: one paste unverified; no machine rules against "
+        "`ghm`/Actions-secret writes (instructions only).",
+        PR_WAITING_V9,
+    ),
+    "Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, "
+    "else polls ≤5 min or stops and says what it waits for.": PR_WAITING_FALLBACK_V9,
+    "PR waiting/fallback follows `AGENTS.md`, How to start":
+        "Keep it while an Important finding is open ([Waiting for the Builder](#waiting-for-the-builder)).",
+    "PR waiting/fallback follow `AGENTS.md`, How to start":
+        "then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start).",
+    "head 40-char SHA;":
+        "One Builder PR comment, first line `Head: <40-char SHA>`, updated on every pushed head and every "
+        "answered round, naming the round:",
+    "**High in-session return**: original Builder rereads intended repo and PR on GitHub, then acts by state:":
+        "**In-session return** (medium and high): original Builder rereads intended repo and PR on GitHub, "
+        "then acts by state:",
+    "Wait unsupported / interrupted / inconclusive | State pending evidence, keep worktree, stop. habit may say "
+    "`“继续”` in original Builder chat to resume (repeat same GitHub checks, open-PR check included).":
+        "Wait unsupported / deadline / interrupted / inconclusive | State pending evidence, keep worktree, stop. "
+        "habit may say `“继续”` in original Builder chat to resume (repeat same GitHub checks, open-PR check included).",
+    "At medium, a Builder unable to wait leaves worktree; nobody nudges it.":
+        "A Builder unable to wait keeps its worktree and stops; nobody nudges it.",
 }
 
 HANDOFF_FILE = Section("docs/agents/handoff.md")

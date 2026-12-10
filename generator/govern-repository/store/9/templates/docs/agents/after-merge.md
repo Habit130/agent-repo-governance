@@ -4,15 +4,15 @@
 
 Applies to PR delivery.
 
-- **Wait**: wait for PR merge at medium/high. At medium, a Builder unable to wait leaves worktree; nobody nudges it.
-- **High in-session return**: original Builder rereads intended repo and PR on GitHub, then acts by state:
+- **Wait**: a clear review at medium or high is `Important: 0` with a `Reviewer` `success` status or a Merge summary on the head. Then the Builder pushes no commit, Nits included, since the pinned merge names that head, and arms a 50-minute `merge` wait (`AGENTS.md`, How to start). On merge it begins verification and Product smoke without another habit message. A Builder unable to wait keeps its worktree and stops; nobody nudges it.
+- **In-session return** (medium and high): original Builder rereads intended repo and PR on GitHub, then acts by state:
 
   | PR state | Action |
   | --- | --- |
   | Closed without merge / unrelated / mismatch | Report discrepancy and stop. |
   | Open | Check current head for open Important findings lacking a required Builder answer; Nits need none. If missing, answer (`review.md`, Answering findings; repair push triggers `review.md`, Rounds); if all answered on head, resume merge wait where supported without replying again. |
   | Merged | Confirm habit merged into intended default branch, the full PR head SHA at merge matches pinned reviewed head, GitHub names squash commit; only then begin verification without another habit message. |
-  | Wait unsupported / interrupted / inconclusive | State pending evidence, keep worktree, stop. habit may say `“继续”` in original Builder chat to resume (repeat same GitHub checks, open-PR check included). Other sessions leave chat/worktree alone; never ask habit back solely for cleanup. |
+  | Wait unsupported / deadline / interrupted / inconclusive | State pending evidence, keep worktree, stop. habit may say `“继续”` in original Builder chat to resume (repeat same GitHub checks, open-PR check included). Other sessions leave chat/worktree alone; never ask habit back solely for cleanup. |
 
 - **Reread before report**: reread from GitHub for exact PR head at merge: required review results, Comment review & `Reviewer` status if Reviewer ran, Merge summary. Report only observed facts; escalate missing evidence.
 - **After-merge report** (`handoff.md`): report this delivery only (dispatch plan names next work). State in 1 sentence if actual difficulty differed from dispatch plan; omit difficulty otherwise.

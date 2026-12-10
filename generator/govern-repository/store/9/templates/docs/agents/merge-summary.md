@@ -92,7 +92,7 @@ After the summary give the writer's final terminal handoff (`handoff.md`). Its f
 1. **The pinned merge command**, for habit to run:
    `ghm pr merge <n> --repo @@repository@@ --admin --squash --match-head-commit <sha>`, with the full head SHA.
    It is the only governed merge path.
-2. **At high**, use the original Builder's wait state ([After merge](after-merge.md)).
+2. **At medium and high**, use the original Builder's wait state ([After merge](after-merge.md)).
    A waiting Builder needs no reply. If it stopped under the wait fallback, habit may say
    “继续” in that chat for the same checks. If its state is unknown, give both instructions
    conditionally.

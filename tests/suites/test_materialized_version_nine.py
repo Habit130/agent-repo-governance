@@ -1,12 +1,13 @@
 """Version 9 rules as read by a governed repository, kept for every later version."""
 
 import os
+import runpy
 import re
 
 import materialized
 import support
 from govlib import render, store
-from materialized_version_support import VersionThreeRendered
+from materialized_version_support import VersionThreeRendered, flat
 from policy_text import Section
 
 # A number written `#n`. Unless `owner/repository` comes right before it, in a governed repository
@@ -136,3 +137,100 @@ class VersionNineOptionalReviewBots(VersionThreeRendered):
         self.assertIn("| No optional bot ran | Omit `bot-1`. |", summary)
         self.assertIn("| Builder at medium, Reviewer waived | Name each optional bot that reviewed, "
                       "or state that none ran. |", summary)
+
+
+class VersionNineUnifiedWaiting(VersionThreeRendered):
+    """Version 9's one PR-waiting rule and the Builder–Reviewer auto-wake loop, as a governed repository reads it."""
+
+    VERSION = 9
+
+    def helper(self):
+        return runpy.run_path(os.path.join(support.REPO, "machine/skills/wait-on-pr/wait_on_pr.py"))
+
+    def test_agents_routes_the_three_waiting_harnesses_to_wait_on_pr_once(self):
+        agents = self.text("AGENTS.md")
+        start = flat(Section("AGENTS.md", "## How to start").read(agents))
+        self.assertIn("**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local and Antigravity app "
+                      "arm the installed `wait-on-pr` skill (50-minute wall-clock deadline) after their round's "
+                      "last GitHub write.", start)
+        self.assertIn("Any other harness (OpenCode, deepseekharness), a missing skill or a failed startup: "
+                      "stop and say what you wait for; Codex may first poll ≤5 min.", start)
+        self.assertIn("At the deadline, report what you await, keep the worktree and stop. "
+                      "habit's \"continue\" resumes.", start)
+        self.assertEqual(agents.count("`wait-on-pr`"), 1)
+        self.assertNotIn("PR waiting unverified", start)
+        rows = {line.split("|")[1].strip(): line for line in agents.splitlines()
+                if line.startswith("| ") and not line.startswith("| Harness") and not line.startswith("| ---")}
+        for harness in ("Codex harness", "Antigravity app", "OpenCode", "deepseekharness"):
+            with self.subTest(harness=harness):
+                self.assertNotIn("wait", rows[harness].lower())
+        self.assertIn("PR waiting: `.claude/CLAUDE.md`, Waiting.", rows["Claude Code"])
+
+    def test_claude_code_translates_waiting_to_the_skill(self):
+        claude = self.text(".claude/CLAUDE.md")
+        self.assertIn("**Waiting** on a PR: run the installed `wait-on-pr` skill with `--harness claude`, "
+                      "its arm line as one background Bash command (`AGENTS.md`, How to start).", claude)
+        self.assertNotIn("run a background command that wakes the session", claude)
+
+    def test_builder_writes_evidence_last_and_the_helper_reads_it_as_the_round_finish(self):
+        builder = self.text("docs/agents/builder.md")
+        evidence = flat(Section("docs/agents/builder.md", "## Evidence comment").read(builder))
+        self.assertIn("One Builder PR comment, first line `Head: <40-char SHA>`, updated on every pushed head "
+                      "and every answered round, naming the round:", evidence)
+        waiting = flat(Section("docs/agents/builder.md", "## Syncing and waiting").read(builder))
+        self.assertIn("**Round handoff**: after each Reviewer round write in this order: push any repair, "
+                      "reply to and resolve threads, update the evidence comment last (same-head rebuttals too), "
+                      "then arm `wait-on-pr` `role --direction review` (`AGENTS.md`, How to start).", waiting)
+        helper = self.helper()
+        head = "a" * 40
+        comment = {"author": "agent", "first": "Head: " + head, "body": "Head: " + head + "\nRound 2 answered."}
+        self.assertTrue(helper["evidence_for"](comment, head))
+        self.assertFalse(helper["evidence_for"](comment, "b" * 40))
+
+    def test_reviewer_posts_the_status_after_the_comment_review(self):
+        reviewer = self.text("docs/agents/reviewer.md")
+        outputs = flat(Section("docs/agents/reviewer.md", "## Outputs").read(reviewer))
+        self.assertIn("On exact head, as agent account, in this order:", outputs)
+        self.assertLess(outputs.index("**Comment review**"), outputs.index("**`Reviewer` commit status**"))
+        self.assertIn("- **Final handoff**, immediately after a `success` status. First read", outputs)
+        summary = self.text("docs/agents/merge-summary.md")
+        self.assertIn("## Merge summary: <tier> at <full head sha>", summary)
+        self.assertTrue(self.helper()["merge_summary"]({"first": "## Merge summary: medium at " + "a" * 40}))
+
+    def test_reviewer_keeps_its_worktree_and_waits_quietly_for_the_builder(self):
+        reviewer = self.text("docs/agents/reviewer.md")
+        steps = flat(Section("docs/agents/reviewer.md", "## Steps").read(reviewer))
+        self.assertIn("9. **Keep or remove your worktree.** Keep it while an Important finding is open "
+                      "([Waiting for the Builder](#waiting-for-the-builder)). Remove it after the Merge summary and "
+                      "merge handoff, or after an escalation that ends the session.", steps)
+        waiting = flat(Section("docs/agents/reviewer.md", "## Waiting for the Builder").read(reviewer))
+        for clause in (
+            "After a `failure` status at medium or high, print one terminal line saying you wait for the Builder "
+            "(no final handoff, nothing asked of habit) and arm `wait-on-pr` `role --direction builder` "
+            "(`AGENTS.md`, How to start).",
+            "On wake, reread the PR. For a new head or a same-head answer, refresh the kept worktree "
+            "(`git fetch origin pull/<n>/head`, then `git checkout --detach FETCH_HEAD`) and restart at step 1 (step 3 reuses it), "
+            "reviewing under `AGENTS.md`, From round 2.",
+            "Post a new Comment review and `Reviewer` status on that head.",
+            "At the round cap (`review.md`, Rounds), stop waiting and escalate.",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, waiting)
+        self.assertNotIn("## A new head", reviewer)
+        self.assertNotIn("Remove your worktree** once outputs are posted", reviewer)
+
+    def test_builder_keeps_the_reviewed_head_and_waits_for_the_merge(self):
+        builder = flat(Section("docs/agents/builder.md", "## Syncing and waiting").read(
+            self.text("docs/agents/builder.md")))
+        self.assertIn("After a clear review, push nothing, Nits included, and follow [After merge](after-merge.md), "
+                      "Wait.", builder)
+        after = flat(self.text("docs/agents/after-merge.md"))
+        self.assertIn("- **Wait**: a clear review at medium or high is `Important: 0` with a `Reviewer` `success` "
+                      "status or a Merge summary on the head. Then the Builder pushes no commit, Nits included, "
+                      "since the pinned merge names that head, and arms a 50-minute `merge` wait "
+                      "(`AGENTS.md`, How to start).", after)
+        self.assertIn("A Builder unable to wait keeps its worktree and stops; nobody nudges it.", after)
+        self.assertIn("- **In-session return** (medium and high):", after)
+        handoff = flat(Section("docs/agents/merge-summary.md", "## The merge handoff").read(
+            self.text("docs/agents/merge-summary.md")))
+        self.assertIn("2. **At medium and high**, use the original Builder's wait state", handoff)
