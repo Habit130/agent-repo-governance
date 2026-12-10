@@ -20,12 +20,15 @@ Prepare both changes in the cutting PR.
 
 The cutting PR's end-to-end run (#44 §11) is an Initialize of the public sandbox. Review in
 this repository clears first: on the head, CI and the [core Commands](../agents/build.md#commands) pass,
-the `bot-1` slot's review is complete and the Reviewer has no open Important finding. Only then
-run the reset, this run and the version's live checks, so review fixes land before the sandbox
+every review this repository's adopted policy requires on that head is complete, and the
+Reviewer has no open Important finding. Only then run the reset, this run and the version's
+live checks, so review fixes land before the sandbox
 runs. Every result names the commit it ran on. The version cut is the highest released one
 in the store: `reset` reads this checkout's, and `end-to-end` the store in the plugin it
-builds from the head's commit. Both read the version's manifest and refuse a version whose
-manifest names no supported review bots. From version 4, the reset describes one review bot
+builds from the head's commit. Both read the version's manifest. Below version 9 they refuse a
+version whose manifest names no supported review bots. From version 9 the supported bots are
+optional extras: an empty enabled list is valid, neither step requires or requests a bot, and
+the reset names no bot slot. From version 4 to 8, the reset describes one review bot
 slot and habit confirms the enabled list during Initialize.
 
 1. **The reset.** `live.py reset --sandbox public` opens a sandbox PR whose commit holds exactly
@@ -44,7 +47,8 @@ slot and habit confirms the enabled list during Initialize.
    clone it builds the session-only plugin `cut` from the head's committed generator
    (`git archive`), so an ignored file in this checkout stays out. The seed holds no record, so
    the run is an Initialize at the version cut. It writes `end-to-end.json`: the before state,
-   with the rulesets' enforcement, the version, the manifest's supported review bots and the
+   with the rulesets' enforcement, the version, the manifest's supported review bots (from
+   version 9, supported but optional; the enabled list may be empty) and the
    plugin's identity hash, which the run's issue must name. Then it prints habit's line.
    It runs from any harness or a plain terminal.
 3. **habit's run.** habit starts Claude Code with that line in a terminal of their own, never
@@ -52,10 +56,14 @@ slot and habit confirms the enabled list during Initialize.
    agent account on the real machine. habit types `/cut:govern-repository`: the bare name
    resolves the installed copy. habit answers the confirmation, which lists the three rulesets
    for the owner script to replace and, from version 3, the review bots to enable in preference
-   order. Then habit follows that run's Builder through the high path. Version 3 takes two bot
-   slots, each covered by a review or the owner's waiver for the head. From version 4,
+   order. From version 9, supported bots are optional extras with an empty list proposed by
+   default, so habit confirms none or any subset in preference order; no bot request follows
+   unless habit enabled one and the Builder asks. Then habit follows that run's Builder through
+   the high path. Version 3 takes two bot slots, each covered by a review or the owner's
+   waiver for the head. From version 4,
    choose the provider under [Review bots](../agents/review-bots.md) and follow the
-   Builder's request instructions. For the provider's position in the summary, see
+   Builder's request instructions. From version 9 no bot is required on the Initialize PR's head.
+   For the provider's position in the summary, see
    [On the PR](../agents/merge-summary.md#on-the-pr). Start the Reviewer with exactly the start
    instruction the Builder gives (#149). At version 3 its model vendor differs from the
    Builder's. From version 4 it differs from every Builder session that pushed to the PR.
@@ -72,7 +80,10 @@ slot and habit confirms the enabled list during Initialize.
    high-risk report. For v3, record the completed review or valid owner waiver on that head
    for each bot slot. From v4, record the completed review filling the one slot,
    any fallback, and which Builder and Reviewer session marks establish the vendor check.
-   Record habit's squash merge and Merge watch's push run on it. From version 3 the run must
+   From version 9, record the cross-vendor Reviewer's Comment review and successful status
+   and, only if an optional bot ran on the head, its completed review; no bot slot, fallback
+   or waiver is recorded for it. Record habit's squash merge and Merge watch's push run on it.
+   From version 3 the run must
    report that it read the bots from the record the merge adds, say `No miss in this push event.`
    and have no `UNREADABLE` line. From v5 also require a successful push audit with no
    `INCOMPLETE` line. Record the after-merge report and the rulesets after the owner-script

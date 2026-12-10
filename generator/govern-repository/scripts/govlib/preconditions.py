@@ -20,7 +20,8 @@ accepting habit's invitation) or `not checked` (an earlier item it needs failed)
 - versions: the store has a released version, and the record is no newer than it;
 - review bots: their connection is on habit's checklist, since the agent can't read it; the
   bots are the installed version's manifest's `review_bots`, or Bugbot and the Codex review
-  bot for a version without them.
+  bot for a version without them. From version 9 the supported bots are optional extras:
+  only a bot habit enables needs connecting, and an empty enabled list needs none.
 
 Nothing here writes.
 """
@@ -62,6 +63,12 @@ REVIEW_BOTS = {
 }
 
 
+# From version 9 the manifest's supported review bots are optional extras (the version 9
+# merge_watch template carries the same boundary): an empty enabled list is valid and needs
+# no connection.
+OPTIONAL_BOTS_VERSION = 9
+
+
 def review_bots_item(result, manifest, repository, private):
     """The review bots on habit's checklist: the installed version's supported bots, or version 1 and 2's pair."""
     where = repository or "the repository"
@@ -74,6 +81,20 @@ def review_bots_item(result, manifest, repository, private):
         )
         return
     bots = [REVIEW_BOTS[bot] for bot in manifest["review_bots"]]
+    version = manifest.get("version")
+    if isinstance(version, int) and version >= OPTIONAL_BOTS_VERSION:
+        result.add(
+            "review bots", "habit",
+            "the agent can't read %s connection; from version 9 the supported review bots are "
+            "optional extras, so an empty enabled list needs no connection" % " or ".join(whose for whose, _ in bots),
+        )
+        result.ask(
+            "review bots",
+            "connect only the review bots habit enables at Initialize — %s — to %s%s; enabling none "
+            "needs no connection" % (" and ".join(step for _, step in bots), where,
+                                     "; on a private repository, each enabled one's access to it" if private else ""),
+        )
+        return
     result.add("review bots", "habit", "the agent can't read %s connection" % " or ".join(whose for whose, _ in bots))
     result.ask(
         "review bots",

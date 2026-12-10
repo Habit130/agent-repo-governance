@@ -41,7 +41,8 @@ token's read of the merge-time PR description. An `INCOMPLETE` line identifies
 the evidence the workflow could not establish and appears in the probe result.
 
 For **version 9**, prepare the botless `merge-watch-v9-high`, `merge-watch-v9-medium`
-and `merge-watch-v9-miss` probes in the public sandbox (`--version 9`). No bot runs:
+and `merge-watch-v9-miss` probes in the public sandbox (`--version 9`). Prepare renders
+version 9 with an empty enabled bot list, and no bot runs:
 the clean probes post a successful `Reviewer` status and a summary listing only
 `self-verification` and `reviewer` (the high probe also records
 `Security review applies: no`), and habit merges each with its printed pinned
@@ -105,7 +106,9 @@ From 2026-12-02, GitHub blocks `pull_request_target` in public repositories with
   with `python3 tests/live/live.py --help`.
   1. habit runs the line from `live.py sandbox-command` once and connects the bots for the
      checked version in both sandboxes (Codex connector, Copilot for v3, Cursor app for v2
-     probes only). Run `live.py seed --sandbox <s>` to accept the invitation and seed the empty branch.
+     probes only). Version 9 checks connect no bot: its supported bots are optional extras
+     and its probes render with zero enabled bots. Run `live.py seed --sandbox <s>` to accept
+     the invitation and seed the empty branch.
   2. At the pushed head, run `live.py prepare --pr <n> --sandbox <s> --probe <name>...`.
      To check a later version, including the draft, pass `--version <n>`. habit runs the
      printed pinned merge, owner and probe commands in order. Keep their output in the check directory.
