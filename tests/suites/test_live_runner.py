@@ -2060,7 +2060,7 @@ class MergeWatchV9Probes(support.TempDirCase):
     def setUp(self):
         support.TempDirCase.setUp(self)
         self.sandbox = MergeWatchV3Sandbox(tempfile.mkdtemp(prefix="check-", dir=self.tmp))
-        self.sandbox.version = 9
+        self.sandbox.version = self.VERSION
         self.statuses_by_head = {}
         original_gh, original_read = self.sandbox.gh, self.sandbox.read
 

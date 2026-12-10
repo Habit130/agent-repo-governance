@@ -35,7 +35,7 @@ v9 让 review bot 变为可选、独立 Reviewer 从 medium 起必备，统一�
 
 - 强制的 `bot-1` 槽、bot 兜底补位、Copilot 陪审规则和 `bot-1` waiver 退役。此后没有任何 tier 要求 bot；可选 bot 若在 head 上运行，其 Important 发现仍然有效并记录为一次可选审查。拒绝可选 bot 的 Important 时，low 只升到 medium 并引入独立 Reviewer，medium 和 high 由该 tier 的 Reviewer 裁决，不再升 tier。
 - medium 起必须有独立 Reviewer：medium 允许与 Builder 相同厂商的模型，high 必须使用不同厂商。`reviewer` waiver 扩展到 medium 和 high。Nit 在任何 tier 都只是建议，不再阻塞合并或拖住 Merge summary。
-- v9 的 Merge watch 按合并时 base 的版本审计：v9 及以后的仓库走无 bot 的审查阶梯，summary 只声明 `self-verification` 和 `reviewer`（high 另记安全审查适用性）。v4 到 v8 的历史审计规则保持不变。可选 bot 的 probe（`merge-watch-v9-high`、`merge-watch-v9-medium`、`merge-watch-v9-miss`）覆盖三条路径。
+- v9 的 Merge watch 按合并时 base 的版本审计：v9 及以后的仓库走无 bot 的审查阶梯，summary 只声明 `self-verification` 和 `reviewer`（high 另记安全审查适用性）。v4 到 v8 的历史审计规则保持不变。无 bot 运行的 probe（`merge-watch-v9-high`、`merge-watch-v9-medium`、`merge-watch-v9-miss`，enabled list 为空）覆盖三条路径。
 
 **统一的 PR 等待路由和有界的自动唤醒。** 见 PR #496、PR #501 和 PR #505。采用 v9 后，Claude Code、OpenCode、deepseekharness Desktop、Codex Desktop Local 和 Antigravity app 的 Builder 与 Reviewer 都通过已安装的 `wait-on-pr` 等待，不再按 harness 分别处理。
 
@@ -55,7 +55,7 @@ v9 让 review bot 变为可选、独立 Reviewer 从 medium 起必备，统一�
 ## 离线预期和验证范围
 
 - PR #493 统一等待引擎后，离线 replay 覆盖五种 harness 的身份互斥、各自的 slot、方向性唤醒和 50 分钟墙钟期限。PR #501 和 PR #505 分别为 deepseekharness 和 OpenCode 新增 driver 测试：arm、stop、notice 生命周期，不合规的 session token 被拒且不打印原文。
-- PR #494 更新 Merge watch 的状态、声明和 historical policy 测试，并新增 v9 的 waiver 资格 fixture；v9 的 summary 只声明可选 bot 的完成或兜底，历史 v4 到 v8 的状态解析保持不变。PR #495 让 live runner 在 v9 切版、reset、end-to-end 和 prepare 时都不要求 bot，空的 enabled list 可以正常渲染和 compare。
+- PR #494 更新 Merge watch 的状态、声明和 historical policy 测试，并新增 v9 的 waiver 资格 fixture；v9 的 summary 对可选 bot 只声明完成或兜底，未运行的可选 bot 不声明，历史 v4 到 v8 的状态解析保持不变。PR #495 让 live runner 在 v9 切版、reset、end-to-end 和 prepare 时都不要求 bot，空的 enabled list 可以正常渲染和 compare。
 - PR #475 新增 Initialize 审查范围和裸编号检测的测试（覆盖 v9 及以后每个渲染版本）。PR #473 和 PR #485 的测试向 owner script 的 preconditions 注入带标记的 gate.py 和字节码缓存：核对未通过时标记必须不存在，核对通过时只执行已核对的源码。
 - PR #476 让 inspect 为每个 PR job 输出 checkout 事实并同步 Initialize 回滚清单，PR #483 把回滚清单的核对改为从 target state 和最新 draft 的 owner script 派生。PR #482 新增测试，保证无法解析的 workflow 原文不会出现在 inspect 输出中。
 - PR #477 新增 reuse 裁决测试；PR #484 只刷新 `tests/unit_durations.json` 的计时数值，不改任何预期结果。PR #496 的测试用已安装 helper 的事件判断核对文档里的 evidence 首行和 Merge summary 标题正是唤醒对方的信号。
