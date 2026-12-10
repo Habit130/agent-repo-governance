@@ -23,7 +23,7 @@ Read first; binds every harness and role with `docs/agents/`.
 
 - **Role & GitHub**: one role/session; subagent tasks name inherited parent role. No role: read-only; habit's change request makes it a Builder (`builder.md`, A direct request). GitHub uses agent account (`gh` default login).
 
-Manual invocation: habit types harness prefix, pastes block once (bare line: no prefix/label/trailing punctuation; only tested prefixed messages observed). **Default** unless row overrides: 1-paste unverified; no machine rules against `ghm`/Actions-secret writes (instruction only).
+Manual invocation: habit types harness prefix, pastes once (bare line: no prefix/label/trailing punctuation; only tested prefixed messages seen). **Default** unless row overrides: 1-paste unverified; no machine rules against `ghm`/Actions-secret writes (instruction only).
 
 | Harness | Start & prefix | Overrides & limits |
 | --- | --- | --- |
