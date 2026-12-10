@@ -474,7 +474,7 @@ V9_OVERRIDES = {
     "`/name`; habit picks sandbox | No generator. |":
         '| deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; '
         "`/name`; habit picks sandbox | `/name` 1 paste supported (contract + habit report); "
-        "nesting observed to depth 2. No generator. |",
+        "depth-2 nesting cap observed. No generator. |",
     "Poll ≤5 min; Codex Desktop Local Builder/Reviewer uses installed `wait-on-pr` if available, "
     "else polls ≤5 min or stops and says what it waits for.": PR_WAITING_FALLBACK_V9,
     "PR waiting/fallback follows `AGENTS.md`, How to start":

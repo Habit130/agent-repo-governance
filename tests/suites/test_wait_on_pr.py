@@ -21,6 +21,7 @@ import wait_on_pr as wait
 RECORD = json.loads((ROOT / "tests/fixtures/wait-on-pr/pr-268.json").read_text())
 OWNER = "Habit130"
 AGENT = "Habit098"
+DSH_TOKEN = "Ab3dEf6hIjKlMnOpQrStUvWxYz0123456789_-aBcDeF"
 OUTSIDER = "outside-account"
 
 
@@ -445,7 +446,7 @@ class WaitLifecycle(unittest.TestCase):
         codex = {"CODEX_THREAD_ID": self.slot.thread}
         native = {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread}
         claude = {"CLAUDE_CODE_SESSION_ID": self.slot.thread}
-        dsh = {"DSH_SESSION_ID": "Ab3dEf6hIjKlMnOpQrStUvWxYz0123456789_-aBcDeF"}
+        dsh = {"DSH_SESSION_ID": DSH_TOKEN}
         self.slot.start()
         active = self.slot.current()
         for env, harness in (({}, "antigravity"), (codex, "antigravity"), (native, "codex"),
@@ -488,7 +489,7 @@ class WaitLifecycle(unittest.TestCase):
                          "late or duplicate")
 
     def test_dsh_prints_one_native_completion_and_keeps_its_own_slot(self):
-        token = "Ab3dEf6hIjKlMnOpQrStUvWxYz0123456789_-aBcDeF"
+        token = DSH_TOKEN
         dsh = {"DSH_SESSION_ID": token}
         codex = {"CODEX_THREAD_ID": self.slot.thread}
         with mock.patch.object(wait, "github_cli", return_value="gh"), \
@@ -518,13 +519,16 @@ class WaitLifecycle(unittest.TestCase):
         for value in ("", "has space", "../traversal", "a/b", "a.b", "a;b", "a\nb", "tab\tid"):
             for action in ("stop", "arm"):
                 args = [action, "owner/repo", "268"] + (["role"] if action == "arm" else [])
-                with self.subTest(value=value, args=args), redirect_stderr(StringIO()), \
+                errors = StringIO()
+                with self.subTest(value=value, args=args), redirect_stderr(errors), \
                         mock.patch.object(wait, "Slot", side_effect=AssertionError), \
                         self.assertRaises(SystemExit):
                     self.command({"DSH_SESSION_ID": value}, *args, "--harness", "dsh")
+                if value:
+                    self.assertNotIn(value, errors.getvalue())
 
     def test_dsh_direction_suppresses_noise_the_broad_role_wakes_on(self):
-        token = "Ab3dEf6hIjKlMnOpQrStUvWxYz0123456789_-aBcDeF"
+        token = DSH_TOKEN
         identity = {"DSH_SESSION_ID": token}
         def sleep(seconds):
             self.time += seconds
@@ -656,7 +660,7 @@ class WaitLifecycle(unittest.TestCase):
         identities = {"codex": {"CODEX_THREAD_ID": self.slot.thread},
                       "claude": {"CLAUDE_CODE_SESSION_ID": self.slot.thread},
                       "antigravity": {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread},
-                      "dsh": {"DSH_SESSION_ID": "Ab3dEf6hIjKlMnOpQrStUvWxYz0123456789_-aBcDeF"}}
+                      "dsh": {"DSH_SESSION_ID": DSH_TOKEN}}
         for kind in ("role", "merge"):
             for harness, identity in identities.items():
                 with self.subTest(kind=kind, harness=harness), \

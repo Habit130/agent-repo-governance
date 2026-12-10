@@ -310,8 +310,8 @@ def watch(slot, kind, read, send, clock=time.time, sleep=time.sleep, readiness="
         if baseline is None:
             if failures:
                 print("Recheck GitHub for activity during baseline recovery.", flush=True)
-            shown = "dsh session" if getattr(slot, "harness", None) == "dsh" else slot.thread
-            print("Armed %s for %s in thread %s, nonce %s" % (slot.pr, kind, shown, nonce), flush=True)
+            where = "dsh session" if getattr(slot, "harness", None) == "dsh" else "thread " + slot.thread
+            print("Armed %s for %s in %s, nonce %s" % (slot.pr, kind, where, nonce), flush=True)
         reason = event(baseline, current, readiness)
         if reason:
             slot.deliver(nonce, kind, reason, failures, send)

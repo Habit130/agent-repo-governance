@@ -169,7 +169,7 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
         # its waiting route is the unified paragraph above, named once.
         dsh_row = rows["deepseekharness"]
         self.assertIn("1 paste supported (contract + habit report)", dsh_row)
-        self.assertIn("nesting observed to depth 2", dsh_row)
+        self.assertIn("depth-2 nesting cap observed", dsh_row)
         self.assertIn("No generator.", dsh_row)
         self.assertNotIn("wait-on-pr", dsh_row)
 
