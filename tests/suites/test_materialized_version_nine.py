@@ -125,7 +125,8 @@ class VersionNineOptionalReviewBots(VersionThreeRendered):
         self.assertNotIn("Check the bot slot", reviewer)
         self.assertNotIn("Exhausted bot slot", reviewer)
         agents = self.text("AGENTS.md")
-        self.assertIn("- **Reviewer**: medium and high (`review-bots.md`).", agents)
+        self.assertIn("- **Reviewer**: medium and high. Separate context;", agents)
+        self.assertNotIn("- **Reviewer**: medium and high (`review-bots.md`).", agents)
         self.assertNotIn("medium as bot substitute", agents)
 
     def test_merge_summary_declares_only_optional_bots_that_ran(self):

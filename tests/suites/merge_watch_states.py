@@ -312,12 +312,11 @@ class ReviewGrammarCases:
     def test_slot_state_and_provider_order(self):
         def slot_verdict(state, provider, order, tier, version):
             if version >= 9:
-                # Optional bot: a declared completion is verified; an exhaustion state or
-                # a bot waiver is never a valid v9 declaration.
-                if state == "clear":
-                    return () if provider in order[:1] else ("bot-1",)
-                if state == "fallback":
-                    return () if provider in order[1:] else ("bot-1",)
+                # Optional bot: a declared completion is verified by its head evidence
+                # whatever its list place; an exhaustion state or a bot waiver is never
+                # a valid v9 declaration.
+                if state in ("clear", "fallback"):
+                    return ()
                 if state in ("unavailable", "no-provider"):
                     return ("bot-1",)
                 if state == "waived":

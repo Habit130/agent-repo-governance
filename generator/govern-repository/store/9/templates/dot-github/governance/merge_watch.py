@@ -48,8 +48,8 @@ time or retry budget runs out. For each pushed commit:
     `unavailable` or `no-provider` slot needs that medium substitution even with a slot
     waiver. With a known bot policy, either state at low or high records a missing bot.
     From version 9, review bots are optional and no tier requires a bot slot: a declared
-    optional bot entry still needs its named provider's completed review on the head, in that
-    provider's place in the enabled list. An `unavailable` or `no-provider` declaration is not
+    optional bot entry still needs its named provider's completed review on the head,
+    whatever that provider's place in the enabled list. An `unavailable` or `no-provider` declaration is not
     a valid version 9 declaration and records a missing bot; neither state substitutes for
     the required Reviewer. For an unused low slot, see `docs/agents/merge-summary.md`, On the PR.
     `PROVIDERS` holds one reader per provider.
@@ -1086,15 +1086,15 @@ def _bot_slot(pull, summary, bots, tier, agent, version=None):
     if bots is None:
         return UNKNOWN
     if version >= OPTIONAL_BOTS_VERSION:
-        # Optional at version 9: only a declared completion is a valid bot entry. An
-        # exhaustion or waiver declaration records a missing bot and never fills the
-        # separately required Reviewer.
+        # Optional at version 9: only a declared completion is a valid bot entry, verified
+        # by that provider's completion on the head whatever its place in the enabled
+        # list. An exhaustion or waiver declaration records a missing bot and never fills
+        # the separately required Reviewer.
         if not isinstance(summary, dict) or "bot-1" not in summary:
             return True
         state, provider = summary["bot-1"]
         if state in ("clear", "fallback"):
-            allowed = bots[:1] if state == "clear" else bots[1:]
-            return provider in allowed and PROVIDERS[provider](pull)
+            return PROVIDERS[provider](pull)
         return False
     if summary is None or summary is UNKNOWN or "bot-1" not in summary:
         completed = any_evidence(PROVIDERS[bot](pull) for bot in bots)

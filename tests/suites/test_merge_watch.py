@@ -714,11 +714,22 @@ class VersionNineMergeWatch(unittest.TestCase):
                 case.order(bots)
                 case.check(self, self.watch)
 
-    def test_a_declared_optional_bot_is_verified_but_needs_no_completion_when_undeclared(self):
+    def test_a_declared_optional_bot_needs_its_completion_on_the_head(self):
         case = self.case("medium", ["self-verification=clear", "bot-1=clear(copilot)", "reviewer=clear"])
         case.check(self, self.watch)
         case.reviews[0]["state"] = "PENDING"
         case.check(self, self.watch, ("bot-1",))
+
+    def test_a_declared_bot_off_the_enabled_list_or_out_of_order_passes_when_it_completed(self):
+        # Empty enabled list, and a later-listed bot requested directly: the audit verifies
+        # the declared provider's completion, not its place in the list.
+        for bots in ((), ("codex", "copilot")):
+            with self.subTest(bots=bots):
+                case = self.case("medium", ["self-verification=clear", "bot-1=clear(copilot)", "reviewer=clear"])
+                case.order(bots)
+                case.check(self, self.watch)
+                case.reviews[0]["state"] = "PENDING"
+                case.check(self, self.watch, ("bot-1",))
 
     def test_bot_waiver_and_substitution_states_are_not_version_9_substitutes(self):
         case = self.case("medium", ["self-verification=clear", "bot-1=waived(codex)"])
@@ -751,7 +762,6 @@ class VersionNineMergeWatch(unittest.TestCase):
     def test_version_4_to_8_bases_keep_their_bot_rules_under_the_v9_audit(self):
         for base in (4, 5, 6, 7, 8):
             with self.subTest(base=base):
-                title_head = None if base >= 5 else slice(0, 7)
                 case = ReviewCase(base, "medium")
                 head = case.head if base >= 5 else case.head[:7]
                 case.declare(["self-verification=clear", "bot-1=clear(copilot)"], title_head=head)
