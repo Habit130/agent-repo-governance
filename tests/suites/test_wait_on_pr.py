@@ -22,6 +22,8 @@ RECORD = json.loads((ROOT / "tests/fixtures/wait-on-pr/pr-268.json").read_text()
 OWNER = "Habit130"
 AGENT = "Habit098"
 DSH_TOKEN = "Ab3dEf6hIjKlMnOpQrStUvWxYz0123456789_-aBcDeF"
+# 30 characters (3-letter prefix, underscore, 26 alphanumerics), as ticket #498 observed.
+OPENCODE_TOKEN = "ses_Ab3dEf6hIjKlMnOpQrStUvWxYz"
 OUTSIDER = "outside-account"
 
 
@@ -447,6 +449,7 @@ class WaitLifecycle(unittest.TestCase):
         native = {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread}
         claude = {"CLAUDE_CODE_SESSION_ID": self.slot.thread}
         dsh = {"DSH_SESSION_ID": DSH_TOKEN}
+        opencode = {"OPENCODE_SESSION_ID": OPENCODE_TOKEN}
         self.slot.start()
         active = self.slot.current()
         for env, harness in (({}, "antigravity"), (codex, "antigravity"), (native, "codex"),
@@ -458,7 +461,14 @@ class WaitLifecycle(unittest.TestCase):
                              ({}, "dsh"), (codex, "dsh"), (native, "dsh"), (claude, "dsh"),
                              (dsh, "codex"), (dsh, "antigravity"), (dsh, "claude"),
                              (dict(codex, **dsh), "dsh"), (dict(native, **dsh), "dsh"),
-                             (dict(claude, **dsh), "dsh"), (dict(codex, **dsh), "codex")):
+                             (dict(claude, **dsh), "dsh"), (dict(codex, **dsh), "codex"),
+                             ({}, "opencode"), (codex, "opencode"), (native, "opencode"),
+                             (claude, "opencode"), (dsh, "opencode"),
+                             (opencode, "codex"), (opencode, "antigravity"), (opencode, "claude"),
+                             (opencode, "dsh"),
+                             (dict(codex, **opencode), "opencode"), (dict(native, **opencode), "opencode"),
+                             (dict(claude, **opencode), "opencode"), (dict(dsh, **opencode), "opencode"),
+                             (dict(codex, **opencode), "codex"), (dict(dsh, **opencode), "dsh")):
             for action in ("stop", "arm"):
                 args = [action, "owner/repo", "268"] + (["role"] if action == "arm" else [])
                 with self.subTest(env=env, args=args), redirect_stderr(StringIO()), \
@@ -542,6 +552,70 @@ class WaitLifecycle(unittest.TestCase):
                     mock.patch.object(wait.time, "sleep", side_effect=sleep):
                 return self.command(identity, "arm", "owner/repo", "268", "role",
                                     "--harness", "dsh", *flags)
+        self.assertIn("event=change", arm())
+        for direction in ("review", "builder"):
+            with self.subTest(direction=direction):
+                output = arm("--direction", direction)
+                self.assertIn("event=merged", output)
+                self.assertNotIn("event=change", output)
+                self.assertNotIn(token, output)
+
+    def test_opencode_prints_one_native_completion_and_keeps_its_own_slot(self):
+        token = OPENCODE_TOKEN
+        self.assertEqual(len(token), 30)
+        opencode = {"OPENCODE_SESSION_ID": token}
+        codex = {"CODEX_THREAD_ID": self.slot.thread}
+        with mock.patch.object(wait, "github_cli", return_value="gh"), \
+                mock.patch.object(wait, "github_read", return_value={"state": "MERGED"}):
+            output = self.command(opencode, "arm", "owner/repo", "268", "role", "--harness", "opencode")
+        self.assertIn("Registration nonce=", output)
+        self.assertIn("Armed", output)
+        self.assertNotIn(token, output)
+        notice, = [line for line in output.splitlines() if line.startswith("wait-on-pr ")]
+        self.assertIn("owner/repo#268 event=merged nonce=", notice)
+        nonce = notice.split("nonce=")[1]
+        opencode_slot = wait.Slot(Path(self.temp.name), "owner/repo", 268, token, "opencode")
+        for harness in ("codex", "antigravity", "claude", "dsh"):
+            with self.subTest(harness=harness):
+                other = wait.Slot(Path(self.temp.name), "owner/repo", 268, token, harness)
+                self.assertNotEqual(opencode_slot.directory, other.directory)
+        self.assertEqual(json.loads(opencode_slot.receipt(nonce).read_text())["outcome"],
+                         "printed; resume unconfirmed")
+        self.assertEqual(self.command(opencode, "stop", "owner/repo", "268", "--harness", "opencode",
+                                      "--notice", nonce).strip(), "merged")
+        self.assertEqual(self.command(opencode, "stop", "owner/repo", "268", "--harness", "opencode",
+                                      "--notice", nonce).strip(), "late or duplicate")
+        self.assertEqual(self.command(codex, "stop", "owner/repo", "268", "--notice", nonce).strip(),
+                         "late or duplicate")
+
+    def test_opencode_rejects_malformed_session_ids_without_printing_them(self):
+        for value in ("", "has space", "../traversal", "a/b", "a.b", "a;b", "a\nb", "tab\tid",
+                      "ses_bad!", "ses\x7fbad"):
+            for action in ("stop", "arm"):
+                args = [action, "owner/repo", "268"] + (["role"] if action == "arm" else [])
+                errors = StringIO()
+                with self.subTest(value=value, args=args), redirect_stderr(errors), \
+                        mock.patch.object(wait, "Slot", side_effect=AssertionError), \
+                        self.assertRaises(SystemExit):
+                    self.command({"OPENCODE_SESSION_ID": value}, *args, "--harness", "opencode")
+                if value:
+                    self.assertNotIn(value, errors.getvalue())
+
+    def test_opencode_direction_suppresses_noise_the_broad_role_wakes_on(self):
+        token = OPENCODE_TOKEN
+        identity = {"OPENCODE_SESSION_ID": token}
+        def sleep(seconds):
+            self.time += seconds
+        def arm(*flags):
+            self.time = 0
+            observations = [snapshot(github()), snapshot(github(nit=True)),
+                            snapshot({"state": "MERGED"})]
+            with mock.patch.object(wait, "github_cli", return_value="gh"), \
+                    mock.patch.object(wait, "github_read", side_effect=observations), \
+                    mock.patch.object(wait.time, "time", side_effect=lambda: self.time), \
+                    mock.patch.object(wait.time, "sleep", side_effect=sleep):
+                return self.command(identity, "arm", "owner/repo", "268", "role",
+                                    "--harness", "opencode", *flags)
         self.assertIn("event=change", arm())
         for direction in ("review", "builder"):
             with self.subTest(direction=direction):
@@ -660,7 +734,8 @@ class WaitLifecycle(unittest.TestCase):
         identities = {"codex": {"CODEX_THREAD_ID": self.slot.thread},
                       "claude": {"CLAUDE_CODE_SESSION_ID": self.slot.thread},
                       "antigravity": {"ANTIGRAVITY_CONVERSATION_ID": self.slot.thread},
-                      "dsh": {"DSH_SESSION_ID": DSH_TOKEN}}
+                      "dsh": {"DSH_SESSION_ID": DSH_TOKEN},
+                      "opencode": {"OPENCODE_SESSION_ID": OPENCODE_TOKEN}}
         for kind in ("role", "merge"):
             for harness, identity in identities.items():
                 with self.subTest(kind=kind, harness=harness), \

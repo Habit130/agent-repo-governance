@@ -23,21 +23,21 @@ Read first; binds every harness and role with `docs/agents/`.
 
 - **Role & GitHub**: one role/session; subagent tasks name inherited parent role. No role: read-only; habit's change request makes it a Builder (`builder.md`, A direct request). GitHub uses agent account (`gh` default login).
 
-Manual invocation: habit types harness prefix, pastes whole block once (bare skill line: no prefix/label/trailing punctuation; observations cover only tested prefixed messages). **Default** unless row overrides: one paste unverified; no machine rules against `ghm`/Actions-secret writes (instructions only).
+Manual invocation: habit types harness prefix, pastes once (bare line: no prefix/label/trailing punctuation; only tested prefixed messages seen). **Default** unless row overrides: 1-paste unverified; no machine rules against `ghm`/Actions-secret writes (instruction only).
 
 | Harness | Start & prefix | Overrides & limits |
 | --- | --- | --- |
 | Claude Code | Terminal arg if no manual skill; `/name` | With `/name`, only a fresh first-message paste is verified (`.claude/CLAUDE.md`, Claude Code). Machine rules block `ghm`/Actions-secret writes; generator runs; PR waiting: `.claude/CLAUDE.md`, Waiting. |
-| OpenCode | `opencode --prompt "<start instruction>"`; `@name` | Machine rules block `ghm`/Actions-secret writes; generator runs. |
+| OpenCode | `opencode --prompt "<start instruction>"`; `@name` | `@name` 1-paste supported (documented + habit); level-1 subagents only. Machine rules block `ghm`/Actions-secret writes; generator runs. |
 | deepseekharness | Desktop 1st message or `dsh --profile headless "<start instruction>"`; `/name`; habit picks sandbox | `/name` 1 paste supported (contract + habit); depth-2 nesting cap observed. No generator. |
 | Codex harness | Local-mode app chat 1st message in repo dir (never Worktree mode); `$name` (app/CLI); habit picks sandbox | App fresh 1st-message paste verified; CLI paste unverified. Partial machine rules (`ghm`/Actions-secret writes). Repo trusted; no cloud tasks; no generator. |
 | Antigravity app | Local Checkout, habit's Auto preset, 2 folders: checkout + persistent sibling worktree dir named for checkout (Builder & temp Reviewer worktrees go there; no New Worktree mode/remote projects); send start block first; `/` | `/` + 1 paste verified in fresh chat. With habit's whole-spec approval, use [`implement-spec`](docs/agents/builder.md#whole-spec-delivery). No-history subagents: `research`, or `self` for commands. No generator, Antigravity CLI, Dynamic Workflows, Swarm, Teamwork or remote agents. |
 
-**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local, Antigravity app and deepseekharness Desktop arm installed `wait-on-pr` (50-minute wall-clock deadline) after round's last GitHub write. OpenCode or any other harness, missing skill or failed startup: stop, say what you wait for; Codex may first poll ≤5 min. At deadline, report what you await, keep worktree, stop. habit's "continue" resumes.
+**PR waiting**: Builder/Reviewer in Claude Code, Codex Desktop Local, Antigravity app, deepseekharness Desktop and OpenCode arm `wait-on-pr` (50-min wall-clock deadline) after round's last write. Other harness/missing skill/failed startup: stop, say what you wait for; Codex may first poll ≤5 min. At deadline report what you await, keep worktree, stop. habit's "continue" resumes.
 
 ## Flow at a glance
 
-Planner prepares tickets/dispatch; habit starts Builder to implement, self-verify, and open one tiered PR (except results-comment tickets); reviews run; habit reads Merge summary and runs pinned merge command (`docs/agents/review.md`).
+Planner prepares tickets/dispatch; habit starts Builder to implement, self-verify and open one tiered PR (except results-comment tickets); reviews run; habit reads Merge summary, runs pinned merge command (`docs/agents/review.md`).
 
 ## Hard limits
 
