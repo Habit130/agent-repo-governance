@@ -147,24 +147,31 @@ class VersionNineUnifiedWaiting(VersionThreeRendered):
     def helper(self):
         return runpy.run_path(os.path.join(support.REPO, "machine/skills/wait-on-pr/wait_on_pr.py"))
 
-    def test_agents_routes_the_three_waiting_harnesses_to_wait_on_pr_once(self):
+    def test_agents_routes_the_four_waiting_harnesses_to_wait_on_pr_once(self):
         agents = self.text("AGENTS.md")
         start = flat(Section("AGENTS.md", "## How to start").read(agents))
-        self.assertIn("**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local and Antigravity app "
-                      "arm the installed `wait-on-pr` skill (50-minute wall-clock deadline) after their round's "
-                      "last GitHub write.", start)
-        self.assertIn("Any other harness (OpenCode, deepseekharness), a missing skill or a failed startup: "
-                      "stop and say what you wait for; Codex may first poll ≤5 min.", start)
-        self.assertIn("At the deadline, report what you await, keep the worktree and stop. "
+        self.assertIn("**PR waiting**: Builder and Reviewer in Claude Code, Codex Desktop Local, Antigravity app "
+                      "and deepseekharness arm the installed `wait-on-pr` (50-minute wall-clock deadline) "
+                      "after round's last GitHub write.", start)
+        self.assertIn("OpenCode or any other harness, missing skill or failed startup: "
+                      "stop, say what you wait for; Codex may first poll ≤5 min.", start)
+        self.assertIn("At deadline, report what you await, keep worktree, stop. "
                       "habit's \"continue\" resumes.", start)
         self.assertEqual(agents.count("`wait-on-pr`"), 1)
         self.assertNotIn("PR waiting unverified", start)
         rows = {line.split("|")[1].strip(): line for line in agents.splitlines()
                 if line.startswith("| ") and not line.startswith("| Harness") and not line.startswith("| ---")}
-        for harness in ("Codex harness", "Antigravity app", "OpenCode", "deepseekharness"):
+        for harness in ("Codex harness", "Antigravity app", "OpenCode"):
             with self.subTest(harness=harness):
                 self.assertNotIn("wait", rows[harness].lower())
         self.assertIn("PR waiting: `.claude/CLAUDE.md`, Waiting.", rows["Claude Code"])
+        # The deepseekharness row records ticket 487's observations and keeps "No generator";
+        # its waiting route is the unified paragraph above, named once.
+        dsh_row = rows["deepseekharness"]
+        self.assertIn("1 paste supported (contract + habit report)", dsh_row)
+        self.assertIn("nesting observed to depth 2", dsh_row)
+        self.assertIn("No generator.", dsh_row)
+        self.assertNotIn("wait-on-pr", dsh_row)
 
     def test_claude_code_translates_waiting_to_the_skill(self):
         claude = self.text(".claude/CLAUDE.md")
