@@ -294,7 +294,7 @@ def checkout(job, events):
     if "pull_request_target" in events:
         return uncertain("under pull_request_target a checkout with no ref takes the base branch, not the PR")
     return {"ref": "merge_commit", "reasons": [
-        "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"]}
+        "actions/checkout with no ref tests GitHub's synthetic merge commit, not the PR head"]}
 
 
 def secrets(text):

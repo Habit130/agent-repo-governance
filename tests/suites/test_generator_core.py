@@ -71,10 +71,14 @@ class SeamA(support.TempDirCase):
             ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n"
                                         "  test:\n    runs-on: ubuntu-24.04\n    steps:\n" + checkout
                                         + "      - run: npm test\n",
+            ".github/workflows/filtered-merge.yml": "on:\n  pull_request:\n    paths: ['docs/**']\njobs:\n  test:\n    runs-on: x\n    steps:\n" + checkout,
+            ".github/workflows/filtered.yml": "on:\n  pull_request:\n    paths: ['docs/**']\njobs:\n  test:\n    runs-on: x\n    steps:\n" + head,
             ".github/workflows/head.yml": "on: pull_request_target\njobs:\n  test:\n    name: Head\n"
                                           "    runs-on: ubuntu-24.04\n    steps:\n" + head + head
                                           + "      - run: npm test\n        env:\n"
                                           "          TOKEN: ${{ secrets.NPM_TOKEN }}\n",
+            ".github/workflows/negated.yml": "on:\n  pull_request:\n    branches: ['**', '!main']\njobs:\n"
+                                             "  test:\n    runs-on: x\n    steps:\n" + checkout,
             ".github/workflows/odd.yml": (
                 "on: [pull_request]\njobs:\n"
                 "  blank:\n    runs-on: x\n    steps:\n" + checkout + "        with:\n          ref:\n"
@@ -87,8 +91,13 @@ class SeamA(support.TempDirCase):
                 "        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n"
                 "  continuing:\n    runs-on: x\n    steps:\n" + checkout + "        continue-on-error: true\n"
                 "  gated:\n    if: github.event_name == 'push'\n    runs-on: x\n    steps:\n" + checkout
+                + "  jobcoe:\n    continue-on-error: true\n    runs-on: x\n    steps:\n" + checkout
                 + "  mixed:\n    runs-on: x\n    steps:\n" + checkout + head
                 + "  none:\n    runs-on: x\n    steps:\n      - run: make test\n"
+                "  runcoe:\n    runs-on: x\n    steps:\n" + checkout
+                + "      - run: make test\n        continue-on-error: true\n"
+                "  runif:\n    runs-on: x\n    steps:\n" + checkout
+                + "      - run: make test\n        if: github.event_name == 'push'\n"
                 "  other:\n    runs-on: x\n    steps:\n" + checkout
                 + "        with:\n          repository: example/other\n"
                 "  shared:\n    uses: ./.github/workflows/shared.yml\n"),
@@ -116,7 +125,7 @@ class SeamA(support.TempDirCase):
         target = ["pull_request_target, with no filter that leaves a PR out"]
         refused = ("under pull_request_target actions/checkout refuses a fork PR's head unless the step sets "
                    "`allow-unsafe-pr-checkout: true`")
-        merge = "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"
+        merge = "actions/checkout with no ref tests GitHub's synthetic merge commit, not the PR head"
         odd = [job("blank", True, pr, "merge_commit", merge),
                job("branch", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
                job("conditional", True, pr, "uncertain",
@@ -127,9 +136,12 @@ class SeamA(support.TempDirCase):
                job("fixed", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
                job("gated", True, pr + ["its `if:` reports skipped when false, which counts"], "uncertain",
                    "the job has an `if:`, so it may not run on a PR"),
+               job("jobcoe", True, pr, "merge_commit", merge),
                job("mixed", True, pr, "uncertain", "its checkout steps disagree on the ref"),
                job("none", True, pr, "uncertain", "no actions/checkout step the reader recognizes"),
                job("other", True, pr, "uncertain", "a checkout step names another repository"),
+               job("runcoe", True, pr, "merge_commit", merge),
+               job("runif", True, pr, "merge_commit", merge),
                job("shared", True, pr + ["the check's name is uncertain: a reusable workflow names its checks "
                                          "after the called jobs"], "uncertain",
                    "a reusable workflow checks out in the called workflow", uncertain=True)]
@@ -140,9 +152,24 @@ class SeamA(support.TempDirCase):
             {"path": ".github/workflows/ci.yml", "secrets": [], "secrets_inherit": False, "readable": True,
              "triggers": {"pull_request": None, "push": {"branches": ["main"]}}, "uncertain": [],
              "jobs": [job("test", True, pr, "merge_commit", merge)]},
+            {"path": ".github/workflows/filtered-merge.yml", "secrets": [], "secrets_inherit": False,
+             "readable": True, "triggers": {"pull_request": {"paths": ["docs/**"]}}, "uncertain": [],
+             "jobs": [job("test", False,
+                          ["pull_request has a paths filter, so it doesn't run when no path matches"],
+                          "merge_commit", merge)]},
+            {"path": ".github/workflows/filtered.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request": {"paths": ["docs/**"]}}, "uncertain": [],
+             "jobs": [job("test", False,
+                          ["pull_request has a paths filter, so it doesn't run when no path matches"],
+                          "pr_head", "actions/checkout sets ref to the PR head SHA")]},
             {"path": ".github/workflows/head.yml", "secrets": ["NPM_TOKEN"], "secrets_inherit": False,
              "readable": True, "triggers": {"pull_request_target": None}, "uncertain": [],
              "jobs": [job("test", True, target, "uncertain", refused, name="Head")]},
+            {"path": ".github/workflows/negated.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request": {"branches": ["**", "!main"]}}, "uncertain": ["test"],
+             "jobs": [job("test", None,
+                          ["pull_request's branch filter ['**', '!main'] holds a negation, which may leave out main"],
+                          "merge_commit", merge, uncertain=True)]},
             {"path": ".github/workflows/odd.yml", "secrets": [], "secrets_inherit": False, "readable": True,
              "triggers": {"pull_request": None}, "uncertain": ["shared"], "jobs": odd},
             {"path": ".github/workflows/optin.yml", "secrets": [], "secrets_inherit": False, "readable": True,
@@ -834,15 +861,21 @@ class SkillFiles(unittest.TestCase):
     def test_build_document_ci_coverage_follows_the_inspected_checkout_ref(self):
         """Spec #467: Initialize states CI coverage from each PR job's checkout fact, never from a guess."""
         step = self.smoke_section("5. Writing").split(" 4. ", 1)[1].split(" 5. ", 1)[0]
-        for clause in ("Write its CI section from each PR job's `checkout.ref` in the inspection:",
-                       "`merge_commit` means PR CI tests GitHub's synthetic merge commit, so say that it covers "
-                       "no exact-head Verification command;",
-                       "`pr_head` covers only the commands that job runs on the head;",
-                       "`uncertain` claims no coverage and gives its reason;",
-                       "a workflow with `readable: false` claims no coverage and says only that the generator "
-                       "could not read it."):
+        for clause in ("Write its CI section from each PR job's inspection under one condition:",
+                       "a job covers a command only when `every_pr` is `true`, the job is not `uncertain`, its "
+                       "`checkout.ref` is `merge_commit` or `pr_head`, and neither the job nor the command's "
+                       "step has an `if:` or `continue-on-error`.",
+                       "`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers the unit "
+                       "and integration commands that job runs on that commit, but no exact-head or "
+                       "merge-base-sensitive command (such checks stay local);",
+                       "`pr_head` covers only the commands that job runs on the head.",
+                       "Everything else claims no coverage and gives its reason: `checkout.ref: uncertain`, "
+                       "`every_pr` not `true` (path-, branch- or type-filtered, or not known), a conditional "
+                       "job or step, or a workflow with `readable: false` (say only that the generator could "
+                       "not read it)."):
             with self.subTest(clause=clause):
                 self.assertIn(clause, step)
+        self.assertNotIn("so say that it covers no exact-head Verification command", step)
         sys.path.insert(0, os.path.join(self.SKILL, "scripts"))
         from govlib import render, store
         templates = store.Store(support.REAL_STORE)

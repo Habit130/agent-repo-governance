@@ -265,9 +265,9 @@ class CIConfiguration(unittest.TestCase):
     def test_ordered_build_commands_match_ci(self):
         build = support.read_text(os.path.join(support.REPO, "docs", "agents", "build.md"))
         table = build.split("\n## Commands\n", 1)[1].split("\n## ", 1)[0]
-        rows = re.findall(r"^\| ([2-6])\.[^|]+\| `([^`]+)` \|", table, re.M)
-        self.assertEqual([step for step, _ in rows], list("23456"))
-        stored, release, linux, py39, all_suites = (command for _, command in rows)
+        rows = re.findall(r"^\| ([2-7])\.[^|]+\| `([^`]+)` \|", table, re.M)
+        self.assertEqual([step for step, _ in rows], list("234567"))
+        stored, release, linux, py39, all_suites, exact = (command for _, command in rows)
 
         # The local base must expand in the shell. CI checks the event's first parent.
         local_base = '--base "$(git merge-base origin/main HEAD)"'
@@ -282,7 +282,7 @@ class CIConfiguration(unittest.TestCase):
             return [shlex.split(command) for command in re.findall(r"^        run: (.+)$", body, re.M)
                     if "tests/run.py" in command]
 
-        self.assertEqual(runner_commands("linux"), [shlex.split(cmd) for cmd in (stored, release, linux)])
+        self.assertEqual(runner_commands("linux"), [shlex.split(cmd) for cmd in (stored, release, linux, exact)])
         for shard in range(1, 4):
             with self.subTest(shard=shard):
                 invocation = shlex.split(all_suites) + ["--shard", f"{shard}/3", "--report", "$RUNNER_TEMP/shard.json"]
@@ -305,9 +305,11 @@ class CIConfiguration(unittest.TestCase):
                          ["ubuntu-24.04", "macos-15", "macos-15", "macos-15", "ubuntu-24.04"])
         report = "printf 'report=%s\\n' \"$(cat \"$RUNNER_TEMP/shard.json\")\" >> \"$GITHUB_OUTPUT\""
         self.assertEqual(re.findall(r"^        run: (.+)$", workflow, re.M), [
+            "git diff --check HEAD^1 HEAD",
             "python3 tests/run.py stored-form",
             "python3 tests/run.py release-check --base HEAD^1 --head HEAD",
             "python3 tests/run.py suites --job linux",
+            "python3 tests/run.py exact-comparison",
             "/usr/bin/python3 tests/run.py py39",
             "/usr/bin/python3 tests/run.py suites --all --shard 1/3 --report \"$RUNNER_TEMP/shard.json\"",
             report,
