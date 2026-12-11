@@ -17,7 +17,9 @@ in doubt, so it is flagged uncertain.
 Each job of a workflow triggered by `pull_request` or `pull_request_target` gets a `checkout`
 fact, kept apart from the check-name `uncertain` flag; jobs of other workflows get null. Its
 `ref` is `merge_commit` when no `actions/checkout` step sets a ref under `pull_request` alone,
-since GitHub then tests its synthetic merge commit rather than the PR head; `pr_head` when every
+since GitHub then tests its synthetic merge commit rather than the PR head, so it covers the
+unit and integration commands the job runs on that commit and no exact-head or
+merge-base-sensitive command; `pr_head` when every
 one sets exactly `ref: ${{ github.event.pull_request.head.sha }}`, and under `pull_request_target`
 also `allow-unsafe-pr-checkout: true`; and `uncertain` otherwise: no checkout step, a reusable
 workflow, a job with `if:`, another repository, any other or computed ref, a checkout step with
@@ -294,7 +296,8 @@ def checkout(job, events):
     if "pull_request_target" in events:
         return uncertain("under pull_request_target a checkout with no ref takes the base branch, not the PR")
     return {"ref": "merge_commit", "reasons": [
-        "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"]}
+        "actions/checkout with no ref tests GitHub's synthetic merge commit, so it covers unit and "
+        "integration commands the job runs but no exact-head or merge-base-sensitive command"]}
 
 
 def secrets(text):

@@ -249,11 +249,14 @@ After habit's answer, run `<entry> identity`, then open one issue as the agent a
    review expectation; the Claude Code notes in
    `.claude/CLAUDE.md`; `docs/agents/build.md`, with the commands it ran, each marked as working
    or failing with the cause, the CI and the Actions secrets. Write its CI section from each PR
-   job's `checkout.ref` in the inspection: `merge_commit` means PR CI tests GitHub's synthetic
-   merge commit, so say that it covers no exact-head Verification command; `pr_head` covers
-   only the commands that job runs on the head; `uncertain` claims no coverage and gives its
-   reason; a workflow with `readable: false` claims no coverage and says only that the
-   generator could not read it. Only at Initialize with
+   job's `checkout.ref` in the inspection, together with whether it runs on every PR:
+   `merge_commit` means PR CI tests GitHub's synthetic merge commit, so say that it covers
+   the unit and integration commands that job runs on that commit and no exact-head or
+   merge-base-sensitive command (such checks stay local); `pr_head` covers only the commands
+   that job runs on the head; `uncertain` claims no coverage and gives its reason; a job
+   that does not run on every PR (path-filtered, branch- or type-filtered, or with a
+   conditional job or checkout step) claims no coverage; a workflow with `readable: false`
+   claims no coverage and says only that the generator could not read it. Only at Initialize with
    confirmed “not applicable”, put the skeleton’s no-product line in the visible build
    document. With a runnable product, omit the line and record the commands. Upgrade leaves
    an existing build document alone on this account. On Upgrade, change this content

@@ -45,10 +45,14 @@ The [CI workflow](../../.github/workflows/ci.yml) defines the jobs, runners and 
 Record the push run on the actual squash commit as after-merge smoke. Merge watch observes
 a failed default-branch run for a `red-default-branch` miss record.
 
-**Verification coverage** on a PR head, for `reviewer.md`, step 7: `linux` covers steps 2
-and 4, and `macos` covers steps 5 and 6 through its three shards. The other steps are
-uncovered: CI runs step 3 against a different base, and no required check runs steps 1 and
-7 to 9. `governance-gate` covers none.
+**Verification coverage** on a PR head, for `reviewer.md`, step 7: `linux` covers steps 2, 4
+and 7 and the whitespace check on the checked-out commit (`git diff --check HEAD^1 HEAD`, the
+checked-out-commit form of steps 1 and 8), and `macos` covers steps 5 and 6 through its three
+shards. On `pull_request` the checked-out commit is GitHub's synthetic merge commit, so that
+coverage is for the commands those jobs run on that commit, not for exact-head forms. Steps 3
+and 9 remain uncovered and run locally: step 3's merge-base release check (CI runs step 3 only
+against `HEAD^1`, a different base) and step 9's scope inspection. `governance-gate` covers
+none.
 
 ## Actions secrets
 

@@ -23,12 +23,16 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - name: Whitespace check on the checked-out commit
+        run: git diff --check HEAD^1 HEAD
       - name: Stored-form check
         run: python3 tests/run.py stored-form
       - name: Release check
         run: python3 tests/run.py release-check --base HEAD^1 --head HEAD
       - name: Linux suites
         run: python3 tests/run.py suites --job linux
+      - name: Exact comparison
+        run: python3 tests/run.py exact-comparison
 
   # The macOS work runs in three shards, planned from tests/unit_durations.json; the required
   # check is the aggregate macos job below, never a shard.

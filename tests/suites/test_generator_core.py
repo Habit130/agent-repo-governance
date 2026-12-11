@@ -71,6 +71,7 @@ class SeamA(support.TempDirCase):
             ".github/workflows/ci.yml": "on:\n  pull_request:\n  push:\n    branches: [main]\njobs:\n"
                                         "  test:\n    runs-on: ubuntu-24.04\n    steps:\n" + checkout
                                         + "      - run: npm test\n",
+            ".github/workflows/filtered.yml": "on:\n  pull_request:\n    paths: ['docs/**']\njobs:\n  test:\n    runs-on: x\n    steps:\n" + head,
             ".github/workflows/head.yml": "on: pull_request_target\njobs:\n  test:\n    name: Head\n"
                                           "    runs-on: ubuntu-24.04\n    steps:\n" + head + head
                                           + "      - run: npm test\n        env:\n"
@@ -116,7 +117,8 @@ class SeamA(support.TempDirCase):
         target = ["pull_request_target, with no filter that leaves a PR out"]
         refused = ("under pull_request_target actions/checkout refuses a fork PR's head unless the step sets "
                    "`allow-unsafe-pr-checkout: true`")
-        merge = "actions/checkout with no ref tests GitHub's synthetic merge commit, so no exact-head command is covered"
+        merge = ("actions/checkout with no ref tests GitHub's synthetic merge commit, so it covers unit and "
+                 "integration commands the job runs but no exact-head or merge-base-sensitive command")
         odd = [job("blank", True, pr, "merge_commit", merge),
                job("branch", True, pr, "uncertain", "a checkout ref is neither the default nor the PR head SHA"),
                job("conditional", True, pr, "uncertain",
@@ -140,6 +142,11 @@ class SeamA(support.TempDirCase):
             {"path": ".github/workflows/ci.yml", "secrets": [], "secrets_inherit": False, "readable": True,
              "triggers": {"pull_request": None, "push": {"branches": ["main"]}}, "uncertain": [],
              "jobs": [job("test", True, pr, "merge_commit", merge)]},
+            {"path": ".github/workflows/filtered.yml", "secrets": [], "secrets_inherit": False, "readable": True,
+             "triggers": {"pull_request": {"paths": ["docs/**"]}}, "uncertain": [],
+             "jobs": [job("test", False,
+                          ["pull_request has a paths filter, so it doesn't run when no path matches"],
+                          "pr_head", "actions/checkout sets ref to the PR head SHA")]},
             {"path": ".github/workflows/head.yml", "secrets": ["NPM_TOKEN"], "secrets_inherit": False,
              "readable": True, "triggers": {"pull_request_target": None}, "uncertain": [],
              "jobs": [job("test", True, target, "uncertain", refused, name="Head")]},
@@ -834,15 +841,20 @@ class SkillFiles(unittest.TestCase):
     def test_build_document_ci_coverage_follows_the_inspected_checkout_ref(self):
         """Spec #467: Initialize states CI coverage from each PR job's checkout fact, never from a guess."""
         step = self.smoke_section("5. Writing").split(" 4. ", 1)[1].split(" 5. ", 1)[0]
-        for clause in ("Write its CI section from each PR job's `checkout.ref` in the inspection:",
+        for clause in ("Write its CI section from each PR job's `checkout.ref` in the inspection, together "
+                       "with whether it runs on every PR:",
                        "`merge_commit` means PR CI tests GitHub's synthetic merge commit, so say that it covers "
-                       "no exact-head Verification command;",
+                       "the unit and integration commands that job runs on that commit and no exact-head or "
+                       "merge-base-sensitive command (such checks stay local);",
                        "`pr_head` covers only the commands that job runs on the head;",
                        "`uncertain` claims no coverage and gives its reason;",
+                       "a job that does not run on every PR (path-filtered, branch- or type-filtered, or with "
+                       "a conditional job or checkout step) claims no coverage;",
                        "a workflow with `readable: false` claims no coverage and says only that the generator "
                        "could not read it."):
             with self.subTest(clause=clause):
                 self.assertIn(clause, step)
+        self.assertNotIn("so say that it covers no exact-head Verification command", step)
         sys.path.insert(0, os.path.join(self.SKILL, "scripts"))
         from govlib import render, store
         templates = store.Store(support.REAL_STORE)
