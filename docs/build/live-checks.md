@@ -6,7 +6,7 @@ habit-only commands. This reference describes the current state.
 ## Merge watch
 
 The rendered `.github/workflows/merge-watch.yml` and `.github/governance/merge_watch.py`
-come from version 8's fixed templates under `generator/govern-repository/store/8/templates/`
+come from version 9's fixed templates under `generator/govern-repository/store/9/templates/`
 (#41 §9). For what the audit records, its evidence and enforcement boundary, see the
 [Merge watch module contract](../../.github/governance/merge_watch.py).
 
