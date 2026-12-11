@@ -107,12 +107,20 @@ def gh_json(args):
     return json.loads(out) if out.strip() else None
 
 
+# The runner's own sandbox heads: `prepare`'s branch and `reset`'s branch below. Gate-probe
+# (`live/gate-<n>-<stamp>-...`) and adoption PRs are designed never to merge here, so they are
+# not conflicts; matching by head ref, not title, keeps them from matching.
+LIVE_CHECK_BRANCH = re.compile(r"^live/[0-9a-f]{12}-[0-9]{14}$")
+RESET_BRANCH = re.compile(r"^reset/seed-[0-9]{14}$")
+
+
 def check_sandbox_conflicts(repository, expected_default_branch=None):
     """The stateless shared-sandbox pre-check: read-only, before any branch, push or sandbox PR.
 
-    Refuses, naming each conflict found, while the sandbox holds an active unmerged PR; when an
-    expected default branch is given (`reset`), also while it names another branch. No lock
-    file, state database or GitHub write is made, and an unreadable listing fails closed.
+    Refuses, naming each conflict found, while the sandbox holds an active unmerged live-check
+    or reset PR; when an expected default branch is given (`reset`), also while it names
+    another branch. No lock file, state database or GitHub write is made, and an unreadable
+    listing fails closed.
     """
     unreadable = ("%s's open PRs couldn't be read, so the shared sandbox conflict pre-check "
                   "fails closed" % repository)
@@ -121,9 +129,13 @@ def check_sandbox_conflicts(repository, expected_default_branch=None):
         raise RunnerError(unreadable)
     conflicts = []
     for pull in pulls:
-        if not isinstance(pull, dict) or pull.get("number") is None or not pull.get("html_url"):
+        head = pull.get("head") if isinstance(pull, dict) else None
+        ref = head.get("ref") if isinstance(head, dict) else None
+        if not isinstance(pull, dict) or pull.get("number") is None or not pull.get("html_url") \
+                or not isinstance(ref, str):
             raise RunnerError(unreadable)
-        conflicts.append("%s#%s (%s)" % (repository, pull["number"], pull["html_url"]))
+        if LIVE_CHECK_BRANCH.match(ref) or RESET_BRANCH.match(ref):
+            conflicts.append("%s#%s (%s)" % (repository, pull["number"], pull["html_url"]))
     if conflicts:
         raise RunnerError("%s has active unmerged PR %s: merge or close it before using the "
                           "shared sandbox" % (repository, ", ".join(conflicts)))
@@ -870,7 +882,7 @@ def reuse_verdict(tested, head, version=None, ordinary=False):
                               "omit --version, or omit --ordinary for a version cut's verdict")
         affecting = [path for path in paths if not allowed_for_ordinary_live_checks(path)]
         return {"tested": tested, "head": head, "version": None, "changed": changed,
-                "end_to_end": {"reusable": False, "affecting": []},
+                "end_to_end": {"reusable": False, "affecting": [], "judged": False},
                 "live_checks": {"reusable": not affecting, "affecting": affecting}, "error": None}
     cuts = (released_version(tested), released_version(head))
     if cuts[0] is None or cuts[1] is None:
@@ -893,8 +905,11 @@ def cmd_reuse(args):
     try:
         verdict = reuse_verdict(args.tested, args.head, args.version, args.ordinary)
     except (RunnerError, UnicodeDecodeError) as error:
+        end_to_end = {"reusable": False, "affecting": []}
+        if args.ordinary:
+            end_to_end["judged"] = False
         verdict = {"tested": args.tested, "head": args.head, "version": None, "changed": [],
-                   "end_to_end": {"reusable": False, "affecting": []},
+                   "end_to_end": end_to_end,
                    "live_checks": {"reusable": False, "affecting": []}, "error": str(error)}
         code = 2
     else:

@@ -134,9 +134,12 @@ From 2026-12-02, GitHub blocks `pull_request_target` in public repositories with
   release-cut verdict without `--ordinary` is unchanged ([Cut a version](releasing.md#cut-a-version)).
 - **Stateless pre-check**: `prepare` and `reset` query the sandbox's open PRs read-only before
   creating any branch, commit, push or sandbox PR, and `reset` also reads the sandbox's default
-  branch. An active unmerged sandbox PR, or (for `reset`) a default branch other than the seed's,
-  refuses the run naming the conflicting PR number and URL. The check is stateless: it uses no
-  lock file, state database or GitHub write, and an unreadable listing fails closed.
+  branch. An active unmerged live-check or reset PR (its runner heads are
+  `live/<12-hex>-<stamp>` and `reset/seed-<stamp>`), or (for `reset`) a default branch other
+  than the seed's, refuses the run naming the conflicting PR number and URL; merge or close
+  stale live-check or reset PRs first. Other open PRs do not refuse: gate-probe and adoption
+  PRs are designed to stay open. The check is stateless: it uses no lock file, state database
+  or GitHub write, and an unreadable listing fails closed.
 
 ## Owner permission verification
 

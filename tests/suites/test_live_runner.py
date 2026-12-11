@@ -228,7 +228,8 @@ class ProbeSelection(support.TempDirCase):
                         "--probe", "owner-state"]
                 out = io.StringIO()
                 with mock.patch.object(live, "gh_json",
-                                       return_value=[{"number": 31, "html_url": url, "state": "open"}]) as read, \
+                                       return_value=[{"number": 31, "html_url": url, "state": "open",
+                                                      "head": {"ref": "live/abcdef012345-20261211000000"}}]) as read, \
                         mock.patch.object(live, "run", side_effect=AssertionError("tool before refusal")) as run, \
                         mock.patch.object(live, "check_directory", side_effect=AssertionError("persistent setup")) as setup, \
                         mock.patch.object(tempfile, "mkdtemp", side_effect=AssertionError("temporary setup")) as temp, \
@@ -262,6 +263,37 @@ class ProbeSelection(support.TempDirCase):
                 setup.assert_not_called()
                 self.assertIn("fails closed", out.getvalue())
                 self.assertFalse(os.path.exists(directory))
+
+    def test_prepare_ignores_open_prs_that_are_not_live_check_or_reset_runs(self):
+        import contextlib
+        import io
+
+        # Gate-probe PRs share the "Live check:" title prefix and a live/ head, and adoption
+        # PRs stay open by design; neither is a live-check or reset run, so neither refuses.
+        pulls = [
+            {"number": 41, "html_url": "https://github.com/%s/pull/41" % PUBLIC,
+             "title": "Live check: gate probe", "head": {"ref": "live/gate-3-20261211000000-trigger"}},
+            {"number": 42, "html_url": "https://github.com/%s/pull/42" % PUBLIC,
+             "title": "Adopt governance", "head": {"ref": "adopt/v9"}},
+        ]
+        directory = self.path("check-ignored")
+        args = ["prepare", "--pr", "7", "--sandbox", "public", "--directory", directory,
+                "--probe", "owner-state"]
+        out = io.StringIO()
+        with mock.patch.object(live, "gh_json", return_value=pulls) as read, \
+                mock.patch.object(live, "run", side_effect=live.RunnerError("reached git after the pre-check")) as run, \
+                mock.patch.object(live, "check_directory", side_effect=AssertionError("persistent setup")) as setup, \
+                mock.patch.object(tempfile, "mkdtemp", side_effect=AssertionError("temporary setup")) as temp, \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(live.main(args), 2)
+        read.assert_called_once_with(["api", "repos/%s/pulls?state=open&per_page=100" % PUBLIC])
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][:3], ["git", "-C", live.REPO])
+        setup.assert_not_called()
+        temp.assert_not_called()
+        self.assertIn("reached git after the pre-check", out.getvalue())
+        self.assertNotIn("active unmerged", out.getvalue())
+        self.assertFalse(os.path.exists(directory))
 
 
 class ChosenVersion(support.TempDirCase):
@@ -2698,7 +2730,8 @@ class EndToEndCommands(support.TempDirCase):
         self.sandbox({"AGENTS.md": "governed\n"})
         url = "https://github.com/%s/pull/31" % PUBLIC
         scratch = self.github([("Gate", "active"), ("Merge", "active"), ("History", "active")],
-                              open_pulls=[{"number": 31, "html_url": url, "state": "open"}],
+                              open_pulls=[{"number": 31, "html_url": url, "state": "open",
+                                           "head": {"ref": "reset/seed-20261211090558"}}],
                               extra=[{"accepts": ["pr", "create"], "stdout": url + "\n"}])
         code, out = self.main(["reset", "--sandbox", "public"])
         self.assertEqual(code, 2, out)
@@ -2707,6 +2740,26 @@ class EndToEndCommands(support.TempDirCase):
         self.assertEqual([e["args"] for e in environment.read_log(scratch)],
                          [["api", "repos/%s/pulls?state=open&per_page=100" % PUBLIC]])
         self.assertEqual(support.git(self.remote, "for-each-ref", "--format=%(refname:short)", "refs/heads").split(), ["main"])
+        self.assertEqual(os.listdir(self.path("temp")), [])
+
+    def test_reset_ignores_open_probe_and_adoption_prs_and_proceeds(self):
+        self.sandbox({"AGENTS.md": "governed\n", ".github/governance/record.yml": "version: 1\n"})
+        url = "https://github.com/%s/pull/31" % PUBLIC
+        scratch = self.github([("Gate", "active"), ("Merge", "active"), ("History", "active")],
+                              open_pulls=[
+                                  {"number": 41, "html_url": "https://github.com/%s/pull/41" % PUBLIC,
+                                   "title": "Live check: gate probe",
+                                   "head": {"ref": "live/gate-3-20261211000000-trigger"}},
+                                  {"number": 42, "html_url": "https://github.com/%s/pull/42" % PUBLIC,
+                                   "title": "Adopt governance", "head": {"ref": "adopt/v9"}},
+                              ],
+                              extra=[{"accepts": ["pr", "create"], "stdout": url + "\n"}])
+        code, out = self.main(["reset", "--sandbox", "public"])
+        self.assertEqual(code, 0, out)
+        branches = support.git(self.remote, "for-each-ref", "--format=%(refname:short)", "refs/heads").split("\n")
+        self.assertEqual(len([b for b in branches if b.startswith("reset/seed-")]), 1, branches)
+        created = [e for e in environment.read_log(scratch) if e["args"][:2] == ["pr", "create"]]
+        self.assertEqual(len(created), 1)
         self.assertEqual(os.listdir(self.path("temp")), [])
 
     def test_reset_refuses_a_default_branch_other_than_the_seeds_before_any_write(self):
@@ -3089,8 +3142,11 @@ class ReuseVerdict(support.TempDirCase):
         self.assertIn(reason, verdict["error"])
         self.assertIsNone(verdict["version"])
         self.assertEqual(verdict["changed"], [])
-        for name in ("end_to_end", "live_checks"):
-            self.assertEqual(verdict[name], {"reusable": False, "affecting": []})
+        end_to_end = {"reusable": False, "affecting": []}
+        if "--ordinary" in extra:
+            end_to_end["judged"] = False
+        self.assertEqual(verdict["end_to_end"], end_to_end)
+        self.assertEqual(verdict["live_checks"], {"reusable": False, "affecting": []})
 
     def test_unknown_or_unreadable_commits_fail_closed(self):
         tested, head = self.commits({"README.md": "edited\n"})
@@ -3132,7 +3188,7 @@ class ReuseVerdict(support.TempDirCase):
         code, verdict = self.verdict(tested, head, "--ordinary")
         self.assertIsNone(verdict["error"], verdict)
         self.assertEqual((verdict["tested"], verdict["head"], verdict["version"]), (tested, head, None))
-        self.assertEqual(verdict["end_to_end"], {"reusable": False, "affecting": []})
+        self.assertEqual(verdict["end_to_end"], {"reusable": False, "affecting": [], "judged": False})
         self.assertEqual(verdict["live_checks"]["reusable"], reusable, verdict)
         self.assertEqual(sorted(verdict["live_checks"]["affecting"]), sorted(affecting))
         self.assertEqual(code, 0 if reusable else 1)
@@ -3279,6 +3335,7 @@ class RunnerGuides(unittest.TestCase):
                           "`live_checks.reusable` false and names every affecting path",
                           "a non-ancestor or invalid commit fails closed",
                           "query the sandbox's open PRs read-only",
+                          "An active unmerged live-check or reset PR",
                           "uses no lock file, state database or GitHub write"):
             with self.subTest(statement=statement):
                 self.assertIn(statement, guide)

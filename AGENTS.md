@@ -180,8 +180,9 @@ comment. Offline checks and after-merge smoke remain required.
   ([Cut a version](docs/build/releasing.md#cut-a-version)). On an ordinary (non-cut) PR, the same
   command with `--ordinary` may keep an ancestor's passing live check when its closed allowlist
   verdict says `live_checks.reusable: true` ([live checks](docs/build/live-checks.md)); and
-  `prepare` and `reset` refuse before any sandbox write while an open sandbox PR (or, for
-  `reset`, an unexpected default branch) conflicts, without any local lock or state database.
+  `prepare` and `reset` refuse before any sandbox write while an active live-check or reset PR
+  (or, for `reset`, an unexpected default branch) conflicts, without any local lock or state
+  database.
 - The Merge summary's writer confirms every required result names the head, or at a cut a
   commit the head's reuse verdict keeps, and passed every assertion, judges each Chinese
   confirmation, and reruns only when results look inconsistent. The same holds under ordinary
