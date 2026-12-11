@@ -3089,8 +3089,8 @@ class RunnerGuides(unittest.TestCase):
         cut = " ".join(cut.split("\n## Cut a version\n", 1)[1].split("\n## ", 1)[0].split())
         for statement in ("Review in this repository clears first",
                           "every review this repository's adopted policy requires on that head is complete "
-                          "— under the adopted version 8 policy that includes the `bot-1` slot's completed "
-                          "review — and the Reviewer has no open Important finding. Only then run the reset, "
+                          "— the adopted version 9 policy requires no review bot — and the Reviewer has no "
+                          "open Important finding. Only then run the reset, "
                           "this run and the version's live checks",
                           "Below version 9 they refuse a version whose manifest names no supported review bots. "
                           "From version 9 the supported bots are optional extras in the sandbox Initialize: "

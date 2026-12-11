@@ -20,8 +20,8 @@ Prepare both changes in the cutting PR.
 
 The cutting PR's end-to-end run (#44 §11) is an Initialize of the public sandbox. Review in
 this repository clears first: on the head, CI and the [core Commands](../agents/build.md#commands) pass,
-every review this repository's adopted policy requires on that head is complete — under the
-adopted version 8 policy that includes the `bot-1` slot's completed review — and the Reviewer
+every review this repository's adopted policy requires on that head is complete — the
+adopted version 9 policy requires no review bot — and the Reviewer
 has no open Important finding. Only then run the reset, this run and the version's live
 checks, so review fixes land before the sandbox
 runs. Every result names the commit it ran on. The version cut is the highest released one
@@ -106,8 +106,8 @@ Only changes to the cut's change note, the next draft, test timing, `docs/`, the
 Markdown files and `tests/` outside the seed keep both results, except that a change to the
 live runner, its probes or the target state keeps only the end-to-end run.
 
-The cutting PR follows this repository's adopted version, version 8: one bot slot and a
-Reviewer whose vendor differs from every Builder session that pushed to the PR.
+The cutting PR follows this repository's adopted version, version 9: no review bot is required,
+and the Reviewer's vendor differs from every Builder session that pushed to the PR.
 After the merge, verify the squash commit's push CI on Linux and macOS and link its
 Merge watch result. Once push CI passes, habit runs the install (README.md) and confirms
 the installed version. Each repository adopts it by its own Upgrade. The cut's Merge summary
