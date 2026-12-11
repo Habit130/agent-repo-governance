@@ -117,6 +117,27 @@ From 2026-12-02, GitHub blocks `pull_request_target` in public repositories with
      for that commit. For owner reruns, select `--probe owner-state` without `--post` between habit's
      two owner commands.
 
+## Ordinary-PR live-check reuse and the shared-sandbox pre-check
+
+- **Ordinary-PR reuse**: an ordinary (non-cut) PR that needed a live check may keep an ancestor
+  commit's passing sandbox result when the follow-up pushes touch only a closed allowlist of
+  non-affecting paths. Judge it mechanically with
+  `python3 tests/live/live.py reuse --tested <tested> --head <head> --ordinary`:
+  the verdict judges only `live_checks` (`end_to_end` is not judged in this mode) and exits 0
+  exactly when `live_checks.reusable` is true. The closed allowlist is repository documentation
+  under `docs/`, top-level Markdown files, tests under `tests/` other than those in
+  `tests/live/`, `tests/target_state.py` and the sandbox seed, the unit-duration metadata
+  `tests/unit_durations.json`, and generator store change notes. Any other path — generator
+  templates or scripts, the live runner or probes, target state, the sandbox seed, or any
+  unallowlisted file — makes `live_checks.reusable` false and names every affecting path;
+  a non-ancestor or invalid commit fails closed with a non-zero exit and an `error`. The
+  release-cut verdict without `--ordinary` is unchanged ([Cut a version](releasing.md#cut-a-version)).
+- **Stateless pre-check**: `prepare` and `reset` query the sandbox's open PRs read-only before
+  creating any branch, commit, push or sandbox PR, and `reset` also reads the sandbox's default
+  branch. An active unmerged sandbox PR, or (for `reset`) a default branch other than the seed's,
+  refuses the run naming the conflicting PR number and URL. The check is stateless: it uses no
+  lock file, state database or GitHub write, and an unreadable listing fails closed.
+
 ## Owner permission verification
 
 After adoption smoke, habit runs the printed [owner command](../agents/build.md#commands-only-habit-runs).
