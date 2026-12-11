@@ -12,8 +12,9 @@
   end-to-end       a version's cut: check the reset landed, build the head's generator as a
                    session-only plugin beside a fresh clone, and hand habit the line that starts
                    Claude Code there
-  reuse            a version's cut, read-only: print the JSON verdict on whether the cutting PR's head may
-                   cite an earlier commit's end-to-end run and live checks, from the files changed between them
+  reuse            read-only: print the JSON verdict on whether a head may cite an earlier commit's
+                   results, from the files changed between them: a version's cut by default, or an
+                   ordinary (non-cut) PR's live checks with --ordinary
 
 The version cut is the highest released one in the store, the generator's at the head for
 `end-to-end`; both name it and its review bots. From version 9 the supported bots are optional
@@ -104,6 +105,47 @@ def run(args, cwd=None, stdin=None, check=True):
 def gh_json(args):
     out = run(["gh"] + list(args)).stdout
     return json.loads(out) if out.strip() else None
+
+
+# The runner's own sandbox heads: `prepare`'s branch and `reset`'s branch below. Gate-probe
+# (`live/gate-<n>-<stamp>-...`) and adoption PRs are designed never to merge here, so they are
+# not conflicts; matching by head ref, not title, keeps them from matching.
+LIVE_CHECK_BRANCH = re.compile(r"^live/[0-9a-f]{12}-[0-9]{14}$")
+RESET_BRANCH = re.compile(r"^reset/seed-[0-9]{14}$")
+
+
+def check_sandbox_conflicts(repository, expected_default_branch=None):
+    """The stateless shared-sandbox pre-check: read-only, before any branch, push or sandbox PR.
+
+    Refuses, naming each conflict found, while the sandbox holds an active unmerged live-check
+    or reset PR; when an expected default branch is given (`reset`), also while it names
+    another branch. No lock file, state database or GitHub write is made, and an unreadable
+    listing fails closed.
+    """
+    unreadable = ("%s's open PRs couldn't be read, so the shared sandbox conflict pre-check "
+                  "fails closed" % repository)
+    pulls = gh_json(["api", "repos/%s/pulls?state=open&per_page=100" % repository])
+    if not isinstance(pulls, list):
+        raise RunnerError(unreadable)
+    conflicts = []
+    for pull in pulls:
+        head = pull.get("head") if isinstance(pull, dict) else None
+        ref = head.get("ref") if isinstance(head, dict) else None
+        if not isinstance(pull, dict) or pull.get("number") is None or not pull.get("html_url") \
+                or not isinstance(ref, str):
+            raise RunnerError(unreadable)
+        if LIVE_CHECK_BRANCH.match(ref) or RESET_BRANCH.match(ref):
+            conflicts.append("%s#%s (%s)" % (repository, pull["number"], pull["html_url"]))
+    if conflicts:
+        raise RunnerError("%s has active unmerged PR %s: merge or close it before using the "
+                          "shared sandbox" % (repository, ", ".join(conflicts)))
+    if expected_default_branch is not None:
+        info = gh_json(["api", "repos/%s" % repository]) or {}
+        actual = info.get("default_branch") if isinstance(info, dict) else None
+        if actual != expected_default_branch:
+            raise RunnerError("%s's default branch is %s, not the seed's %s: conflicting sandbox "
+                              "state, refusing before any write"
+                              % (repository, actual or "missing", expected_default_branch))
 
 
 # habit's command that creates the sandboxes.
@@ -240,13 +282,14 @@ def cmd_prepare(args):
     chosen = chosen_probes(args.probe, args.sandbox)
     version = model_version(args.probe, args.version)
     cancelled_setup = None
+    repository, fixture = sandbox_name(args.sandbox), seed_fixture()
+    check_sandbox_conflicts(repository)
     commit = run(["git", "-C", REPO, "rev-parse", "HEAD"]).stdout.strip()
     if run(["git", "-C", REPO, "status", "--porcelain"]).stdout.strip():
         raise RunnerError("this checkout has uncommitted changes, so a result couldn't name the commit it ran on")
     pull = pr_head(args.pr)
     if pull["headRefOid"] != commit:
         raise RunnerError("PR #%s's head is %s, not this checkout's %s: push first" % (args.pr, pull["headRefOid"][:12], commit[:12]))
-    repository, fixture = sandbox_name(args.sandbox), seed_fixture()
     directory = check_directory(args.directory, args.sandbox)
     if "merge-watch-cancelled" in args.probe:
         from probes import cancelled_run
@@ -578,6 +621,7 @@ def rulesets_of(repository):
 def cmd_reset(args):
     version, bots = cut_of(STORE)
     repository = sandbox_name(args.sandbox)
+    check_sandbox_conflicts(repository, seed_fixture()["default_branch"])
     gate = rulesets_of(repository).get("Gate")
     work = tempfile.mkdtemp(prefix="sandbox-reset-")
     try:
@@ -763,17 +807,35 @@ def released_version(commit):
     return max(versions) if versions else None
 
 
+def in_shared_non_affecting_scope(path):
+    """Timing metadata, docs, tests and top-level Markdown: the scope both reuse allowlists share.
+
+    Callers apply their own store, seed and live-runner exclusions first.
+    """
+    return path == TIMING or path.startswith(("docs/", "tests/")) or ("/" not in path and path.endswith(".md"))
+
+
 def allowed_for_end_to_end(path, version):
     """True when a change to path can't affect the cut version's end-to-end run."""
     if path == "%s%d/%s" % (STORE_PATH, version, store.CHANGE_NOTE) or path.startswith("%s%d/" % (STORE_PATH, version + 1)):
         return True
     if path.startswith(SEED_PATH):
         return False
-    return path == TIMING or path.startswith(("docs/", "tests/")) or ("/" not in path and path.endswith(".md"))
+    return in_shared_non_affecting_scope(path)
 
 
 def allowed_for_live_checks(path, version):
     return allowed_for_end_to_end(path, version) and not path.startswith(LIVE_ONLY)
+
+
+def allowed_for_ordinary_live_checks(path):
+    """True when a change to path can't affect an ordinary (non-cut) PR's sandbox live check."""
+    if path.startswith(STORE_PATH):
+        parts = path[len(STORE_PATH):].split("/")
+        return len(parts) == 2 and parts[1] == store.CHANGE_NOTE and store.version_name(parts[0]) is not None
+    if path.startswith(SEED_PATH) or path.startswith(LIVE_ONLY):
+        return False
+    return in_shared_non_affecting_scope(path)
 
 
 def commit_of(name):
@@ -785,20 +847,8 @@ def commit_of(name):
     raise RunnerError("%s isn't a commit in this repository: fetch it, or name another" % name)
 
 
-def reuse_verdict(tested, head, version=None):
-    """The verdict on whether head may cite tested's end-to-end run and live checks; RunnerError when it can't judge."""
-    tested, head = commit_of(tested), commit_of(head)
-    ancestry = run(["git", "-C", REPO, "merge-base", "--is-ancestor", tested, head], check=False)
-    if ancestry.returncode != 0:
-        raise RunnerError("%s isn't an earlier commit of %s, so its results can't carry to it" % (tested[:12], head[:12]))
-    cuts = (released_version(tested), released_version(head))
-    if cuts[0] is None or cuts[1] is None:
-        raise RunnerError("a commit's store holds no released version, so there is no cut to compare")
-    if cuts[0] != cuts[1]:
-        raise RunnerError("%s cuts version %d and %s cuts version %d" % (tested[:12], cuts[0], head[:12], cuts[1]))
-    if version is not None and version != cuts[0]:
-        raise RunnerError("both commits cut version %d, not version %d" % (cuts[0], version))
-    version = cuts[0]
+def changed_entries(tested, head):
+    """The paths changed between two commits, as reuse verdicts report them."""
     # Plumbing, so no diff configuration applies; no rename detection, so a moved file names both its paths.
     raw = run(["git", "-C", REPO, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", tested, head]).stdout
     fields = raw.split("\0")
@@ -810,7 +860,38 @@ def reuse_verdict(tested, head, version=None):
         if status == "M" and old_mode != new_mode:
             entry["modes"] = [old_mode, new_mode]
         changed.append(entry)
+    return changed
+
+
+def reuse_verdict(tested, head, version=None, ordinary=False):
+    """Whether head may cite tested's results; RunnerError when it can't judge.
+
+    By default this is a version cut's verdict on its end-to-end run and live checks. With
+    `ordinary`, it judges only an ordinary (non-cut) PR's live checks, against an ancestor's
+    passing run, and takes no cut `--version`.
+    """
+    tested, head = commit_of(tested), commit_of(head)
+    ancestry = run(["git", "-C", REPO, "merge-base", "--is-ancestor", tested, head], check=False)
+    if ancestry.returncode != 0:
+        raise RunnerError("%s isn't an earlier commit of %s, so its results can't carry to it" % (tested[:12], head[:12]))
+    changed = changed_entries(tested, head)
     paths = [entry["path"] for entry in changed]
+    if ordinary:
+        if version is not None:
+            raise RunnerError("--ordinary judges live checks only and takes no --version: "
+                              "omit --version, or omit --ordinary for a version cut's verdict")
+        affecting = [path for path in paths if not allowed_for_ordinary_live_checks(path)]
+        return {"tested": tested, "head": head, "version": None, "changed": changed,
+                "end_to_end": {"reusable": False, "affecting": [], "judged": False},
+                "live_checks": {"reusable": not affecting, "affecting": affecting}, "error": None}
+    cuts = (released_version(tested), released_version(head))
+    if cuts[0] is None or cuts[1] is None:
+        raise RunnerError("a commit's store holds no released version, so there is no cut to compare")
+    if cuts[0] != cuts[1]:
+        raise RunnerError("%s cuts version %d and %s cuts version %d" % (tested[:12], cuts[0], head[:12], cuts[1]))
+    if version is not None and version != cuts[0]:
+        raise RunnerError("both commits cut version %d, not version %d" % (cuts[0], version))
+    version = cuts[0]
 
     def judged(allowed):
         affecting = [path for path in paths if not allowed(path, version)]
@@ -822,14 +903,20 @@ def reuse_verdict(tested, head, version=None):
 
 def cmd_reuse(args):
     try:
-        verdict = reuse_verdict(args.tested, args.head, args.version)
+        verdict = reuse_verdict(args.tested, args.head, args.version, args.ordinary)
     except (RunnerError, UnicodeDecodeError) as error:
+        end_to_end = {"reusable": False, "affecting": []}
+        if args.ordinary:
+            end_to_end["judged"] = False
         verdict = {"tested": args.tested, "head": args.head, "version": None, "changed": [],
-                   "end_to_end": {"reusable": False, "affecting": []},
+                   "end_to_end": end_to_end,
                    "live_checks": {"reusable": False, "affecting": []}, "error": str(error)}
         code = 2
     else:
-        code = 0 if verdict["end_to_end"]["reusable"] and verdict["live_checks"]["reusable"] else 1
+        if args.ordinary:
+            code = 0 if verdict["live_checks"]["reusable"] else 1
+        else:
+            code = 0 if verdict["end_to_end"]["reusable"] and verdict["live_checks"]["reusable"] else 1
     print(json.dumps(verdict, indent=2, sort_keys=True))
     return code
 
@@ -866,11 +953,13 @@ def build_parser():
     ending.add_argument("--pr", type=int, required=True, help="this repository's PR whose head is checked out")
     ending.add_argument("--sandbox", choices=("public",), required=True, help="the end-to-end run uses only the public one")
     ending.set_defaults(run=cmd_end_to_end)
-    reusing = commands.add_parser("reuse", help="judge whether a cutting PR's head may cite an earlier commit's "
-                                                "end-to-end run and live checks; read-only, prints JSON")
+    reusing = commands.add_parser("reuse", help="judge whether a head may cite an earlier commit's results; "
+                                                "read-only, prints JSON")
     reusing.add_argument("--tested", required=True, help="the earlier commit whose results passed")
-    reusing.add_argument("--head", required=True, help="the cutting PR's head")
+    reusing.add_argument("--head", required=True, help="the PR's head")
     reusing.add_argument("--version", type=int, help="the version cut; default: the highest released at both commits")
+    reusing.add_argument("--ordinary", action="store_true",
+                         help="judge an ordinary (non-cut) PR's live checks only; takes no --version")
     reusing.set_defaults(run=cmd_reuse)
     return parser
 

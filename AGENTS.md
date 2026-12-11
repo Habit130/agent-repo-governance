@@ -177,10 +177,16 @@ comment. Offline checks and after-merge smoke remain required.
 - The Builder runs the live checks, posts results naming the commit they ran on, and reruns
   them after a later push that touches the second or third row. At a cut, review here clears
   before the sandbox runs, and the `live.py reuse` verdict decides reruns instead
-  ([Cut a version](docs/build/releasing.md#cut-a-version)).
+  ([Cut a version](docs/build/releasing.md#cut-a-version)). On an ordinary (non-cut) PR, the same
+  command with `--ordinary` may keep an ancestor's passing live check when its closed allowlist
+  verdict says `live_checks.reusable: true` ([live checks](docs/build/live-checks.md)); and
+  `prepare` and `reset` refuse before any sandbox write while an active live-check or reset PR
+  (or, for `reset`, an unexpected default branch) conflicts, without any local lock or state
+  database.
 - The Merge summary's writer confirms every required result names the head, or at a cut a
   commit the head's reuse verdict keeps, and passed every assertion, judges each Chinese
-  confirmation, and reruns only when results look inconsistent.
+  confirmation, and reruns only when results look inconsistent. The same holds under ordinary
+  reuse for a commit its `--ordinary` verdict keeps.
 - The Merge summary's terminal copy, at high the high-risk report, carries a Chinese
   verification block in its evidence: one line for CI; when the second row applies, a
   scenarios line saying “未运行：额度成本；最终 head 的模型行为未经验证”; one line for the live
