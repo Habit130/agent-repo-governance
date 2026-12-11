@@ -551,6 +551,9 @@ V10_OVERRIDES = {
     "If selected, first read [Merge summary](merge-summary.md).":
         "If selected, read [Merge summary](merge-summary.md) first.",
     "decision under `merge-summary.md`, On the PR.": "record under `merge-summary.md`, On the PR.",
+    "list any optional bot requests habit chooses to make ([Review bots](review-bots.md))":
+        "list optional bot requests habit chooses ([Review bots](review-bots.md))",
+    "(escalate if unable to complete).": "(escalate if unable).",
 }
 
 HANDOFF_FILE = Section("docs/agents/handoff.md")

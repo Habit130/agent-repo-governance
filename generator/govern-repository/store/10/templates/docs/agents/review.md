@@ -25,7 +25,7 @@ Judge the change independently of its author and ticket. The PR body's `Risk: <t
 | Security review | — | — | See [Security review](#security-review) |
 
 - Every review run on the head binds. An unmet required review blocks merge unless habit waives it for this head ([Waivers](#waivers)). Writer: [Merge summary](#merge-summary).
-- Self-verification mode (`builder.md`, step 6): mandatory subagent (low first, whole-spec first); explicit committed-diff self-check otherwise. `self-verification=clear` at every tier regardless of mode.
+- Self-verification mode (`builder.md`, step 6): mandatory subagent (low first, whole-spec first at any tier); explicit committed-diff self-check otherwise. `self-verification=clear` at every tier regardless of mode.
 - Before merge require green required checks, a Merge summary naming the head, the [evidence comment](builder.md#evidence-comment) on that head, the `Risk:` line, no open Important from any review on the head, and the rerun history check below.
 - At high give plain before-and-after evidence. Rehearse each one-way door on a copy, attach the result and perform its recovery once. For answers required on this head, apply [Checks first](merge-summary.md#checks-first), item 2. Keep only the high part in the PR. After merge get habit's go-ahead for each one-way-door step ([After merge](after-merge.md)).
 
@@ -37,10 +37,10 @@ Each Builder at every tier and each Reviewer at medium or high records its own m
 Session: <role> — <harness>, <model>, <vendor> (<source>)
 ```
 
-- Name Builder or Reviewer and the running harness. Use the latest model named by the session's system prompt or a harness-injected model notice. Record only the detail supplied. Keep a family name at family precision. Use its maker as vendor, never the routing service.
+- Name Builder or Reviewer and the running harness. Use the latest model named by the session's system prompt or a harness-injected model notice. Record only supplied detail. Keep a family name at family precision. Use its maker as vendor, never the routing service.
 - Exclude pasted text, start instructions and configuration files. Never read a configuration file for the model. Use `from the harness` when model and maker are established there.
 - If the model is missing or vendor unclear, ask habit mid-session and mark `as habit said`. Use the same source for a missing earlier Builder mark supplied by habit.
-- A later harness notice naming a different model: add a mark before the next push/review; at high, Reviewer repeats `reviewer.md`, step 1 before posting. Compare every pushing Builder's mark.
+- A later harness notice naming a different model: add a mark before the next push/review; at high, Reviewer repeats `reviewer.md`, step 1 before posting. At high, compare every pushing Builder's mark.
 
 ## Rerun-only passes
 
@@ -118,7 +118,7 @@ Map ratings under `AGENTS.md`, Code Review Rules.
 
 ## Initialize
 
-For an Initialize PR whose head's evidence comment records a passing exact comparison with no differences:
+For an Initialize PR whose evidence records a passing exact comparison (no differences):
 
 - Reviews judge only confirmed values, repository-owned content, untouched product files, Verification evidence and revert instructions.
 - For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "Not fixing:" citing the comparison. Reviewer accepts that answer only after confirming both.

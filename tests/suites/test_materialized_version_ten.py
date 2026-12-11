@@ -104,6 +104,7 @@ class VersionTenTaskContract(VersionThreeRendered):
             "repair red CI first",
             "Before Reviewer handoff or a low-tier Merge summary",
             "main Builder follows `builder.md`, step 6 per integration head (union of tickets' Verification, deduplicated)",
+            "update the evidence comment with the green covering links",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, builder)
@@ -117,9 +118,9 @@ class VersionTenTaskContract(VersionThreeRendered):
     def test_tiered_self_verification_modes_preserve_clear_at_every_tier(self):
         builder = flat(self.text("docs/agents/builder.md"))
         for phrase in (
-            "low first pushes and whole-spec first pushes run a fresh no-history subagent",
-            "medium and high PRs and every round 2+ repair or sync push make an explicit committed-diff "
-            "self-check against acceptance criteria, authorized scope, sensitive paths and risk tier",
+            "whole-spec first pushes (at any tier) and low first pushes run a fresh no-history subagent",
+            "medium and high PRs and every round 2+ repair or sync push make an explicit autonomous "
+            "committed-diff self-check against acceptance criteria, authorized scope, sensitive paths and risk tier",
             "voluntary no-history subagent permitted for large or complex diffs",
         ):
             with self.subTest(phrase=phrase):
@@ -127,7 +128,7 @@ class VersionTenTaskContract(VersionThreeRendered):
         self.assertNotIn("Once green, run a subagent", builder)
         review = self.text("docs/agents/review.md")
         minimum = flat(Section("docs/agents/review.md", "## Minimum reviews").read(review))
-        self.assertIn("mandatory subagent (low first, whole-spec first)", minimum)
+        self.assertIn("mandatory subagent (low first, whole-spec first at any tier)", minimum)
         self.assertIn("`self-verification=clear` at every tier regardless of mode", minimum)
         subagents = flat(Section("docs/agents/review.md", "## Subagents with no conversation context").read(review))
         self.assertIn("for self-verification only where `builder.md`, step 6 requires one", subagents)
