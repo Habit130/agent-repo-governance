@@ -515,6 +515,42 @@ V10_OVERRIDES = {
     "the Reviewer status and, when clear, the Merge summary. ```":
         "```text Role: Reviewer. PR: #<n>. Post on the PR: the Comment review, "
         "the Reviewer status and, when clear, the Merge summary. ```",
+    # Version 10 tiers self-verification and deduplicates pre-push CI-covered suites:
+    # keys are the v9-effective texts, values state the v10 rule in the same homes.
+    "run union of all tickets' Verification commands (each distinct command once) on each committed "
+    "integration head.":
+        "main Builder follows `builder.md`, step 6 per integration head (union of tickets' Verification, deduplicated).",
+    "each distinct Verification command and result from full run on head;":
+        "each distinct Verification command and result on head (full local, or focused/uncovered "
+        "local plus green covering CI links when deduplication applies);",
+    "self-verification finding count and dispositions;":
+        "self-verification mode (`autonomous` or `subagent`), finding count and dispositions, "
+        "and each acceptance criterion's result;",
+    "owner action follows `AGENTS.md`, Secrets.": "owner action: `AGENTS.md`, Secrets.",
+    "Before relying on an Actions secret the ticket names, confirm it exists by name with "
+    "`gh secret list` (names only);":
+        "Confirm named Actions secrets by name with `gh secret list` (names only);",
+    "For the summary writer, see [Merge summary](#merge-summary).":
+        "Writer: [Merge summary](#merge-summary).",
+    "New head follows `review.md`, Rounds, and `AGENTS.md`, From round 2.":
+        "New head: `review.md`, Rounds; `AGENTS.md`, From round 2.",
+    "Explicitly start separate subagents for self-verification and security review with no "
+    "starting-session history. Supply role, PR or diff, ticket, files to read and expected output in the task.":
+        "Start separate no-history subagents for security review and for self-verification only where "
+        "`builder.md`, step 6 requires one (voluntary use allowed). Supply role, PR or diff, ticket, "
+        "files to read and expected output.",
+    "Once green, run a subagent under `review.md`, Subagents with no conversation context:":
+        "run a fresh no-history subagent under `review.md`, Subagents with no conversation context (`code-review`)",
+    "run `code-review` on committed diff vs default-branch merge-base":
+        "self-review the committed diff vs merge-base against ticket/spec",
+    "For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and "
+    "[The merge handoff](merge-summary.md#the-merge-handoff) for habit's command.":
+        "For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and "
+        "[The merge handoff](merge-summary.md#the-merge-handoff).",
+    "No agent issues, edits or widens a waiver.": "no agent issues, edits or widens one.",
+    "If selected, first read [Merge summary](merge-summary.md).":
+        "If selected, read [Merge summary](merge-summary.md) first.",
+    "decision under `merge-summary.md`, On the PR.": "record under `merge-summary.md`, On the PR.",
 }
 
 HANDOFF_FILE = Section("docs/agents/handoff.md")

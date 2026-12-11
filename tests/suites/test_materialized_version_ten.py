@@ -93,6 +93,75 @@ class VersionTenTaskContract(VersionThreeRendered):
                       "`clear(<bot>)` |", summary)
         self.assertNotIn("First enabled provider completed", summary)
 
+    def test_builder_prepush_deduplication_and_postpush_ci_gate(self):
+        builder = flat(self.text("docs/agents/builder.md"))
+        for phrase in (
+            "declares required PR CI covers a command, run only focused tests for the change "
+            "and CI-uncovered fast checks locally before pushing",
+            "otherwise run the full Verification locally before pushing",
+            "wait for every covering required PR CI check to pass cleanly on the exact head",
+            "zero unrepaired rerun-only passes",
+            "repair red CI first",
+            "Before Reviewer handoff or a low-tier Merge summary",
+            "main Builder follows `builder.md`, step 6 per integration head (union of tickets' Verification, deduplicated)",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, builder)
+        build = flat(self.text("docs/agents/build.md"))
+        self.assertIn("only commands so declared covered may skip a local pre-push rerun", build)
+        self.assertIn("`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers the "
+                      "unit and integration commands that job runs on that commit, but no exact-head or "
+                      "merge-base-sensitive command (such checks stay local);", build)
+        self.assertNotIn("covers no exact-head Verification command", build)
+
+    def test_tiered_self_verification_modes_preserve_clear_at_every_tier(self):
+        builder = flat(self.text("docs/agents/builder.md"))
+        for phrase in (
+            "low first pushes and whole-spec first pushes run a fresh no-history subagent",
+            "medium and high PRs and every round 2+ repair or sync push make an explicit committed-diff "
+            "self-check against acceptance criteria, authorized scope, sensitive paths and risk tier",
+            "voluntary no-history subagent permitted for large or complex diffs",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, builder)
+        self.assertNotIn("Once green, run a subagent", builder)
+        review = self.text("docs/agents/review.md")
+        minimum = flat(Section("docs/agents/review.md", "## Minimum reviews").read(review))
+        self.assertIn("mandatory subagent (low first, whole-spec first)", minimum)
+        self.assertIn("`self-verification=clear` at every tier regardless of mode", minimum)
+        subagents = flat(Section("docs/agents/review.md", "## Subagents with no conversation context").read(review))
+        self.assertIn("for self-verification only where `builder.md`, step 6 requires one", subagents)
+        summary = self.text("docs/agents/merge-summary.md")
+        self.assertIn("`self-verification`, `bot-1`, `reviewer`, `security`", summary)
+        self.assertIn("Self-verification, Reviewer and security take `clear` or `waived`", summary)
+
+    def test_evidence_comment_and_reviewer_check_record_mode_results_and_covering_ci(self):
+        builder = self.text("docs/agents/builder.md")
+        evidence = flat(Section("docs/agents/builder.md", "## Evidence comment").read(builder))
+        for phrase in (
+            "self-verification mode (`autonomous` or `subagent`), finding count and dispositions, "
+            "and each acceptance criterion's result;",
+            "plus green covering CI links when deduplication applies)",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, evidence)
+        reviewer = flat(self.text("docs/agents/reviewer.md"))
+        self.assertIn("green covering runs beside the evidence comment's local results", reviewer)
+
+    def test_tiered_wording_assertions_reject_the_frozen_v9_wording(self):
+        # Past-instance proof: the universal mandates the assertions above forbid are
+        # present verbatim in frozen version 9, so they discriminate.
+        for path, phrase in (
+            ("docs/agents/builder.md", "Once green, run a subagent"),
+            ("docs/agents/builder.md", "run full Verification on committed head"),
+            ("docs/agents/builder.md", "each distinct Verification command and result from full run on head;"),
+            ("docs/agents/build.md", "covers no exact-head Verification command"),
+        ):
+            with self.subTest(path=path, phrase=phrase):
+                candidate = os.path.join(support.REAL_STORE, "9", "templates", path)
+                with open(candidate) as handle:
+                    self.assertIn(phrase, handle.read())
+
     def test_parity_assertions_reject_the_frozen_v9_wording(self):
         # Past-instance proof: the contradicting phrases the parity test forbids are
         # present verbatim in frozen version 9, so the assertions above discriminate.
