@@ -529,7 +529,7 @@ V10_OVERRIDES = {
     "owner action follows `AGENTS.md`, Secrets.": "owner action: `AGENTS.md`, Secrets.",
     "Before relying on an Actions secret the ticket names, confirm it exists by name with "
     "`gh secret list` (names only);":
-        "Confirm named Actions secrets by name with `gh secret list` (names only);",
+        "Before relying on a ticket-named secret, confirm by name with `gh secret list` (names only);",
     "For the summary writer, see [Merge summary](#merge-summary).":
         "Writer: [Merge summary](#merge-summary).",
     "New head follows `review.md`, Rounds, and `AGENTS.md`, From round 2.":
@@ -540,9 +540,9 @@ V10_OVERRIDES = {
         "`builder.md`, step 6 requires one (voluntary use allowed). Supply role, PR or diff, ticket, "
         "files to read and expected output.",
     "Once green, run a subagent under `review.md`, Subagents with no conversation context:":
-        "run a fresh no-history subagent under `review.md`, Subagents with no conversation context (`code-review`)",
+        "fresh no-history subagent under `review.md`, Subagents with no conversation context (`code-review`)",
     "run `code-review` on committed diff vs default-branch merge-base":
-        "self-review the committed diff vs merge-base against ticket/spec",
+        "self-review the diff vs merge-base against ticket/spec",
     "For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and "
     "[The merge handoff](merge-summary.md#the-merge-handoff) for habit's command.":
         "For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and "
@@ -554,6 +554,15 @@ V10_OVERRIDES = {
     "list any optional bot requests habit chooses to make ([Review bots](review-bots.md))":
         "list optional bot requests habit chooses ([Review bots](review-bots.md))",
     "(escalate if unable to complete).": "(escalate if unable).",
+    "applying completion-difficulty rule in [After merge](after-merge.md).":
+        "per the completion-difficulty rule in [After merge](after-merge.md).",
+    "| Raise | Self-verification subagent, bot tier challenge or Reviewer may raise. Builder updates "
+    "the line. Reviews at the lower tier do not count. |":
+        "| Raise | Self-verification, bot tier challenge or Reviewer may raise. Builder updates "
+        "the line. Reviews at the lower tier do not count. |",
+    "At high give plain before-and-after evidence.": "At high: plain before-and-after evidence;",
+    "Rehearse each one-way door on a copy, attach the result and perform its recovery once.":
+        "rehearse each one-way door on a copy (attach result, perform recovery once).",
 }
 
 HANDOFF_FILE = Section("docs/agents/handoff.md")

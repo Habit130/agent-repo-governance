@@ -10,7 +10,7 @@ Judge the change independently of its author and ticket. The PR body's `Risk: <t
 
 | Decision | Action |
 | --- | --- |
-| Raise | Self-verification subagent, bot tier challenge or Reviewer may raise. Builder updates the line. Reviews at the lower tier do not count. |
+| Raise | Self-verification, bot tier challenge or Reviewer may raise. Builder updates the line. Reviews at the lower tier do not count. |
 | Reject an optional bot's Important at low | Builder first raises the PR to medium, bringing in an independent Reviewer. |
 | Reject an optional bot's Important at medium or high | The tier's Reviewer adjudicates the rejection; no tier raise is needed. |
 | Lower | Only habit lowers a tier, in a PR comment. Builder updates the line and links that comment in the reason. Apply the floors and confirmed-revert rules in the [gate contract](../../.github/governance/gate.py), steps 3–4. |
@@ -27,7 +27,7 @@ Judge the change independently of its author and ticket. The PR body's `Risk: <t
 - Every review run on the head binds. An unmet required review blocks merge unless habit waives it for this head ([Waivers](#waivers)). Writer: [Merge summary](#merge-summary).
 - Self-verification mode (`builder.md`, step 6): mandatory subagent (low first, whole-spec first at any tier); explicit committed-diff self-check otherwise. `self-verification=clear` at every tier regardless of mode.
 - Before merge require green required checks, a Merge summary naming the head, the [evidence comment](builder.md#evidence-comment) on that head, the `Risk:` line, no open Important from any review on the head, and the rerun history check below.
-- At high give plain before-and-after evidence. Rehearse each one-way door on a copy, attach the result and perform its recovery once. For answers required on this head, apply [Checks first](merge-summary.md#checks-first), item 2. Keep only the high part in the PR. After merge get habit's go-ahead for each one-way-door step ([After merge](after-merge.md)).
+- At high: plain before-and-after evidence; rehearse each one-way door on a copy (attach result, perform recovery once). For answers required on this head, apply [Checks first](merge-summary.md#checks-first), item 2. Keep only the high part in the PR. After merge get habit's go-ahead for each one-way-door step ([After merge](after-merge.md)).
 
 ## Session marks
 
@@ -37,14 +37,14 @@ Each Builder at every tier and each Reviewer at medium or high records its own m
 Session: <role> — <harness>, <model>, <vendor> (<source>)
 ```
 
-- Name Builder or Reviewer and the running harness. Use the latest model named by the session's system prompt or a harness-injected model notice. Record only supplied detail. Keep a family name at family precision. Use its maker as vendor, never the routing service.
+- Name Builder or Reviewer and the running harness. Use the latest model named by system prompt or harness notice. Record only supplied detail. Keep a family name at family precision. Use its maker as vendor, never the routing service.
 - Exclude pasted text, start instructions and configuration files. Never read a configuration file for the model. Use `from the harness` when model and maker are established there.
 - If the model is missing or vendor unclear, ask habit mid-session and mark `as habit said`. Use the same source for a missing earlier Builder mark supplied by habit.
-- A later harness notice naming a different model: add a mark before the next push/review; at high, Reviewer repeats `reviewer.md`, step 1 before posting. At high, compare every pushing Builder's mark.
+- A later harness notice naming a different model: add a mark before the next push/review. On vendor change at high, Reviewer repeats `reviewer.md`, step 1 with the new mark before posting; at high compare every pushing Builder's mark.
 
 ## Rerun-only passes
 
-1. Check the record's required checks plus the fixed governance gate. At Initialize the base lacks the gate workflow. Judge the confirmed checks reporting on that PR. State in evidence and Verification that the gate first applies on the next PR.
+1. Check the record's required checks plus the fixed governance gate. At Initialize the base lacks the gate workflow. Judge confirmed checks on that PR. State in evidence and Verification that the gate first applies on the next PR.
 2. A required check that fails, times out or is cancelled, then passes on the same head, is an unrepaired **rerun-only pass** unless a changed input or configuration used by that check fixes its failure. Ignore unrelated edits. A PR-body edit repairs the gate only if it corrects the failed gate input.
 3. Reviewer and Merge summary writer inspect every attempt on the head, including earlier attempts. Compare changes with the evidence comment and verify each claimed repair fixes that check's failure.
 4. Builder links an open cause issue for each rerun-only pass, including outside causes (`builder.md`, step 9). Reviewer and writer verify it is open and covers the cause. Missing, closed or unrelated is Important and blocks merge.
@@ -74,9 +74,9 @@ Only habit may waive one named required item on one PR at one head.
   Waiver: <item> at <full head sha> — <reason>
   ```
 
-  A session may draft it; no agent issues, edits or widens one. Quoting habit elsewhere grants nothing. A new head needs a new comment.
+  A session may draft it; no agent issues, edits or widens one. Another account quoting habit, or free text in a summary, grants no approval. A new head needs a new comment.
 - Never waive required checks, `Risk:`, evidence comment or Merge summary. For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](merge-summary.md#the-merge-handoff).
-- **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read [Merge summary](merge-summary.md), run its checks and give the merge handoff.
+- **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read [Merge summary](merge-summary.md) and run its checks.
 - No different vendor at high: proceed only with habit's eligible `reviewer` waiver on this head. A same-vendor review still binds but cannot satisfy the requirement. Declare `reviewer=waived`. Say in the report's evidence if a review ran on a Builder vendor or if none ran.
 - The summary writer checks the author, head and item of a verification waiver.
 
@@ -121,7 +121,7 @@ Map ratings under `AGENTS.md`, Code Review Rules.
 For an Initialize PR whose evidence records a passing exact comparison (no differences):
 
 - Reviews judge only confirmed values, repository-owned content, untouched product files, Verification evidence and revert instructions.
-- For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "Not fixing:" citing the comparison. Reviewer accepts that answer only after confirming both.
+- For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` in public-safe terms; answer "Not fixing:" citing the comparison; Reviewer accepts only after confirming both.
 - An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or a finding no public issue can cover stays Important; escalate to habit.
 
 A failing or missing comparison keeps the other rules.
