@@ -195,12 +195,27 @@ V9_WORDING = {
 }
 
 
+ANY_BOT_CLEAR_V10 = "| Any optional bot completed on this head with no open Important finding | `clear(<bot>)` |"
+# Version 10 aligns the bot wording with Merge watch's completion-only audit:
+# no enabled-list position is verified or required for declaration.
+V10_WORDING = {
+    ("Checks first", "Bot completion and enabled order"):
+        "For any optional bot declared complete, verify the named provider's completion on this head.",
+    ("On the PR", "First provider and medium/high fallback"): (ANY_BOT_CLEAR_V10, FALLBACK_CLEAR_V9),
+}
+
+
 def summary_branches(title, home, conditions, version):
     for name, old in conditions:
         if version >= 9 and (title, name) in V9_RETIRED:
             continue
         if title == "Checks first" and name in PROTECTION_FACTS:
             yield name, PROTECTION_FACTS[name]
+            continue
+        if version >= 10 and (title, name) in V10_WORDING:
+            wording = V10_WORDING[(title, name)]
+            texts = (wording,) if isinstance(wording, str) else wording
+            yield name, tuple(Clause(home, text) for text in texts)
             continue
         if version >= 9 and (title, name) in V9_WORDING:
             wording = V9_WORDING[(title, name)]

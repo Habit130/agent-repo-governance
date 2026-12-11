@@ -30,7 +30,7 @@
   "retired": [".cursor/BUGBOT.md"],
   "relied_on_skills": [
     "code-review", "codebase-design", "diagnosing-bugs", "domain-modeling",
-    "grilling", "implement-spec", "pr", "prototype", "research", "retro", "tdd",
+    "grilling", "pr", "prototype", "research", "retro", "tdd",
     "to-spec", "to-tickets", "triage", "wayfinder", "writing-for-agents"
   ],
   "labels": [

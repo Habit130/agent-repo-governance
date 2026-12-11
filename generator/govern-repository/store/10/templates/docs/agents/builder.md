@@ -11,7 +11,7 @@ Before exploring the project, read `domain.md`. Before a mid-session request or 
 1. **Read** `AGENTS.md`, this file, all of `review.md`, [Ticket and spec rules](issue-tracker.md#ticket-and-spec-rules), `docs/agents/build.md`, the ticket and its spec if it has one.
 2. **Claim** under `issue-tracker.md`, Tickets. For a results-comment ticket, continue with Results-comment tickets below and stop these steps.
 3. **Worktree**: your own, on a new branch from latest `origin` default branch: `git fetch origin`, then `git worktree add -b <branch> <path> origin/<default branch>`.
-4. **Implement** with `tdd` and ticket skills (`diagnosing-bugs` for bugs); run focused tests only while working.
+4. **Implement** within authorized scope: choose installed session-called skills, sibling worktrees, and worker subagents autonomously (`tdd` for most work, `diagnosing-bugs` for bugs); committed governance beats conflicting skill text, and an absent optional session-called skill does not halt the session. Run focused tests only while working.
 5. **Commit** in English Conventional Commits. Never end commit/PR title with a ticket number; GitHub adds PR number on squash. Close ticket in PR body (or name spec/map for Planner's docs PR). Title references follow `issue-tracker.md`, Issue and PR references; keep quoted revert titles unchanged.
 6. **Self-verify**: before first push and every later push (fixes/syncs included), run full Verification on committed head (fix, commit, repeat if red). Once green, run a subagent under `review.md`, Subagents with no conversation context: run `code-review` on committed diff vs default-branch merge-base against ticket (or spec + tickets for whole-spec) and `AGENTS.md`, Code Review Rules, and classify tier independently. Deal with its findings and adopt higher tier before opening PR.
 7. **Open the PR**: push, title per step 5, fill `.github/PULL_REQUEST_TEMPLATE.md` (overrides `pr` shape; Summary & Merge Danger via `pr`, `Risk:` line per `review.md`, The tier), post [Evidence comment](#evidence-comment). Later pushes follow `review.md`, Rounds, and Syncing and waiting.
@@ -34,7 +34,7 @@ Apply [Results-comment delivery](issue-tracker.md#results-comment-delivery). Aft
 
 ## Whole-spec delivery
 
-With habit's approval (`planner.md`, Delivery shape), overrides `implement-spec`; use canonical whole-spec start block (`AGENTS.md`, How to start).
+With habit's approval (`planner.md`, Delivery shape), use canonical whole-spec start block (`AGENTS.md`, How to start): `Role: Builder. Spec: #<n>.`
 - **Claim** under `issue-tracker.md`, Tickets. Subagents build tickets in separate worktrees (task names Builder role), merging onto Builder's single integration branch (only it is pushed).
 - **Antigravity app**: from integration worktree run `git worktree add -b <ticket> <sibling-dir>/<ticket> HEAD` per ready writing ticket; give fresh no-history `self` its worktree, exclusive files/resources, focused tests (`Workspace="inherit"`, default `Model="inherit"`, main Builder's vendor throughout). Serialize dependencies and shared files/resources. For this delivery's workers only, the main Builder merges each branch, removes its worktree, then runs `git branch -d <ticket>`. No native `share` or `branch` workspaces.
 - Subagents run focused tests only; run union of all tickets' Verification commands (each distinct command once) on each committed integration head.
@@ -98,5 +98,5 @@ Before relying on an Actions secret the ticket names, confirm it exists by name 
 
 ## Skills this role relies on
 
-- habit invokes: `implement-spec` (whole-spec delivery only; `AGENTS.md`, User-invoked skills).
+- habit invokes: none (`AGENTS.md`, User-invoked skills).
 - The session calls: `tdd`, `code-review`, `pr`, `diagnosing-bugs`, `codebase-design`, `prototype`, `research`, `grilling`, `writing-for-agents`.

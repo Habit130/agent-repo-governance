@@ -495,9 +495,32 @@ V9_OVERRIDES = {
         "A Builder unable to wait keeps its worktree and stops; nobody nudges it.",
 }
 
+# Version 10 drops mandatory session-called `Skills:` lists and the
+# `implement-spec` invocation. Keys are the v9-effective texts; values state the
+# v10 rule in the same homes.
+V10_OVERRIDES = {
+    "Block names role, target, only session-called skills in `Skills:`":
+        "Block names role and target only (same in role files, dispatch plans, terminal requests); "
+        "Builder chooses session-called skills within scope.",
+    "Approved whole-spec example: ```text implement-spec Role: Builder. Spec: #322. "
+    "Skills: tdd, research, writing-for-agents. ```":
+        "Approved whole-spec example: ```text Role: Builder. Spec: #322. ```",
+    "```text Role: Builder. Ticket: #<n>. Skills: tdd. ```":
+        "```text Role: Builder. Ticket: #<n>. ```",
+    "use `AGENTS.md`, How to start, for canonical start block and session-called skills.":
+        "use `AGENTS.md`, How to start, for canonical start block.",
+    "use canonical whole-spec start block (`AGENTS.md`, How to start).":
+        "use canonical whole-spec start block (`AGENTS.md`, How to start): `Role: Builder. Spec: #<n>.`",
+    "```text Role: Reviewer. PR: #<n>. Skills: code-review. Post on the PR: the Comment review, "
+    "the Reviewer status and, when clear, the Merge summary. ```":
+        "```text Role: Reviewer. PR: #<n>. Post on the PR: the Comment review, "
+        "the Reviewer status and, when clear, the Merge summary. ```",
+}
+
 HANDOFF_FILE = Section("docs/agents/handoff.md")
 HANDOFF_EXAMPLES = Section(HANDOFF_FILE.path, "## Examples")
 FINAL_HANDOFF = Section(HANDOFF_FILE.path, "## A final handoff")
+WHOLE_SPEC = Section("docs/agents/builder.md", "## Whole-spec delivery")
 
 
 def slimmed_clauses(clause, version, used, *, red=False):
@@ -508,6 +531,11 @@ def slimmed_clauses(clause, version, used, *, red=False):
         # Its rules moved to the final handoff. Forbid duplicate instructions throughout the file.
         clause = clause._replace(section=HANDOFF_FILE if red else FINAL_HANDOFF)
     if red:
+        if (version >= 10 and clause.section == WHOLE_SPEC
+                and clause.text == r"Role: Builder\. Spec|habit invokes: implement-spec"):
+            # Version 10's whole-spec section shows the plain start block; it still
+            # forbids every `implement-spec` requirement.
+            return (Clause(clause.section, r"implement-spec"),)
         return (clause,)
     if version >= 8 and "ghm pr merge <n> --admin" in clause.text:
         return (Clause(clause.section, clause.text.replace("ghm pr merge <n> --admin",
@@ -533,6 +561,8 @@ def slimmed_clauses(clause, version, used, *, red=False):
             else:
                 overridden.extend(replacement if isinstance(replacement, tuple) else (replacement,))
         texts = tuple(overridden)
+    if version >= 10:
+        texts = tuple(V10_OVERRIDES.get(text, text) for text in texts)
     return tuple(Clause(clause.section, text) for text in texts)
 
 
