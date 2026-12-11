@@ -100,11 +100,11 @@ class VersionTenTaskContract(VersionThreeRendered):
             "locally before pushing (step 8)",
             "every other Verification command runs locally before pushing",
             "wait for every covering required PR CI check to pass cleanly on the exact head",
-            "zero unrepaired rerun-only passes; a rerun-only pass makes it non-covering — run locally",
+            "zero unrepaired rerun-only passes; rerun-only = non-covering, run locally",
             "repair red CI first",
             "Before Reviewer handoff or a low-tier Merge summary",
             "main Builder follows `builder.md`, step 6 per integration head (union of tickets' Verification, deduplicated)",
-            "update the evidence comment with the green covering links",
+            "update evidence with green covering links",
             "covering CI per `builder.md`, step 8 wait first",
         ):
             with self.subTest(phrase=phrase):
@@ -142,8 +142,8 @@ class VersionTenTaskContract(VersionThreeRendered):
         builder = self.text("docs/agents/builder.md")
         evidence = flat(Section("docs/agents/builder.md", "## Evidence comment").read(builder))
         for phrase in (
-            "self-verification mode (`autonomous` or `subagent`), finding count and dispositions, "
-            "and each acceptance criterion's result;",
+            "self-verification mode (`autonomous`/`subagent`), finding count/dispositions, "
+            "each acceptance criterion's result;",
             "plus green covering CI links when deduplication applies)",
         ):
             with self.subTest(phrase=phrase):

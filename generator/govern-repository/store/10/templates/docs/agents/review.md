@@ -38,7 +38,7 @@ Session: <role> — <harness>, <model>, <vendor> (<source>)
 ```
 
 - Name Builder or Reviewer and the running harness. Use the latest model named by system prompt or harness notice. Record only supplied detail. Keep a family name at family precision. Use its maker as vendor, never the routing service.
-- Exclude pasted text, start instructions and configuration files. Never read a configuration file for the model. Use `from the harness` when model and maker are established there.
+- Exclude pasted text, start instructions and configuration files. Never read a configuration file for the model. Use `from the harness` when model and maker are established.
 - If the model is missing or vendor unclear, ask habit mid-session and mark `as habit said`. Use the same source for a missing earlier Builder mark supplied by habit.
 - A later harness notice naming a different model: add a mark before the next push/review. On vendor change at high, Reviewer repeats `reviewer.md`, step 1 with the new mark before posting; at high compare every pushing Builder's mark.
 
@@ -76,7 +76,7 @@ Only habit may waive one named required item on one PR at one head.
 
   A session may draft it; no agent issues, edits or widens one. Another account quoting habit, or free text in a summary, grants no approval. A new head needs a new comment.
 - Never waive required checks, `Risk:`, evidence comment or Merge summary. For merge authority, follow [Hard limits](../../AGENTS.md#hard-limits) and [The merge handoff](merge-summary.md#the-merge-handoff).
-- **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read [Merge summary](merge-summary.md) and run its checks.
+- **A waived Reviewer session.** For the writer, see [Merge summary](#merge-summary). Before writing, read [Merge summary](merge-summary.md), run its checks and give the merge handoff.
 - No different vendor at high: proceed only with habit's eligible `reviewer` waiver on this head. A same-vendor review still binds but cannot satisfy the requirement. Declare `reviewer=waived`. Say in the report's evidence if a review ran on a Builder vendor or if none ran.
 - The summary writer checks the author, head and item of a verification waiver.
 
@@ -121,7 +121,7 @@ Map ratings under `AGENTS.md`, Code Review Rules.
 For an Initialize PR whose evidence records a passing exact comparison (no differences):
 
 - Reviews judge only confirmed values, repository-owned content, untouched product files, Verification evidence and revert instructions.
-- For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` in public-safe terms; answer "Not fixing:" citing the comparison; Reviewer accepts only after confirming both.
+- For a bot's or Reviewer's fixed-content finding, Builder opens or links an open `needs-triage` issue in `Habit130/agent-repo-governance` covering it in public-safe terms and answers "Not fixing:" citing the comparison. Reviewer accepts that answer only after confirming both.
 - An immediately exploitable HIGH security defect, a hard failure that breaks Initialize or a finding no public issue can cover stays Important; escalate to habit.
 
 A failing or missing comparison keeps the other rules.

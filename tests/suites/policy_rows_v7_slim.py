@@ -524,8 +524,8 @@ V10_OVERRIDES = {
         "each distinct Verification command and result on head (full local, or focused/uncovered "
         "local plus green covering CI links when deduplication applies);",
     "self-verification finding count and dispositions;":
-        "self-verification mode (`autonomous` or `subagent`), finding count and dispositions, "
-        "and each acceptance criterion's result;",
+        "self-verification mode (`autonomous`/`subagent`), finding count/dispositions, "
+        "each acceptance criterion's result;",
     "owner action follows `AGENTS.md`, Secrets.": "owner action: `AGENTS.md`, Secrets.",
     "Before relying on an Actions secret the ticket names, confirm it exists by name with "
     "`gh secret list` (names only);":
