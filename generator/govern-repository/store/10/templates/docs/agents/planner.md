@@ -26,7 +26,7 @@ Choose shape; habit approves with spec and tickets:
 | ≤1 Builder session | Single ticket | 1 PR unless results-comment applies. |
 | >1 Builder session | `to-spec` → `to-tickets` (1 PR/ticket default) | 1 PR/ticket. |
 | Within [Results-comment delivery](issue-tracker.md#results-comment-delivery) | Results-comment ticket | Declaration in ticket body (triaged agent brief too) & spec `Delivery` when a spec exists. |
-| Small tickets, combined diff reviewable in 1 pass | **Whole-spec delivery** (`implement-spec`, 1 PR; `builder.md`, Whole-spec delivery) | Foreseen-high tickets join only when every ticket is high for the same reason and none holds a one-way door; a ticket with a one-way door always gets its own PR (`AGENTS.md`, Risk tiers; `review.md`, Minimum reviews; [After merge](after-merge.md)). Record in spec `Delivery`; use `AGENTS.md`, How to start, for canonical start block and session-called skills. |
+| Small tickets, combined diff reviewable in 1 pass | **Whole-spec delivery** (1 PR; `builder.md`, Whole-spec delivery) | Foreseen-high tickets join only when every ticket is high for the same reason and none holds a one-way door; a ticket with a one-way door always gets its own PR (`AGENTS.md`, Risk tiers; `review.md`, Minimum reviews; [After merge](after-merge.md)). Record in spec `Delivery`; use `AGENTS.md`, How to start, for canonical start block. |
 
 ## Specs
 
@@ -35,14 +35,13 @@ Choose shape; habit approves with spec and tickets:
 
 ## Tickets
 
-Ticket = `to-tickets` body (or triaged brief) +:
+Ticket = `to-tickets` body (or triaged brief) recording only goal, authorized scope and non-goals, verifiable acceptance criteria, and diff-invisible constraints:
 - **Delivery**: declaration from [Results-comment delivery](issue-tracker.md#results-comment-delivery) if applicable.
-- **Skills**: `habit invokes:` and `The session calls:` (skill → part, or `none`).
 - **Verification**: commands from `docs/agents/build.md` (verified per `reviewer.md`, step 7). High: record product smoke choice or `"not applicable"` basis ([Product smoke](after-merge.md#product-smoke)).
 - **Acceptance criteria**: when a ticket asks for a check or audit of a target state, name target source (spec section, record, etc.) and every required fact that source requires; a criterion to preserve a behavior states that behavior.
 - **Risk notes**: only foreseen risks invisible in diff (one-way door, production resource, etc.).
 - **Actions secrets**: CI secrets by name, purpose, issuing service (never value); owner action follows `AGENTS.md`, Secrets, at ticket approval.
-- Omit tier/difficulty from tickets; edits follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket).
+- Omit tier/difficulty from tickets, implementation steps, and session-called skill prescriptions; edits follow [Changing a published ticket](issue-tracker.md#changing-a-published-ticket). Builder chooses how within scope.
 
 **The dispatch plan.** On approval, Planner's final handoff (`handoff.md`) gives dispatch plan as a list (never table) in dispatch order for every approved ticket of the effort (spec, map, parent issue, or release): difficulty line, canonical start block (`AGENTS.md`, How to start; identical in terminal and GitHub; routine Builder may switch eligible harness without amending plan), and condition (`"after ticket #n's PR merges"`, `"beside ticket #n"`, or for a results-comment ticket, `"after ticket #n is complete"`). Approved whole-spec = 1 entry with spec start block; habit dispatches without reopening Planner.
 - **Dependencies**: check acceptance criteria; if one tests an interface another changes, set changer as native blocker and schedule tester from updated default branch after blocker's PR merges. Run together only with no shared files/resources; serialize when unsure.
@@ -55,7 +54,7 @@ Grade session judgment (1 line/entry: `Difficulty: <level> — <reason>` / `难�
 
 | Level | Test |
 | --- | --- |
-| low | Fixes what changes and how; command, test, or byte check confirms |
+| low | Narrow, unambiguous scope with no design trade-off; a deterministic command or exact comparison confirms |
 | medium | Fixes outcome; session chooses implementation in 1 area, tests confirm |
 | high | Any of: real design trade-off; new agent rule/procedure with no effect test (writing decided rule excluded); multiple components kept consistent; unknown-cause bug; whole-spec main Builder |
 

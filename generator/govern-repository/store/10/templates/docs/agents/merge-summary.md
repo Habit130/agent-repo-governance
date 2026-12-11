@@ -8,7 +8,7 @@ On the head the summary names, perform the history and issue checks in [Rerun-on
 and link each cause's open issue in the summary. Except at Initialize, obtain the receipt
 under [The merge handoff](#the-merge-handoff) for the summary. Then check:
 
-1. Verify each required review and each listed extra review is clear on this head. Accept habit's waiver of an eligible required review for this head ([Waivers](review.md#waivers)). For any optional bot declared complete, verify the named provider's completion on this head and its position in the enabled list. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
+1. Verify each required review and each listed extra review is clear on this head. Accept habit's waiver of an eligible required review for this head ([Waivers](review.md#waivers)). For any optional bot declared complete, verify the named provider's completion on this head. For a clear Reviewer, verify the agent account's successful `Reviewer` status. Declare a waiver only for an eligible required review named in habit's exact-head comment.
 2. At high, match every open Important finding on the reviewed head to the Builder's actual GitHub answer. A status, resolved thread or report mention cannot answer one. Hold the report and pinned command for any missing Important answer. [Wait for the Builder](reviewer.md#waiting-for-the-builder), then reread the PR and recheck answers. If the head changed, follow [Rounds](review.md#rounds). Nits are advisory: they never hold the report or pinned command, and a reasoned same-head answer can settle one without a push. When all Important answers and other merge requirements pass, publish and link each disposition to the Builder's answer.
 3. For public and private repositories, run `python3 .github/governance/branch_rules.py` from the repository root as the agent account. Cite the verified default branch, active Gate and Merge IDs, and effective rule types for each. Relay any limits the script reports on what the agent can verify.
 4. Report each missing, mismatched or unreadable fact to habit in Chinese with the remediation from the script output. On Initialize, state that the owner script follows merge and the gate check applies from the next PR. Hand over the pinned merge command when the remaining merge requirements pass.
@@ -32,7 +32,7 @@ Security review applies: <yes|no>
 
 | Optional bot on this head | Declaration |
 | --- | --- |
-| First enabled provider completed with no open Important finding | `clear(<bot>)` |
+| Any optional bot completed on this head with no open Important finding | `clear(<bot>)` |
 | Earlier enabled providers unavailable and a later provider completed with no open Important finding | `fallback(<bot>)` |
 | No optional bot ran | Omit `bot-1`. |
 

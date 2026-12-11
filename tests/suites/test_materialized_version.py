@@ -53,6 +53,7 @@ from test_materialized_version_eight import DraftPolicyParity, VersionEightPolic
 from test_materialized_version_nine import (VersionNineForeignReferences, VersionNineOptionalReviewBots,
                                             VersionNineUnifiedWaiting)
 from test_materialized_version_nine_initialize import VersionNineInitializeReview
+from test_materialized_version_ten import VersionTenTaskContract
 from test_materialized_version_seven_homes import VersionSevenRuleHomes
 from test_materialized_version_seven import VersionSevenProductSmoke, VersionSevenReferences, VersionSevenWaiverPolicy
 

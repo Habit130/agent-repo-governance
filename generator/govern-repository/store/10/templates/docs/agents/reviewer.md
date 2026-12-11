@@ -9,7 +9,7 @@ When a Reviewer runs: `review.md`, Minimum reviews. `AGENTS.md` holds hard limit
 habit starts Reviewer when required (`review.md`, Minimum reviews) after PR opens and self-verification findings are handled. Start block (regardless of default-branch policy):
 
 ```text
-Role: Reviewer. PR: #<n>. Skills: code-review. Post on the PR: the Comment review, the Reviewer status and, when clear, the Merge summary.
+Role: Reviewer. PR: #<n>. Post on the PR: the Comment review, the Reviewer status and, when clear, the Merge summary.
 ```
 
 Follow [Outputs](#outputs) for when to post each. If unable to write (read-only instruction or denied permission), stop and tell habit rather than posting summary alone; if denied permission blocks other Reviewer work, stop affected work and follow Escalations.

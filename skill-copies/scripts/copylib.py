@@ -54,16 +54,23 @@ class CopyError(Exception):
 
 
 def relied_on(store_root=STORE):
-    """The highest version's relied-on skills that are copies, sorted."""
+    """Every version's relied-on skills that are copies, sorted.
+
+    Copies serve lagging repositories too (ADR 0018): a skill the newest draft no
+    longer relies on stays copied while any released version still relies on it, so
+    the machine skill set keeps installing it for those repositories.
+    """
     try:
         source = template_store.Store(store_root)
         versions = source.versions()
         if not versions:
             raise CopyError("the template store %r has no version" % store_root)
-        skills = source.manifest(versions[-1])["relied_on_skills"]
+        skills = set()
+        for version in versions:
+            skills.update(source.manifest(version)["relied_on_skills"])
     except template_store.StoreError as error:
         raise CopyError(str(error))
-    return sorted(set(skills) - NOT_COPIED)
+    return sorted(skills - NOT_COPIED)
 
 
 def front_matter(skill_md):

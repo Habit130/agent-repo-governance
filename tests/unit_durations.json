@@ -120,6 +120,7 @@
   "test_materialized_version.VersionNineInitializeReview": 1.6,
   "test_materialized_version.VersionNineOptionalReviewBots": 0.5,
   "test_materialized_version.VersionNineUnifiedWaiting": 0.7,
+  "test_materialized_version.VersionTenTaskContract": 0.5,
   "test_materialized_version.VersionSevenGateReceipt": 14.0,
   "test_materialized_version.VersionSevenProductSmoke": 1.1,
   "test_materialized_version.VersionSevenReferences": 1.9,
