@@ -887,14 +887,24 @@ class SkillFiles(unittest.TestCase):
                           version, allow_unreleased=True)
             rendered = Path(dest, "docs", "agents", "build.md").read_text()
             ci = " ".join(rendered.split("## CI", 1)[1].split("## ", 1)[0].split())
+            # Version 10 follows the calibrated coverage rule in §5 (test above); its
+            # skeleton also names which commands a declared-covered check may skip locally.
+            merge_clause = ("`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers no "
+                            "exact-head Verification command;" if version == 9 else
+                            "`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers the "
+                            "unit and integration commands that job runs on that commit, but no exact-head or "
+                            "merge-base-sensitive command (such checks stay local);")
             for clause in ("State each PR job's `checkout.ref` from the inspection:",
-                           "`merge_commit` means PR CI tests GitHub's synthetic merge commit and covers no "
-                           "exact-head Verification command;",
+                           merge_clause,
                            "`pr_head` covers only the commands that job runs on the head;",
                            "`uncertain` claims no coverage and says why.",
                            "A workflow the generator could not read claims no coverage."):
                 with self.subTest(version=version, clause=clause):
                     self.assertIn(clause, ci)
+            if version >= 10:
+                with self.subTest(version=version, clause="declared-covered pre-push skip"):
+                    self.assertIn("only commands so declared covered may skip a local pre-push rerun", ci)
+                    self.assertNotIn("covers no exact-head Verification command", ci)
 
     def test_initialize_revert_lists_owner_script_targets_and_their_prior_record(self):
         """Spec #467: habit records what the owner script replaces, then restores it after disabling Gate."""
