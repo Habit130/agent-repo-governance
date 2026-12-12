@@ -201,14 +201,28 @@ class Payload(NotifyCase):
             self.assertIn(text, joined)
         self.assertEqual(calls[0]["stdin"], "")
 
-    def test_oversized_title_is_capped_at_3900_bytes(self):
+    def test_option_like_titles_still_deliver(self):
+        # Titles starting like options must not steer the notifier's argv.
+        for title, head in (("--target=watch is ignored", HEAD),
+                            ("-h prints the wrong usage", HEAD2)):
+            with self.subTest(title=title):
+                result, calls = self.invoke(payload(title=title, head_sha=head))
+                self.assert_silent(result)
+                self.assertEqual(len(calls), 1)
+                argv = calls[0]["argv"]
+                self.assertEqual(argv[argv.index("--target") + 1], "watch")
+                self.assertTrue(argv[0].startswith("Merge handoff:"), argv)
+                self.assertIn(title, argv[1])
+
+    def test_oversized_title_keeps_sha_and_url_within_cap(self):
         result, calls = self.invoke(payload(title="x" * 20000))
         self.assert_silent(result)
         self.assertEqual(len(calls), 1)
-        encoded = json.dumps(calls[0]["argv"], ensure_ascii=False).encode("utf-8")
-        self.assertLessEqual(len(encoded), 3900 + 64)
-        body = calls[0]["argv"][1]
-        self.assertLessEqual(len(body.encode("utf-8")), 3900)
+        heading, body = calls[0]["argv"][0], calls[0]["argv"][1]
+        self.assertIn(HEAD[:7], body)
+        self.assertIn("https://github.com/Habit130/example/pull/520", body)
+        total = len(heading.encode("utf-8")) + len(body.encode("utf-8"))
+        self.assertLessEqual(total, 3900)
 
     def test_credentials_are_redacted_from_payload(self):
         result, calls = self.invoke(payload(title="token " + AWS_KEY + " here"))
@@ -238,6 +252,25 @@ class DedupAndExits(NotifyCase):
         self.invoke(payload())
         self.assertEqual(stat.S_IMODE(os.stat(self.state).st_mode), 0o700)
         self.assertEqual(os.stat(self.state).st_uid, os.getuid())
+
+    def test_concurrent_same_head_runs_call_bark_once(self):
+        import concurrent.futures
+
+        def one():
+            return self.invoke(payload(), behavior="sleep")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+            results = list(pool.map(lambda _: one(), range(5)))
+        total = sum(len(calls) for _, calls in results)
+        self.assertEqual(total, 1)
+        self.assertEqual(len(self.markers()), 1)
+
+    def test_existing_nonprivate_directory_is_not_trusted(self):
+        os.makedirs(self.state)
+        os.chmod(self.state, 0o755)
+        result, calls = self.invoke(payload())
+        self.assert_silent(result)
+        self.assertEqual(calls, [])
 
     def test_exit_zero_marks_and_is_silent(self):
         result, calls = self.invoke(payload(), behavior="0")

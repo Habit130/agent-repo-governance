@@ -116,13 +116,17 @@ def _truncated(text, limit):
 
 
 def _payload(repository, pr, head_sha, risk_tier, title, url):
+    # PR text never leads a positional argument and never crowds out the fields
+    # habit needs to act: fixed fields first, then the title in the room left.
     short = redact(repository.rsplit("/", 1)[-1])
     heading = "Merge handoff: %s#%d (%s)" % (short, pr, risk_tier)
-    body = "%s\n%s %s" % (redact(title), head_sha[:7], redact(url))
-    room = MAX_PAYLOAD_BYTES - len(heading.encode("utf-8"))
+    fixed = "%s %s" % (head_sha[:7], redact(url))
+    room = MAX_PAYLOAD_BYTES - len(heading.encode("utf-8")) - len(fixed.encode("utf-8")) - 1
     if room < 0:
-        return _truncated(heading, MAX_PAYLOAD_BYTES), ""
-    return heading, _truncated(body, room)
+        return _truncated(heading, MAX_PAYLOAD_BYTES), _truncated(fixed, MAX_PAYLOAD_BYTES)
+    shown = _truncated(redact(title), room)
+    body = ("%s\n%s" % (shown, fixed)) if shown else fixed
+    return heading, body
 
 
 def _diagnose(message, detail=""):
