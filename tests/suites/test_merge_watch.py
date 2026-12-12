@@ -697,11 +697,11 @@ class VersionNineMergeWatch(unittest.TestCase):
                 reviews = ["self-verification=clear", "reviewer=clear"]
                 self.case(tier, reviews).check(self, self.watch)
                 case = self.case(tier, reviews)
-                case.statuses.clear()
+                case.drop_reviewer_status()
                 case.check(self, self.watch, ("reviewer",))
                 case = self.case(tier, ["self-verification=clear", "reviewer=waived"])
                 case.waiver("reviewer")
-                case.statuses.clear()
+                case.drop_reviewer_status()
                 case.check(self, self.watch)
                 case = self.case(tier, reviews)
                 case.summary["body"] = case.summary["body"].replace(", reviewer=clear", "")
@@ -739,14 +739,14 @@ class VersionNineMergeWatch(unittest.TestCase):
             with self.subTest(slot=slot):
                 case = self.case("medium", ["self-verification=clear", f"bot-1={slot}", "reviewer=clear"])
                 case.check(self, self.watch, ("bot-1",))
-                case.statuses.clear()
+                case.drop_reviewer_status()
                 case.check(self, self.watch, ("bot-1", "reviewer"))
 
     def test_no_copilot_companion_blocks_a_waived_reviewer_at_version_9(self):
         case = self.case("medium", ["self-verification=clear", "reviewer=waived"])
         case.change["files"][0]["filename"] = "AGENTS.md"
         case.waiver("reviewer")
-        case.statuses.clear()
+        case.drop_reviewer_status()
         case.check(self, self.watch)
 
     def test_waiver_eligibility_is_version_aware(self):
@@ -765,15 +765,200 @@ class VersionNineMergeWatch(unittest.TestCase):
                 case = ReviewCase(base, "medium")
                 head = case.head if base >= 5 else case.head[:7]
                 case.declare(["self-verification=clear", "bot-1=clear(copilot)"], title_head=head)
-                case.statuses.clear()
+                case.drop_reviewer_status()
                 case.check(self, self.watch)
                 case = ReviewCase(base, "medium")
                 case.declare(["self-verification=clear", "bot-1=no-provider(none)", "reviewer=clear"],
                              title_head=head)
                 case.order(())
                 case.check(self, self.watch)
-                case.statuses.clear()
+                case.drop_reviewer_status()
                 case.check(self, self.watch, ("bot-1",) if base == 4 else ("bot-1", "reviewer"))
+
+
+VALID_MARK = ("Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, "
+              "DeepSeek (from the harness)")
+
+
+class VersionTenReviewerReview(unittest.TestCase):
+    """Version 10+ bases pair the passing Reviewer status with an agent-account
+    COMMENTED review whose body carries a four-field Session mark."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.watch = _load_watch(10)
+
+    def case(self, tier, reviews, base=10):
+        case = ReviewCase(base, tier)
+        case.declare(reviews)
+        return case
+
+    def test_valid_four_field_mark_and_status_pass_on_a_version_10_base(self):
+        for tier in ("medium", "high"):
+            with self.subTest(tier=tier):
+                reviews = ["self-verification=clear", "reviewer=clear"]
+                self.case(tier, reviews).check(self, self.watch)
+                # A valid mark anywhere in the body counts, not only at the top.
+                case = self.case(tier, reviews)
+                case.set_reviewer_body("Findings below.\n" + VALID_MARK + "\n")
+                case.check(self, self.watch)
+
+    def test_both_sandbox_354_failure_shapes_are_missing_on_a_version_10_base(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        shapes = (
+            "@/private/var/folders/lx/7h393vfs5j386qt400zvx5ww0000gn/T/opencode/review354/comment.md",
+            "Important: 0, Nit: 0, Pre-existing: 0\n"
+            "Session: Reviewer — OpenCode, Muse Ember 1.1 Free (from the harness)\n",
+        )
+        for body in shapes:
+            with self.subTest(body=body[:40]):
+                case = self.case("high", reviews)
+                case.set_reviewer_body(body)
+                case.check(self, self.watch, ("reviewer",))
+
+    def test_malformed_review_bodies_are_missing_on_a_version_10_base(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        bodies = (
+            "",
+            "   \n\t\n",
+            "@" + VALID_MARK,
+            "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free (from the harness)",
+            "Session: Reviewer — deepseekharness Desktop, , DeepSeek (from the harness)",
+            "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free,  (from the harness)",
+            "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek ()",
+            "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness",
+            "Session: Reviewer — , Muse Ember 1.1 Free, DeepSeek (from the harness)",
+            "Session: Builder — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)",
+            "Session: Reviewer - deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)",
+        )
+        for body in bodies:
+            with self.subTest(body=body[:50]):
+                case = self.case("medium", reviews)
+                case.set_reviewer_body(body)
+                case.check(self, self.watch, ("reviewer",))
+
+    def test_missing_or_wrong_reviews_are_missing_on_a_version_10_base(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        case = self.case("medium", reviews)
+        case.drop_reviewer_review()
+        case.check(self, self.watch, ("reviewer",))
+        for delta in (
+            {"state": "APPROVED"}, {"state": "CHANGES_REQUESTED"},
+            {"state": "PENDING"}, {"commit_id": "a" * 40}, {"submitted_at": LATE},
+            {"user": {"login": "OtherAccount"}},
+        ):
+            with self.subTest(delta=str(delta)):
+                case = self.case("medium", reviews)
+                case.reviewer_review.update(delta)
+                case.check(self, self.watch, ("reviewer",))
+
+    def test_dismissed_after_merge_is_incomplete_not_missing(self):
+        case = self.case("medium", ["self-verification=clear", "reviewer=clear"])
+        case.reviewer_review["state"] = "DISMISSED"
+        case.check(self, self.watch, (), ("#54 Reviewer review: state at merge before dismissal cannot be established",))
+
+    def test_body_edited_after_merge_is_incomplete_in_both_directions(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        # Body corrected after the merge: current text reads valid, but the
+        # merge-time body cannot be established -> INCOMPLETE, never clear.
+        case = self.case("medium", reviews)
+        case.review_edit_history(lastEditedAt=LATE, userContentEdits={"totalCount": 1})
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # Body broken after the merge: current text reads malformed, but the
+        # merge-time body cannot be established -> INCOMPLETE, never a miss.
+        case = self.case("medium", reviews)
+        case.set_reviewer_body("@/private/var/folders/example/T/opencode/review/comment.md")
+        case.review_edit_history(lastEditedAt=LATE, userContentEdits={"totalCount": 1})
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # An edit before the merge keeps the current body provable.
+        case = self.case("medium", reviews)
+        case.review_edit_history(lastEditedAt=EARLY, userContentEdits={"totalCount": 1})
+        case.check(self, self.watch)
+        # An unreadable edit history cannot establish the body either.
+        case = self.case("medium", reviews)
+        del case.api["repos/Habit130/governance-sandbox/pulls/54/reviews/PRR_reviewer1/edit-history"]
+        inner_read = case.read
+        def failing_read(path):
+            if path.endswith("/edit-history"):
+                raise self.watch.ReadError(path)
+            return inner_read(path)
+        case.read = failing_read
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+
+    def test_dismissed_beside_a_valid_review_stays_clear(self):
+        case = self.case("medium", ["self-verification=clear", "reviewer=clear"])
+        dismissed = dict(case.reviewer_review, id=9900000002, node_id="PRR_reviewer2", state="DISMISSED")
+        case.reviews.insert(0, dismissed)
+        case.check(self, self.watch)
+
+    def test_review_in_the_merge_second_is_incomplete(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        for body in ("Important: 0, Nit: 0, Pre-existing: 0\nSession: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)\n",
+                     "@/private/var/folders/example/T/opencode/review/comment.md"):
+            with self.subTest(body=body[:30]):
+                case = self.case("medium", reviews)
+                case.set_reviewer_body(body)
+                case.reviewer_review["submitted_at"] = case.pr["merged_at"]
+                case.reviewer_history["submittedAt"] = case.pr["merged_at"]
+                case.check(self, self.watch, (), ("#54 reviewer: indeterminate evidence at the merge timestamp",))
+
+    def test_missing_review_body_field_is_incomplete_not_missing(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        case = self.case("medium", reviews)
+        del case.reviewer_review["body"]
+        del case.reviewer_history["body"]
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # A confirmed empty body is still a proved malformed submission.
+        case = self.case("medium", reviews)
+        case.set_reviewer_body("")
+        case.check(self, self.watch, ("reviewer",))
+
+    def test_conflicting_review_state_sources_are_incomplete(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        case = self.case("medium", reviews)
+        case.reviewer_history["state"] = "DISMISSED"
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # A sibling valid review still proves the requirement.
+        case = self.case("medium", reviews)
+        case.reviewer_history["state"] = "DISMISSED"
+        sibling = dict(case.reviewer_review, id=9900000003, node_id="PRR_reviewer3")
+        case.reviews.append(sibling)
+        case.api["repos/Habit130/governance-sandbox/pulls/54/reviews/PRR_reviewer3/edit-history"] = {
+            "data": {"node": dict(case.reviewer_history, id="PRR_reviewer3", state="COMMENTED")}}
+        case.check(self, self.watch)
+
+    def test_unreadable_review_history_is_incomplete_not_missing(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        case = self.case("medium", reviews)
+        problems = []
+        original_read = case.read
+
+        def unreadable(path):
+            if path.endswith("/reviews"):
+                raise self.watch.ReadError(path)
+            return original_read(path)
+
+        records = self.watch.decide("push", case.event, "CheckoutAccount", unreadable, problems=problems)
+        self.assertEqual(records, [])
+        self.assertTrue(any("/reviews" in item and "could not be read" in item for item in problems), problems)
+
+    def test_status_only_still_passes_below_version_10(self):
+        for base in (4, 5, 6, 7, 8, 9):
+            with self.subTest(base=base):
+                case = ReviewCase(base, "medium")
+                if base >= 9:
+                    case.declare(["self-verification=clear", "reviewer=clear"])
+                else:
+                    head = case.head if base >= 5 else case.head[:7]
+                    case.declare(["self-verification=clear", "bot-1=clear(copilot)"], title_head=head)
+                case.drop_reviewer_review()
+                case.check(self, self.watch)
+
+    def test_waived_reviewer_needs_no_comment_review(self):
+        case = self.case("medium", ["self-verification=clear", "reviewer=waived"])
+        case.waiver("reviewer")
+        case.drop_reviewer_status()
+        case.check(self, self.watch)
 
 
 class VersionFour(unittest.TestCase):
@@ -985,6 +1170,21 @@ class VersionSixHistoricalPolicy(RecordedMerge):
         self.statuses.insert(0, dict(self.statuses[0], **pair["after_merge"]))
         self.replay()
 
+    def pair_reviewer_review(self, pair):
+        # The pair names which body the reviewer review held at merge; the replay
+        # observes the current body. On this version 6 base the status alone
+        # decides, so both observations pass; the version 10 audit itself is
+        # covered by VersionTenReviewerReview.
+        bodies = {
+            "valid": ("Important: 0, Nit: 0, Pre-existing: 0\n"
+                      "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)\n"),
+            "literal-path": "@/private/var/folders/example/T/opencode/review/comment.md",
+        }
+        self.reviewer_review["body"] = bodies[pair["at_merge"]]
+        self.replay()
+        self.reviewer_review["body"] = bodies[pair["after_merge"]]
+        self.replay()
+
     def pair_copilot_review(self, pair):
         self.review["state"] = pair["at_merge"]
         self.replay()
@@ -1026,8 +1226,14 @@ class VersionSixHistoricalPolicy(RecordedMerge):
         calls = {node.args[0].value for node in ast.walk(tree)
                  if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "at_merge"}
         self.assertEqual(calls, reads)
-        self.assertEqual(reads, set(self.case_pairs))
-        self.assertEqual(reads, set(self.pair_handlers))
+        # The v10 reviewer-review fact exists only in the draft template; the
+        # frozen v6 template reads the remaining facts the pairs cover.
+        if self.VERSION >= 10:
+            self.assertEqual(reads, set(self.case_pairs))
+            self.assertEqual(reads, set(self.pair_handlers))
+        else:
+            self.assertEqual(reads, set(self.case_pairs) - {"reviewer_review"})
+            self.assertEqual(reads, set(self.pair_handlers) - {"reviewer_review"})
         for kind, pair in self.case_pairs.items():
             with self.subTest(kind=kind):
                 self.assertEqual(set(pair), {"at_merge", "after_merge"})
@@ -1319,6 +1525,7 @@ class VersionSixHistoricalPolicy(RecordedMerge):
         "reverts": pair_description,
         "comment_body": pair_comment_body,
         "reviewer_status": pair_reviewer_status,
+        "reviewer_review": pair_reviewer_review,
         "copilot_review": pair_copilot_review,
         "copilot_check": pair_copilot_check,
         "policy": pair_policy,

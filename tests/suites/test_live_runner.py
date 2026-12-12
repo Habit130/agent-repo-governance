@@ -39,6 +39,7 @@ from probes import merge_watch as watch_probes  # noqa: E402
 from probes import merge_watch_v3 as v3_probes  # noqa: E402
 from probes import merge_watch_v4 as v4_probes  # noqa: E402
 from probes import merge_watch_v9 as v9_probes  # noqa: E402
+from probes import merge_watch_v10 as v10_probes  # noqa: E402
 from probes import owner as owner_probes  # noqa: E402
 from probes import gate as gate_probes  # noqa: E402
 
@@ -140,7 +141,8 @@ class Registry(unittest.TestCase):
     def test_the_gate_and_owner_probes_register_in_the_one_shape(self):
         known = probes.registered()
         self.assertEqual(list(known), ["merge-watch-cancelled", "gate-trigger", "gate-reruns", "gate-source", "gate-rulesets",
-                                        "merge-watch-clean", "merge-watch-miss", "merge-watch-v3-clean", "merge-watch-v3-waived",
+                                        "merge-watch-clean", "merge-watch-miss", "merge-watch-v10-high", "merge-watch-v10-medium",
+                                        "merge-watch-v10-miss", "merge-watch-v3-clean", "merge-watch-v3-waived",
                                         "merge-watch-v3-miss", "merge-watch-v4-high", "merge-watch-v4-medium", "merge-watch-v4-miss",
                                         "merge-watch-v9-high", "merge-watch-v9-medium", "merge-watch-v9-miss",
                                         "owner-report", "owner-state", "owner-rerun", "owner-recovery", "owner-private-secret"])
@@ -1684,9 +1686,9 @@ class MergeWatchV3Sandbox(MergeWatchSandbox):
             head = self.head_of(pull)
             if bot == "codex" and not [c for c in self.pr_comments.get(pull, []) if c["user"]["login"] == CODEX_BOT]:
                 self.pr_comments.setdefault(pull, []).append(codex_marker(head=head))
-            if bot == "copilot" and not self.reviews.get(pull):
-                self.reviews[pull] = [{"id": 5839759179, "user": {"login": "copilot-pull-request-reviewer[bot]"},
-                                       "state": "COMMENTED", "commit_id": head, "is_copilot_code_review": True}]
+            if bot == "copilot" and not [r for r in self.reviews.get(pull, []) if r["user"]["login"] == "copilot-pull-request-reviewer[bot]"]:
+                self.reviews.setdefault(pull, []).append({"id": 5839759179, "user": {"login": "copilot-pull-request-reviewer[bot]"},
+                                       "state": "COMMENTED", "commit_id": head, "is_copilot_code_review": True})
                 self.copilot_runs[head] = [{"name": "copilot-pull-request-reviewer", "status": "completed",
                                             "conclusion": "success", "app": {"slug": "github-actions"}}]
         if short.startswith("issues/") and "/comments" in short:
@@ -3471,3 +3473,143 @@ class CancelledRunProbe(ProbeCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergeWatchV10Registration(unittest.TestCase):
+    def test_version_ten_probes_select_version_ten_and_refuse_gate_mixing(self):
+        names = list(v10_probes.NAMES)
+        known = probes.registered()
+        for name in names:
+            self.assertIn(name, known)
+            self.assertEqual(known[name].sandboxes, ("public",))
+        self.assertEqual(live.model_version(names), 10)
+        with self.assertRaises(live.RunnerError):
+            live.model_version(names, 9)
+        with self.assertRaises(live.RunnerError):
+            live.chosen_probes(["gate-trigger", names[0]], "public")
+        for name in names:
+            self.assertIn(name, live.MERGING_PROBES)
+        self.assertEqual(live.confirmed_values(10, live.seed_fixture())["review_bots"], [])
+
+
+class MergeWatchV10Probes(support.TempDirCase):
+    def setUp(self):
+        support.TempDirCase.setUp(self)
+        self.sandbox = MergeWatchV3Sandbox(tempfile.mkdtemp(prefix="check-", dir=self.tmp))
+        self.sandbox.version = 10
+        self.statuses_by_head = {}
+        original_gh, original_read = self.sandbox.gh, self.sandbox.read
+        sandbox = self.sandbox
+
+        def gh(args, stdin=None):
+            args = list(args)
+            if args[:3] == ["api", "--method", "POST"] and "/reviews" in args[3]:
+                payload = json.loads(stdin)
+                pull = int(args[3].split("/pulls/")[1].split("/")[0])
+                sandbox.reviews.setdefault(pull, []).append(
+                    {"id": 9900000001, "user": {"login": "Habit098"}, "state": "COMMENTED",
+                     "commit_id": payload["commit_id"], "body": payload["body"]})
+                sandbox.writes.append(("review", pull, payload))
+                return 0, "{}", ""
+            if args[:3] == ["api", "--method", "POST"]:
+                head = args[3].rsplit("/", 1)[-1]
+                result = original_gh(args, stdin)
+                self.statuses_by_head[head] = list(sandbox.statuses[:1])
+                return result
+            return original_gh(args, stdin)
+
+        def read(path):
+            if "/statuses" in path:
+                head = path.split("/commits/", 1)[1].split("/", 1)[0]
+                return 0, json.dumps(self.statuses_by_head.get(head, [])), ""
+            return original_read(path)
+
+        self.sandbox.gh, self.sandbox.read = gh, read
+        self.first_pull = 30
+
+        def opened(context, spec):
+            index = list(v10_probes.NAMES).index(spec.name)
+            number = self.first_pull + index
+            head = str(7 + index) * 40
+            context.pulls[number] = {"number": number, "merged": False, "head": {"sha": head}}
+            return {"pull": number, "head": head, "url": "https://github.com/%s/pull/%d" % (PUBLIC, number)}
+        patcher = mock.patch.object(v10_probes, "_open_pull", opened)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name, value in (("RUN_WAIT_SECONDS", -1), ("POLL_SECONDS", 0)):
+            patcher = mock.patch.object(watch_probes, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_probe(self, name):
+        return probes.run(probes.registered()[name], self.sandbox)
+
+    def failed(self, results):
+        return [r.assertion for r in results if not r.passed]
+
+    def test_each_probe_posts_status_json_review_and_summary_and_writes_merge_target(self):
+        for spec in v10_probes.SPECS:
+            results = self.run_probe(spec.name)
+            pull = 30 + list(v10_probes.NAMES).index(spec.name)
+            self.assertEqual(self.failed(results), ["habit merged the PR at the ready head"], spec.name)
+            self.assertTrue(os.path.isfile(os.path.join(self.sandbox.directory, v10_probes.target(spec, "merge"))))
+            summary = [w[2] for w in self.sandbox.writes if w[0] == "comment" and w[1] == pull][0]
+            head = self.sandbox.head_of(pull)
+            header = [f"## Merge summary: {spec.tier} at {head}", "Required reviews: " + spec.summary]
+            if spec.tier == "high":
+                header.append("Security review applies: no")
+            self.assertEqual(summary.split("\n\n", 1)[0].splitlines(), header)
+            review_writes = [w[2] for w in self.sandbox.writes if w[0] == "review" and w[1] == pull]
+            self.assertEqual(len(review_writes), 1, spec.name)
+            self.assertEqual(review_writes[0]["commit_id"], head)
+            self.assertEqual(review_writes[0]["event"], "COMMENT")
+            self.assertEqual(review_writes[0]["body"], spec.review_body)
+        self.assertEqual([w[0] for w in self.sandbox.writes].count("status"), 3)
+        # A rerun adds nothing: setup is remembered once.
+        before = list(self.sandbox.writes)
+        for spec in v10_probes.SPECS:
+            self.run_probe(spec.name)
+        self.assertEqual(self.sandbox.writes, before)
+
+    def test_the_merged_probes_require_the_exact_push_result_and_planted_record(self):
+        for spec in v10_probes.SPECS:
+            self.run_probe(spec.name)
+            pull = 30 + list(v10_probes.NAMES).index(spec.name)
+            head = self.sandbox.head_of(pull)
+            self.sandbox.merge_pull(pull)
+            if spec.lacks:
+                observed = "Merged head %s, declared %s, lacks: %s." % (head, spec.tier, spec.lacks)
+                self.sandbox.watch_run(V3_SQUASH, 61, "MISS Miss: process miss, missing-review in #%d. %s" % (pull, observed))
+                self.assertIn("GitHub holds that record, opened by Merge watch's token with the six field lines",
+                              self.failed(self.run_probe(spec.name)))
+                record = miss_issue(number=pull, observed=observed)
+                record["created_at"] = "2026-11-11T03:01:00Z"
+                self.sandbox.issues.append(record)
+            else:
+                self.sandbox.watch_run(V3_SQUASH, 61, "No miss in this push event.")
+            self.assertEqual(self.failed(self.run_probe(spec.name)), [], spec.name)
+            self.sandbox.watch_run(V3_SQUASH, 61, "NOTE transition was used.\nNo miss in this push event.")
+            self.assertTrue(self.failed(self.run_probe(spec.name)), spec.name)
+
+    def test_habit_alone_merges_each_probe_without_any_bot_request(self):
+        lines = [line for spec in v10_probes.SPECS for _, _, line in probes.registered()[spec.name].commands(self.sandbox)]
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(sum("ghm pr merge" in line for line in lines), 3)
+        self.assertFalse(any("ghm pr comment" in line or "Copilot" in line or "Waiver:" in line or "@codex" in line
+                             for line in lines))
+        for line in lines:
+            self.assertIn("--repo %s " % PUBLIC, line)
+
+    def test_the_real_version_10_audit_judges_the_probe_facts(self):
+        import test_merge_watch as watch_tests
+        from merge_watch_states import ReviewCase
+        watch = watch_tests._load_watch(10)
+        for spec in v10_probes.SPECS:
+            with self.subTest(probe=spec.name):
+                case = ReviewCase(10, spec.tier)
+                case.declare(spec.summary.split(", "), decision="no")
+                case.set_reviewer_body(spec.review_body)
+                if not spec.reviewer:
+                    case.drop_reviewer_status()
+                missing = tuple(spec.lacks.split(", ")) if spec.lacks else ()
+                case.check(self, watch, missing)

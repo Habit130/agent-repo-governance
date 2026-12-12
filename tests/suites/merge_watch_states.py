@@ -26,6 +26,22 @@ class ReviewCase:
         self.summary, = self.comments
         self.statuses = self.api[f"{prefix}/commits/{self.head}/statuses"]
         self.reviews = self.api[f"{prefix}/pulls/{number}/reviews"]
+        # Version 10+ bases pair a passing Reviewer status with this agent-account
+        # COMMENTED review; older bases ignore it (status-only verification).
+        self.agent = self.summary["user"]["login"]
+        self.reviewer_review = {
+            "id": 9900000001, "node_id": "PRR_reviewer1", "user": {"login": self.agent},
+            "state": "COMMENTED", "commit_id": self.head, "submitted_at": EARLY,
+            "body": ("Important: 0, Nit: 0, Pre-existing: 0\n"
+                     "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)\n"),
+        }
+        self.reviewer_history = {"id": "PRR_reviewer1", "body": self.reviewer_review["body"],
+                                 "state": "COMMENTED", "submittedAt": EARLY, "lastEditedAt": None,
+                                 "repository": {"nameWithOwner": self.repo},
+                                 "userContentEdits": {"totalCount": 0}}
+        self.api[f"repos/{self.repo}/pulls/{number}/reviews/PRR_reviewer1/edit-history"] = {"data": {"node": self.reviewer_history}}
+        self.copilot_review, = self.reviews
+        self.reviews.append(self.reviewer_review)
         self.checks = next(rows for path, rows in self.api.items() if "/check-runs?" in path)
         self.record_key = f"{prefix}/contents/.github/governance/record.yml?ref={base}"
         self.record = self.api[self.record_key].replace("version: 5\n", f"version: {version}\n")
@@ -72,6 +88,24 @@ class ReviewCase:
 
     def waiver(self, item):
         return self.comment(self.owner, f"Waiver: {item} at {self.head} — fixture approval")
+
+    def drop_reviewer_status(self):
+        self.statuses.clear()
+        if self.reviewer_review in self.reviews:
+            self.reviews.remove(self.reviewer_review)
+
+    def drop_reviewer_review(self):
+        if self.reviewer_review in self.reviews:
+            self.reviews.remove(self.reviewer_review)
+
+    def review_edit_history(self, **fields):
+        self.reviewer_history.update(fields)
+        self.reviewer_history["body"] = self.reviewer_review["body"]
+        return self.reviewer_history
+
+    def set_reviewer_body(self, body):
+        self.reviewer_review["body"] = body
+        self.reviewer_history["body"] = body
 
     def codex(self):
         marker = json.dumps({"code_review": {"commit_sha": self.head, "status": "completed"}})
@@ -130,7 +164,7 @@ class ReviewGrammarCases:
                         declared = {"bot-1": "clear(copilot)"} if version >= 9 else {}
                         case.declare(items(watch, "high", declared))
                         witnesses = {"created_at": case.summary, "updated_at": case.summary,
-                                     "submitted_at": case.reviews[0], "completed_at": case.checks[0],
+                                     "submitted_at": case.copilot_review, "completed_at": case.checks[0],
                                      "status": case.statuses[0]}
                         key = "created_at" if field == "status" else field
                         self.assertEqual(case.pr["merged_at"], fixture["merged_at"])
@@ -156,7 +190,7 @@ class ReviewGrammarCases:
                 case = ReviewCase(version, "high")
                 declared = {"bot-1": "clear(copilot)"} if version >= 9 else {}
                 case.declare(items(watch, "high", declared))
-                case.reviews.insert(0, dict(case.reviews[0], submitted_at=case.pr["merged_at"]))
+                case.reviews.insert(0, dict(case.copilot_review, submitted_at=case.pr["merged_at"]))
                 case.check(self, watch)
 
     def test_equal_time_waiver_leaves_separately_missing_evidence_provable(self):
@@ -166,7 +200,7 @@ class ReviewGrammarCases:
             case = ReviewCase(version, "high")
             declared = {"reviewer": "waived", **({"bot-1": "clear(copilot)"} if version >= 9 else {})}
             case.declare(items(watch, "high", declared))
-            case.statuses.clear()
+            case.drop_reviewer_status()
             case.reviews.clear()
             waiver = case.waiver("reviewer")
             waiver.update(created_at=case.pr["merged_at"], updated_at=case.pr["merged_at"])
@@ -198,7 +232,7 @@ class ReviewGrammarCases:
             if version >= 7:
                 case = ReviewCase(version, "high")
                 case.declare(items(watch, "high", {"reviewer": "waived"}))
-                case.statuses.clear()
+                case.drop_reviewer_status()
                 case.unedited_boundary_comment(case.summary["user"]["login"], "Deployment notes")
                 _, history = case.unedited_boundary_comment(case.owner, "Waiver: reviewer at " + "f" * 40 + " — other PR")
                 case.check(self, watch, missing=("reviewer",))
@@ -219,7 +253,7 @@ class ReviewGrammarCases:
                     declared = {"bot-1": "clear(copilot)"} if version >= 9 else {}
                     case.declare(items(watch, "high", declared), decision="yes",
                                  title_head=case.head if base >= 5 else case.head[:7])
-                    case.statuses.clear()
+                    case.drop_reviewer_status()
                     missing = ("reviewer",) if base < 5 else ("reviewer", "security", "merge-summary")
                     case.check(self, watch, missing=missing)
                     header, reviews, decision = case.summary["body"].splitlines()
@@ -365,9 +399,11 @@ class ReviewGrammarCases:
                                             case.comments.insert(index, waiver)
                                         elif state in ("unavailable", "no-provider"):
                                             status = case.statuses.pop()
+                                            case.drop_reviewer_review()
                                             if version >= 9:
                                                 case.check(self, watch, ("reviewer",))
                                                 case.statuses.append(status)
+                                                case.reviews.append(case.reviewer_review)
                                                 saved = case.summary["body"]
                                                 case.summary["body"] = saved.replace(", reviewer=clear", "")
                                                 case.check(self, watch,
@@ -376,13 +412,14 @@ class ReviewGrammarCases:
                                             else:
                                                 case.check(self, watch, ("bot-1", "reviewer"))
                                                 case.statuses.append(status)
+                                                case.reviews.append(case.reviewer_review)
                                                 saved = case.summary["body"]
                                                 case.summary["body"] = saved.replace(", reviewer=clear", "")
                                                 case.check(self, watch, ("bot-1",))
                                                 case.summary["body"] = saved
                                         else:
                                             witnesses = {"codex": (case.comments, codex),
-                                                         "copilot": (case.reviews, case.reviews[0])}
+                                                         "copilot": (case.reviews, case.copilot_review)}
                                             evidence, witness = witnesses[provider]
                                             index = evidence.index(witness)
                                             evidence.pop(index)
@@ -403,7 +440,7 @@ class ReviewGrammarCases:
                             if state == "clear":
                                 case.check(self, watch)
                                 if kind == "reviewer":
-                                    case.statuses.clear()
+                                    case.drop_reviewer_status()
                                     case.check(self, watch, (kind,))
                                 elif kind == "security" and tier == "high":
                                     case.declare(items(watch, tier), decision)
@@ -464,7 +501,7 @@ class ReviewGrammarCases:
                             marker.replace("{", "[", 1))]
                         variants += [(comment["user"], "login", "OtherAccount"), (comment, "created_at", LATE)]
                     elif provider == "copilot":
-                        review, = case.reviews
+                        review = case.copilot_review
                         check, = case.checks
                         run = next(row for path, row in case.api.items() if "/actions/runs/" in path)
                         job = next(row for path, row in case.api.items() if "/actions/jobs/" in path)
@@ -493,10 +530,13 @@ class ReviewGrammarCases:
                             (check, "completed_at", LATE),
                             *((check, "conclusion", value) for value in ("failure", "cancelled", "neutral")),
                         ]
-                        for rows in (case.reviews, case.checks):
-                            original = rows.pop()
-                            case.check(self, watch, ("bot-1",))
-                            rows.append(original)
+                        index = case.reviews.index(review)
+                        case.reviews.pop(index)
+                        case.check(self, watch, ("bot-1",))
+                        case.reviews.insert(index, review)
+                        original = case.checks.pop()
+                        case.check(self, watch, ("bot-1",))
+                        case.checks.append(original)
                     else:
                         self.fail(f"no completion evidence for provider {provider}")
                     case.check(self, watch)
@@ -521,10 +561,12 @@ class ReviewGrammarCases:
                         case.statuses[:] = [dict(status, **delta)]
                         case.check(self, watch, ("reviewer",))
                     case.statuses[:] = [dict(status, state="failure"), status]
+                    case.drop_reviewer_review()
                     case.check(self, watch, ("reviewer",))
+                    case.reviews.append(case.reviewer_review)
                     case.statuses[0]["created_at"] = LATE
                     case.check(self, watch)
-                    case.statuses.clear()
+                    case.drop_reviewer_status()
                     case.check(self, watch, ("reviewer",))
             case = ReviewCase(version, "medium")
             case.declare(items(watch, "medium"))
@@ -537,7 +579,7 @@ class ReviewGrammarCases:
                 case.check(self, watch, ("merge-summary",))
             case.declare(items(watch, "medium", {"reviewer": "clear"}))
             case.check(self, watch)
-            case.statuses.clear()
+            case.drop_reviewer_status()
             case.check(self, watch, ("reviewer",))
 
     def test_summary_file_requires_a_companion_reviewer_from_a_v7_base(self):
@@ -549,6 +591,7 @@ class ReviewGrammarCases:
                 case.change["files"] = [{"status": "modified", "filename": path}]
                 case.declare(items(watch, "medium"))
                 status = case.statuses.pop()
+                case.drop_reviewer_review()
                 with self.subTest(path=path, base=base, reviewer="absent"):
                     case.check(self, watch, ("reviewer", "merge-summary") if base == 7 else ())
                 if base == 7:
@@ -556,8 +599,10 @@ class ReviewGrammarCases:
                         case.declare(items(watch, "medium", {"reviewer": "clear"}))
                         case.check(self, watch, ("reviewer",))
                         case.statuses.append(dict(status, created_at=LATE))
+                        case.drop_reviewer_review()
                         case.check(self, watch, ("reviewer",))
                         case.statuses[:] = [status]
+                        case.reviews.append(case.reviewer_review)
                         case.check(self, watch)
 
     def test_historical_policies_and_indeterminate_evidence(self):
@@ -570,7 +615,7 @@ class ReviewGrammarCases:
                             case.order(None)
                         case.declare(items(watch, tier), title_head=case.head[:7])
                         case.check(self, watch)
-                        case.statuses.clear()
+                        case.drop_reviewer_status()
                         needs_status = ("reviewer",) if tier != "low" else ()
                         case.check(self, watch, needs_status)
                         row = case.waiver("reviewer")

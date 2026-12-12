@@ -18,20 +18,20 @@ class SummaryDeclarations(RecordedMerge):
                 self.review["state"] = "COMMENTED"
                 self.declare(tier, "bot-1=clear(copilot)", "reviewer=clear")
                 self.replay()
-                self.statuses.clear()
+                self.drop_reviewer_status()
                 self.replay(missing=("reviewer",))
                 self.declare(tier, "bot-1=clear(copilot)")
                 self.replay()
                 self.review["state"] = "PENDING"
                 self.replay(missing=("bot-1",))
         self.declare("low")
-        self.statuses.clear()
+        self.drop_reviewer_status()
         self.review["state"] = "PENDING"
         self.replay()
 
     def test_a_waiver_cannot_confirm_a_completion_or_a_disabled_provider(self):
         self.api[self.record_path] = self.record.replace('    - "codex"\n', "")
-        self.statuses.clear()
+        self.drop_reviewer_status()
         self.review["state"] = "PENDING"
         self.comments.extend([self.waiver("bot-1"), self.waiver("reviewer")])
         self.declare("medium", "bot-1=clear(copilot)", "reviewer=clear")
@@ -52,7 +52,7 @@ class SummaryDeclarations(RecordedMerge):
         self.summary["body"] += "\nSecurity review applies: no"
         self.replay(missing=("bot-1",))
 
-        self.statuses.clear()
+        self.drop_reviewer_status()
         for slot in ("unavailable(codex)", "no-provider(none)"):
             with self.subTest(slot=slot):
                 self.declare("medium", "bot-1=" + slot)
@@ -108,7 +108,7 @@ class SummaryDeclarations(RecordedMerge):
 
     def test_an_omitted_required_kind_does_not_hide_a_separate_declaration(self):
         self.declare("medium", "reviewer=clear")
-        self.statuses.clear()
+        self.drop_reviewer_status()
         self.replay(missing=("reviewer", "merge-summary"))
 
 

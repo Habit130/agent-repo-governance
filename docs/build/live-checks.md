@@ -50,6 +50,18 @@ command. The planted miss is a medium merge with no `Reviewer` status and a summ
 omitting `reviewer`; its push run must report exactly one `missing-review` record
 lacking `reviewer, merge-summary`.
 
+For **version 10**, prepare the botless `merge-watch-v10-high`,
+`merge-watch-v10-medium` and `merge-watch-v10-miss` probes in the public sandbox
+(`--version 10`). Prepare renders version 10 with an empty enabled bot list, and
+no bot runs: the clean probes post a successful `Reviewer` status, a `COMMENTED`
+PR review submitted with `gh api --input` whose body carries a four-field
+Reviewer session mark, and a summary listing only `self-verification` and
+`reviewer` (the high probe also records `Security review applies: no`), and habit
+merges each with its printed pinned command. The planted miss keeps the passing
+status and the `reviewer=clear` summary but posts the literal local path string
+as the review body (the sandbox #354 shape); its push run must report exactly
+one `missing-review` record lacking `reviewer`.
+
 - **GitHub's facts it relies on**, from github/docs at `6cbe641`, read 2026-10-30:
   - `on.workflow_run.workflows` takes the patterns of the workflow syntax's Filter pattern
     cheat sheet ("You can use special characters in path, branch, tag, and workflow name

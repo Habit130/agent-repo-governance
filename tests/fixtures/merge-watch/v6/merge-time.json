@@ -56,6 +56,10 @@
     "merged_change": {
       "at_merge": "README.md",
       "after_merge": "AGENTS.md"
+    },
+    "reviewer_review": {
+      "at_merge": "valid",
+      "after_merge": "literal-path"
     }
   }
 }
