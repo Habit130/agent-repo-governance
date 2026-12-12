@@ -891,6 +891,17 @@ class VersionTenReviewerReview(unittest.TestCase):
         case.reviews.insert(0, dismissed)
         case.check(self, self.watch)
 
+    def test_review_in_the_merge_second_is_incomplete(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        for body in ("Important: 0, Nit: 0, Pre-existing: 0\nSession: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)\n",
+                     "@/private/var/folders/example/T/opencode/review/comment.md"):
+            with self.subTest(body=body[:30]):
+                case = self.case("medium", reviews)
+                case.set_reviewer_body(body)
+                case.reviewer_review["submitted_at"] = case.pr["merged_at"]
+                case.reviewer_history["submittedAt"] = case.pr["merged_at"]
+                case.check(self, self.watch, (), ("#54 reviewer: indeterminate evidence at the merge timestamp",))
+
     def test_unreadable_review_history_is_incomplete_not_missing(self):
         reviews = ["self-verification=clear", "reviewer=clear"]
         case = self.case("medium", reviews)
