@@ -3608,7 +3608,7 @@ class MergeWatchV10Probes(support.TempDirCase):
             with self.subTest(probe=spec.name):
                 case = ReviewCase(10, spec.tier)
                 case.declare(spec.summary.split(", "), decision="no")
-                case.reviewer_review["body"] = spec.review_body
+                case.set_reviewer_body(spec.review_body)
                 if not spec.reviewer:
                     case.drop_reviewer_status()
                 missing = tuple(spec.lacks.split(", ")) if spec.lacks else ()
