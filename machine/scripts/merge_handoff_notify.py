@@ -123,9 +123,12 @@ def _payload(repository, pr, head_sha, risk_tier, title, url):
     fixed = "%s %s" % (head_sha[:7], redact(url))
     room = MAX_PAYLOAD_BYTES - len(heading.encode("utf-8")) - len(fixed.encode("utf-8")) - 1
     if room < 0:
-        return _truncated(heading, MAX_PAYLOAD_BYTES), _truncated(fixed, MAX_PAYLOAD_BYTES)
+        # A pathological repository or URL alone overflows the cap; heading and
+        # body share the budget so their sum still never exceeds it.
+        body = _truncated(fixed, MAX_PAYLOAD_BYTES)
+        return _truncated(heading, MAX_PAYLOAD_BYTES - len(body.encode("utf-8"))), body
     shown = _truncated(redact(title), room)
-    body = ("%s\n%s" % (shown, fixed)) if shown else fixed
+    body = ("%s\n%s" % (fixed, shown)) if shown else fixed
     return heading, body
 
 

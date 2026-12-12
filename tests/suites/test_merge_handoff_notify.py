@@ -54,9 +54,14 @@ def standin(directory, behavior):
     log = os.path.join(directory, "bark-calls.jsonl")
     script = (
         "#!/usr/bin/env python3\n"
-        "import json, os, sys, time\n"
+        "import argparse, json, os, sys, time\n"
+        "parser = argparse.ArgumentParser()\n"
+        "parser.add_argument('title')\n"
+        "parser.add_argument('body')\n"
+        "parser.add_argument('--target', choices=['watch', 'iphone'], default='watch')\n"
+        "args = parser.parse_args()\n"
         "behavior = %r\n"
-        "entry = {'argv': sys.argv[1:], 'stdin': sys.stdin.read()}\n"
+        "entry = {'argv': [args.title, args.body, '--target', args.target], 'stdin': sys.stdin.read()}\n"
         "with open(%r, 'a') as handle:\n"
         "    handle.write(json.dumps(entry) + '\\n')\n"
         "behavior == 'sleep' and time.sleep(30)\n"
@@ -213,6 +218,7 @@ class Payload(NotifyCase):
                 self.assertEqual(argv[argv.index("--target") + 1], "watch")
                 self.assertTrue(argv[0].startswith("Merge handoff:"), argv)
                 self.assertIn(title, argv[1])
+                self.assertTrue(argv[1].startswith(head[:7] + " "), argv)
 
     def test_oversized_title_keeps_sha_and_url_within_cap(self):
         result, calls = self.invoke(payload(title="x" * 20000))
