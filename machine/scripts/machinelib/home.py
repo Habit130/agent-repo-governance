@@ -87,6 +87,11 @@ class Home(object):
         return os.path.join(self.governance, "staging")
 
     @property
+    def hooks(self):
+        """The install's own hook scripts, kept outside the replaced machine tools."""
+        return os.path.join(self.governance, "hooks")
+
+    @property
     def lock(self):
         """The `skills` CLI's lock file, where that CLI puts it (format version 3)."""
         state = self.env.get("XDG_STATE_HOME")

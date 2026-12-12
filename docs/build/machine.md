@@ -147,3 +147,21 @@ When habit installs, record the installed commit, desktop version, presets and e
 surfaces tested, benign deny and approval-control outcomes, and recovery result on
 [#390](https://github.com/Habit130/agent-repo-governance/issues/390) before updating
 an ADR or governance claim about enforcement.
+
+## Merge-handoff notify hook
+
+Install publishes an executable hook at `~/.agents/governance/hooks/merge-handoff-notify`
+that invokes the installed machine notification wrapper
+(`machine/scripts/merge_handoff_notify.py`) under the isolated system Python.
+The hook is dormant until the version 10 handoff-confirmation producer (ticket #521)
+pipes one JSON payload on stdin when a manual Maintainer merge is required; the
+wrapper sends one concise Apple Watch push through the local `bark-notify` utility
+and never writes to stdout. It stays silent when
+`bark-notify` is absent or `GOVERNANCE_MERGE_HANDOFF_NOTIFY_DISABLE` is set, skips
+both sandbox repositories unless `GOVERNANCE_MERGE_HANDOFF_NOTIFY_SANDBOX` is set,
+and deduplicates by `(repository, pr, head_sha)` under an exclusive `fcntl` lock in a
+user-owned `0700` temporary directory. Exit code `0` and uncertain `2` (and inner
+timeout) record the dedup marker without retrying; exit code `1` does not. The
+`merge-handoff notify` Machine check item verifies the hook's presence, executable
+mode and exact content read-only; Install republishes it to repair drift. No
+credential reaches argv, stdin or disk, and no Actions secret is involved.
