@@ -126,7 +126,7 @@ def _payload(repository, pr, head_sha, risk_tier, title, url):
 
 
 def _diagnose(message, detail=""):
-    detail = " ".join(str(detail).split())[:200]
+    detail = " ".join(str(detail).split())
     text = "merge-handoff-notify: %s" % message
     if detail:
         text += ": " + detail

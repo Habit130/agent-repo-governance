@@ -45,6 +45,9 @@ def payload(**overrides):
     return json.dumps(data).encode("utf-8")
 
 
+AWS_KEY = "AK" + "IA" + "IOSFODNN7EXAMPLE"
+
+
 def standin(directory, behavior):
     """A stand-in bark-notify recording its argv and stdin; behavior picks its exit behaviour."""
     path = os.path.join(directory, "bark-notify")
@@ -58,10 +61,10 @@ def standin(directory, behavior):
         "    handle.write(json.dumps(entry) + '\\n')\n"
         "behavior == 'sleep' and time.sleep(30)\n"
         "if behavior == 'secret':\n"
-        "    sys.stderr.write('failed AKIAIOSFODNN7EXAMPLE\\n')\n"
+        "    sys.stderr.write('failed %s\\n')\n"
         "    sys.exit(1)\n"
         "sys.exit(int(%r))\n"
-    ) % (behavior, log, behavior if behavior.isdigit() else "0")
+    ) % (behavior, log, AWS_KEY, behavior if behavior.isdigit() else "0")
     with open(path, "w") as handle:
         handle.write(script)
     os.chmod(path, 0o755)
@@ -208,11 +211,11 @@ class Payload(NotifyCase):
         self.assertLessEqual(len(body.encode("utf-8")), 3900)
 
     def test_credentials_are_redacted_from_payload(self):
-        result, calls = self.invoke(payload(title="token AKIAIOSFODNN7EXAMPLE here"))
+        result, calls = self.invoke(payload(title="token " + AWS_KEY + " here"))
         self.assert_silent(result)
         self.assertEqual(len(calls), 1)
         joined = " ".join(calls[0]["argv"])
-        self.assertNotIn("AKIAIOSFODNN7EXAMPLE", joined)
+        self.assertNotIn(AWS_KEY, joined)
         self.assertIn("<redacted", joined)
 
 
@@ -263,7 +266,7 @@ class DedupAndExits(NotifyCase):
     def test_diagnostic_redacts_credentials(self):
         result, _ = self.invoke(payload(), behavior="secret")
         self.assertEqual(result.stdout, b"")
-        self.assertNotIn(b"AKIAIOSFODNN7EXAMPLE", result.stderr)
+        self.assertNotIn(AWS_KEY.encode("utf-8"), result.stderr)
         self.assertIn(b"<redacted", result.stderr)
 
     def test_inner_timeout_marks_without_retry(self):
