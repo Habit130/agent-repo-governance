@@ -24,6 +24,7 @@ from probes import Probe, Result
 from probes import merge_watch as watch
 from probes.gate import _commit_file, _gh, _git
 
+# `reviewer` mirrors the version 9 probe shape; every version 10 probe posts the status.
 Spec = collections.namedtuple("Spec", "name tier reviewer summary lacks review_body")
 VALID_BODY = ("Important: 0, Nit: 0, Pre-existing: 0\n"
               "Session: Reviewer — live probe, live probe model, live probe vendor (from the harness)\n")
@@ -36,7 +37,8 @@ SPECS = (
     Spec("merge-watch-v10-miss", "medium", True,
          "self-verification=clear, reviewer=clear", "reviewer", LITERAL_BODY),
 )
-_MARK = re.compile(r"^Session: Reviewer \u2014 ([^,\n]+), ([^,\n]+), ([^,\n]+) \(([^)\n]+)\)\s*$", re.M)
+# Mirrors REVIEWER_MARK in the version 10 Merge watch template.
+_MARK = re.compile(r"^Session: Reviewer \u2014 ([^,\n]+), ([^,\n]+), ([^,\n]+) \(([^)\n]+)\)", re.M)
 
 
 def _key(spec):

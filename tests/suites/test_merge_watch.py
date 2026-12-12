@@ -801,8 +801,7 @@ class VersionTenReviewerReview(unittest.TestCase):
                 # A valid mark anywhere in the body counts, not only at the top.
                 case = self.case(tier, reviews)
                 case.reviewer_review["body"] = "Findings below.\n" + VALID_MARK + "\n"
-                case.check(self, watch := self.watch)
-                self.assertIs(watch, self.watch)
+                case.check(self, self.watch)
 
     def test_both_sandbox_354_failure_shapes_are_missing_on_a_version_10_base(self):
         reviews = ["self-verification=clear", "reviewer=clear"]
@@ -844,7 +843,7 @@ class VersionTenReviewerReview(unittest.TestCase):
         case.drop_reviewer_review()
         case.check(self, self.watch, ("reviewer",))
         for delta in (
-            {"state": "APPROVED"}, {"state": "CHANGES_REQUESTED"}, {"state": "DISMISSED"},
+            {"state": "APPROVED"}, {"state": "CHANGES_REQUESTED"},
             {"state": "PENDING"}, {"commit_id": "a" * 40}, {"submitted_at": LATE},
             {"user": {"login": "OtherAccount"}},
         ):
@@ -852,6 +851,11 @@ class VersionTenReviewerReview(unittest.TestCase):
                 case = self.case("medium", reviews)
                 case.reviewer_review.update(delta)
                 case.check(self, self.watch, ("reviewer",))
+
+    def test_dismissed_after_merge_is_incomplete_not_missing(self):
+        case = self.case("medium", ["self-verification=clear", "reviewer=clear"])
+        case.reviewer_review["state"] = "DISMISSED"
+        case.check(self, self.watch, (), ("#54 Reviewer review: state at merge before dismissal cannot be established",))
 
     def test_unreadable_review_history_is_incomplete_not_missing(self):
         reviews = ["self-verification=clear", "reviewer=clear"]

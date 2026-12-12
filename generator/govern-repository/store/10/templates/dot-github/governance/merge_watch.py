@@ -177,7 +177,7 @@ REQUIRED = {
 OPTIONAL_BOTS_VERSION = 9
 # From version 10, a clear Reviewer also needs the agent account's COMMENTED review.
 REVIEWER_REVIEW_VERSION = 10
-REVIEWER_MARK = re.compile(r"^Session: Reviewer \u2014 ([^,\n]+), ([^,\n]+), ([^,\n]+) \(([^)\n]+)\)\s*$", re.M)
+REVIEWER_MARK = re.compile(r"^Session: Reviewer \u2014 ([^,\n]+), ([^,\n]+), ([^,\n]+) \(([^)\n]+)\)", re.M)
 
 
 def required_for(version, tier):
@@ -815,6 +815,10 @@ class MergeFacts:
         source = "Reviewer review"
         if review is not UNKNOWN and review.get("state") == "PENDING":
             return False
+        # A review dismissed after the merge now reads DISMISSED; whether it
+        # stood as COMMENTED at the merge cannot be established (cf. Copilot).
+        if review is not UNKNOWN and review.get("state") == "DISMISSED":
+            return self.unknown(source, "state at merge before dismissal cannot be established")
         identity = self._matches(review, source, {"user.login": agent_account, "commit_id": self.head,
                                                   "state": "COMMENTED"}, by="submitted_at")
         if identity is False or identity is UNKNOWN:
