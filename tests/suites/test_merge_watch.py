@@ -800,7 +800,7 @@ class VersionTenReviewerReview(unittest.TestCase):
                 self.case(tier, reviews).check(self, self.watch)
                 # A valid mark anywhere in the body counts, not only at the top.
                 case = self.case(tier, reviews)
-                case.reviewer_review["body"] = "Findings below.\n" + VALID_MARK + "\n"
+                case.set_reviewer_body("Findings below.\n" + VALID_MARK + "\n")
                 case.check(self, self.watch)
 
     def test_both_sandbox_354_failure_shapes_are_missing_on_a_version_10_base(self):
@@ -813,7 +813,7 @@ class VersionTenReviewerReview(unittest.TestCase):
         for body in shapes:
             with self.subTest(body=body[:40]):
                 case = self.case("high", reviews)
-                case.reviewer_review["body"] = body
+                case.set_reviewer_body(body)
                 case.check(self, self.watch, ("reviewer",))
 
     def test_malformed_review_bodies_are_missing_on_a_version_10_base(self):
@@ -834,7 +834,7 @@ class VersionTenReviewerReview(unittest.TestCase):
         for body in bodies:
             with self.subTest(body=body[:50]):
                 case = self.case("medium", reviews)
-                case.reviewer_review["body"] = body
+                case.set_reviewer_body(body)
                 case.check(self, self.watch, ("reviewer",))
 
     def test_missing_or_wrong_reviews_are_missing_on_a_version_10_base(self):
@@ -856,6 +856,40 @@ class VersionTenReviewerReview(unittest.TestCase):
         case = self.case("medium", ["self-verification=clear", "reviewer=clear"])
         case.reviewer_review["state"] = "DISMISSED"
         case.check(self, self.watch, (), ("#54 Reviewer review: state at merge before dismissal cannot be established",))
+
+    def test_body_edited_after_merge_is_incomplete_in_both_directions(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        # Body corrected after the merge: current text reads valid, but the
+        # merge-time body cannot be established -> INCOMPLETE, never clear.
+        case = self.case("medium", reviews)
+        case.review_edit_history(lastEditedAt=LATE, userContentEdits={"totalCount": 1})
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # Body broken after the merge: current text reads malformed, but the
+        # merge-time body cannot be established -> INCOMPLETE, never a miss.
+        case = self.case("medium", reviews)
+        case.set_reviewer_body("@/private/var/folders/example/T/opencode/review/comment.md")
+        case.review_edit_history(lastEditedAt=LATE, userContentEdits={"totalCount": 1})
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # An edit before the merge keeps the current body provable.
+        case = self.case("medium", reviews)
+        case.review_edit_history(lastEditedAt=EARLY, userContentEdits={"totalCount": 1})
+        case.check(self, self.watch)
+        # An unreadable edit history cannot establish the body either.
+        case = self.case("medium", reviews)
+        del case.api["repos/Habit130/governance-sandbox/pulls/54/reviews/PRR_reviewer1/edit-history"]
+        inner_read = case.read
+        def failing_read(path):
+            if path.endswith("/edit-history"):
+                raise self.watch.ReadError(path)
+            return inner_read(path)
+        case.read = failing_read
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+
+    def test_dismissed_beside_a_valid_review_stays_clear(self):
+        case = self.case("medium", ["self-verification=clear", "reviewer=clear"])
+        dismissed = dict(case.reviewer_review, id=9900000002, node_id="PRR_reviewer2", state="DISMISSED")
+        case.reviews.insert(0, dismissed)
+        case.check(self, self.watch)
 
     def test_unreadable_review_history_is_incomplete_not_missing(self):
         reviews = ["self-verification=clear", "reviewer=clear"]

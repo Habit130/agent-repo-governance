@@ -30,11 +30,16 @@ class ReviewCase:
         # COMMENTED review; older bases ignore it (status-only verification).
         self.agent = self.summary["user"]["login"]
         self.reviewer_review = {
-            "id": 9900000001, "user": {"login": self.agent}, "state": "COMMENTED",
-            "commit_id": self.head, "submitted_at": EARLY,
+            "id": 9900000001, "node_id": "PRR_reviewer1", "user": {"login": self.agent},
+            "state": "COMMENTED", "commit_id": self.head, "submitted_at": EARLY,
             "body": ("Important: 0, Nit: 0, Pre-existing: 0\n"
                      "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)\n"),
         }
+        self.reviewer_history = {"id": "PRR_reviewer1", "body": self.reviewer_review["body"],
+                                 "state": "COMMENTED", "submittedAt": EARLY, "lastEditedAt": None,
+                                 "repository": {"nameWithOwner": self.repo},
+                                 "userContentEdits": {"totalCount": 0}}
+        self.api[f"repos/{self.repo}/pulls/{number}/reviews/PRR_reviewer1/edit-history"] = {"data": {"node": self.reviewer_history}}
         self.copilot_review, = self.reviews
         self.reviews.append(self.reviewer_review)
         self.checks = next(rows for path, rows in self.api.items() if "/check-runs?" in path)
@@ -92,6 +97,15 @@ class ReviewCase:
     def drop_reviewer_review(self):
         if self.reviewer_review in self.reviews:
             self.reviews.remove(self.reviewer_review)
+
+    def review_edit_history(self, **fields):
+        self.reviewer_history.update(fields)
+        self.reviewer_history["body"] = self.reviewer_review["body"]
+        return self.reviewer_history
+
+    def set_reviewer_body(self, body):
+        self.reviewer_review["body"] = body
+        self.reviewer_history["body"] = body
 
     def codex(self):
         marker = json.dumps({"code_review": {"commit_sha": self.head, "status": "completed"}})

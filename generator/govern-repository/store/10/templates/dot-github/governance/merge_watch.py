@@ -213,6 +213,8 @@ AT_CUTOFF = object()
 CommentBody = namedtuple("CommentBody", "text present")
 COMMENT_EDITS = ("query($id: ID!) { node(id: $id) { ... on IssueComment { id body createdAt lastEditedAt "
                  "repository { nameWithOwner } userContentEdits(first: 1) { totalCount } } } }")
+REVIEW_EDITS = ("query($id: ID!) { node(id: $id) { ... on PullRequestReview { id body state submittedAt lastEditedAt "
+                "repository { nameWithOwner } userContentEdits(first: 1) { totalCount } } } }")
 
 
 def unresolved(problems, message):
@@ -724,6 +726,31 @@ class MergeFacts:
         last_edit = timestamp(edited)
         return last_edit is not None and last_edit < self.cutoff
 
+    def _known_review_body(self, row):
+        """Whether the review body as read stood at the merge (conditional evidence only)."""
+        node = row.get("node_id")
+        if not isinstance(node, str) or not node:
+            return False
+        path = "/pulls/%d/reviews/%s/edit-history" % (self.number, quote(node, safe=""))
+        if path not in self._cache:
+            self._cache[path] = self.conditional_evidence()._object_at(path)
+        answer = self._cache[path]
+        data = answer.get("data")
+        review = data.get("node") if isinstance(data, dict) else None
+        if (answer.get("errors") or not isinstance(review, dict) or review.get("id") != node
+                or not isinstance(review.get("repository"), dict)
+                or review["repository"].get("nameWithOwner") != self.repository
+                or review.get("body") != row.get("body")
+                or timestamp(review.get("submittedAt")) != timestamp(row.get("submitted_at"))):
+            return False
+        edited = review.get("lastEditedAt", UNKNOWN)
+        edits = review.get("userContentEdits")
+        count = edits.get("totalCount") if isinstance(edits, dict) else None
+        if edited is None:
+            return type(count) is int and count == 0
+        last_edit = timestamp(edited)
+        return last_edit is not None and last_edit < self.cutoff
+
     def _comment_bodies(self, login, newest_first=False):
         rows = self._rows("/issues/%d/comments" % self.number)
         source = "comments by " + login
@@ -824,10 +851,13 @@ class MergeFacts:
             return self.unknown(source, "missing review state")
         # A review dismissed after the merge now reads DISMISSED; whether it
         # stood as COMMENTED at the merge cannot be established (cf. Copilot).
+        # Tentative only: a sibling valid review proves the requirement without it.
         if state == "DISMISSED":
             return self.unknown(source, "state at merge before dismissal cannot be established")
         if state != "COMMENTED":
             return False
+        if identity is True and not self._known_review_body(review):
+            return self.unknown(source, "body at merge cannot be established")
         if identity is True and not valid_reviewer_body(review.get("body")):
             return False
         return UNKNOWN if identity is AT_CUTOFF else True
@@ -1119,11 +1149,20 @@ def valid_reviewer_body(body):
 
 
 def _reviewer_evidence(pull, agent, version):
-    """Status always; from version 10 the COMMENTED review body as well."""
+    """Status always; from version 10 the COMMENTED review body as well.
+
+    Review rows are read through conditional evidence so a tentative dismissal
+    or unprovable body beside a valid review stays silent; when no valid
+    review proves the claim, the tentative problems are promoted.
+    """
     status = pull.at_merge("reviewer_status", agent)
     if version < REVIEWER_REVIEW_VERSION:
         return status
-    reviewed = any_evidence(pull.at_merge("reviewer_review", agent))
+    facts = pull.conditional_evidence()
+    reviewed = any_evidence(facts.at_merge("reviewer_review", agent))
+    if reviewed is not True:
+        for message in facts.problems:
+            unresolved(pull.problems, message)
     if status is False or reviewed is False:
         return False
     return True if status is True and reviewed is True else UNKNOWN
@@ -1594,6 +1633,9 @@ class GitHub(object):
         match = re.fullmatch(r"issues/comments/([^/]+)/edit-history", endpoint)
         if match:
             return self._json("graphql", "-f", "query=" + COMMENT_EDITS, "-f", "id=" + unquote(match[1]))
+        match = re.fullmatch(r"pulls/([1-9][0-9]*)/reviews/([^/]+)/edit-history", endpoint)
+        if match:
+            return self._json("graphql", "-f", "query=" + REVIEW_EDITS, "-f", "id=" + unquote(match[2]))
         if endpoint.startswith("contents/"):
             return self._file(path)
         if endpoint.startswith(("git/commits/", "git/ref/", "actions/jobs/", "actions/runs/", "compare/")):

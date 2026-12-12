@@ -117,11 +117,16 @@ class RecordedMerge(VersionThreeRendered):
         self.review, = self.api[f"{self.prefix}/pulls/54/reviews"]
         self.agent = self.summary["user"]["login"]
         self.reviewer_review = {
-            "id": 9900000001, "user": {"login": self.agent}, "state": "COMMENTED",
-            "commit_id": self.head, "submitted_at": EARLY,
+            "id": 9900000001, "node_id": "PRR_reviewer1", "user": {"login": self.agent},
+            "state": "COMMENTED", "commit_id": self.head, "submitted_at": EARLY,
             "body": ("Important: 0, Nit: 0, Pre-existing: 0\n"
                      "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)\n"),
         }
+        self.reviewer_history = {"id": "PRR_reviewer1", "body": self.reviewer_review["body"],
+                                 "state": "COMMENTED", "submittedAt": EARLY, "lastEditedAt": None,
+                                 "repository": {"nameWithOwner": self.repo},
+                                 "userContentEdits": {"totalCount": 0}}
+        self.api[f"{self.prefix}/pulls/54/reviews/PRR_reviewer1/edit-history"] = {"data": {"node": self.reviewer_history}}
         self.api[f"{self.prefix}/pulls/54/reviews"].append(self.reviewer_review)
         self.check, = next(rows for path, rows in self.api.items() if "/check-runs?" in path)
         self.run = self.api[f"{self.prefix}/actions/runs/42792788901"]
