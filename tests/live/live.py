@@ -63,13 +63,14 @@ VERSION = 2
 VERSION_3_PROBES = ("merge-watch-cancelled", "merge-watch-v3-clean", "merge-watch-v3-waived", "merge-watch-v3-miss")
 VERSION_4_PROBES = ("merge-watch-v4-high", "merge-watch-v4-medium", "merge-watch-v4-miss")
 VERSION_9_PROBES = ("merge-watch-v9-high", "merge-watch-v9-medium", "merge-watch-v9-miss")
+VERSION_10_PROBES = ("merge-watch-v10-high", "merge-watch-v10-medium", "merge-watch-v10-miss")
 V3_REVIEW_BOTS = ["codex", "copilot"]
 # From version 9 the manifest's supported review bots are optional extras: an empty enabled list
 # is valid, and no cut step requires or requests one. Below it, the bots the manifest names are
 # the cut's steps.
 OPTIONAL_BOTS_VERSION = 9
 # Probes whose legitimate merges move the default branch the gate probes require unchanged.
-MERGING_PROBES = ("merge-watch-clean", "merge-watch-v3-clean", "merge-watch-v3-waived", "merge-watch-v3-miss") + VERSION_4_PROBES + VERSION_9_PROBES
+MERGING_PROBES = ("merge-watch-clean", "merge-watch-v3-clean", "merge-watch-v3-waived", "merge-watch-v3-miss") + VERSION_4_PROBES + VERSION_9_PROBES + VERSION_10_PROBES
 # What the cut's review bots are called, and the request habit makes for each in the end-to-end run.
 REVIEW_BOT_NAMES = {"codex": "the Codex review bot", "copilot": "Copilot code review"}
 REVIEW_BOT_REQUESTS = {"codex": "a Codex review bot request it hands you",
@@ -257,7 +258,8 @@ def context(state, directory):
 
 def model_version(names, chosen=None):
     """The version a check renders: the probes' own, or a later one the check chose, such as an unpublished draft."""
-    needed = (9 if any(name in VERSION_9_PROBES for name in names) else
+    needed = (10 if any(name in VERSION_10_PROBES for name in names) else
+              9 if any(name in VERSION_9_PROBES for name in names) else
               4 if any(name in VERSION_4_PROBES for name in names) else
               3 if any(name in VERSION_3_PROBES for name in names) else VERSION)
     if chosen is None:

@@ -59,7 +59,12 @@ time or retry budget runs out. For each pushed commit:
     if Copilot alone completed an enabled bot review, require that status and a matching
     `reviewer=clear` entry. An owner waiver cannot supply either witness. From version 9
     that companion rule no longer applies: `reviewer` is required at medium and high, met by
-    the status or by an eligible exact-head owner waiver;
+    the status or by an eligible exact-head owner waiver. From version 10, a clear
+    `reviewer` on a version 10 or later base also needs the agent account's pre-merge
+    `COMMENTED` PR review on the merged head: its body must be non-empty, must not
+    start with `@`, and must contain a four-field Reviewer session mark. A proved
+    absent or malformed review records a missing `reviewer`; unreadable review
+    history reports `INCOMPLETE`. Versions 4 through 9 keep status-only verification;
   - **`self-verification`** and **`security`**: the writer attests to completion. At high,
     summaries from v5 give the writer's security applicability decision on the third line.
     An applicable review needs a `security` declaration;
@@ -170,6 +175,9 @@ REQUIRED = {
     "high": ("self-verification", "reviewer"),
 }
 OPTIONAL_BOTS_VERSION = 9
+# From version 10, a clear Reviewer also needs the agent account's COMMENTED review.
+REVIEWER_REVIEW_VERSION = 10
+REVIEWER_MARK = re.compile(r"^Session: Reviewer \u2014 ([^,\n]+), ([^,\n]+), ([^,\n]+) \(([^)\n]+)\)\s*$", re.M)
 
 
 def required_for(version, tier):
@@ -505,6 +513,7 @@ class MergeFacts:
             "reverts": self._reverts,
             "comment_body": self._comment_bodies,
             "reviewer_status": self._reviewer,
+            "reviewer_review": self._reviewer_reviews,
             "copilot_review": self._copilot_reviews,
             "copilot_check": self._copilot_checks,
             "policy": self._policy,
@@ -798,6 +807,23 @@ class MergeFacts:
         return matches, possible_history
 
 
+    def _reviewer_reviews(self, agent_account):
+        return (self._reviewer_review(row, agent_account) for row in self._rows("/pulls/%d/reviews" % self.number))
+
+
+    def _reviewer_review(self, review, agent_account):
+        source = "Reviewer review"
+        if review is not UNKNOWN and review.get("state") == "PENDING":
+            return False
+        identity = self._matches(review, source, {"user.login": agent_account, "commit_id": self.head,
+                                                  "state": "COMMENTED"}, by="submitted_at")
+        if identity is False or identity is UNKNOWN:
+            return identity
+        if identity is True and not valid_reviewer_body(review.get("body")):
+            return False
+        return UNKNOWN if identity is AT_CUTOFF else True
+
+
     def _copilot_reviews(self):
         return (self._copilot_review(row) for row in self._rows("/pulls/%d/reviews" % self.number))
 
@@ -1067,12 +1093,39 @@ def waived(pull, owner):
     return evidence
 
 
+def valid_reviewer_body(body):
+    """A COMMENTED body proves the review only with a four-field Session mark.
+
+    The body must be non-empty text, must not open with `@` (a literal local path
+    posted by the field-flag footgun), and must carry a `Session: Reviewer` line
+    with three non-empty comma-separated identity fields and a non-empty
+    parenthesized source. Anything else is a proved malformed submission.
+    """
+    if not isinstance(body, str) or not body.strip() or body.startswith("@"):
+        return False
+    for match in REVIEWER_MARK.finditer(body):
+        if all(field.strip() for field in match.groups()):
+            return True
+    return False
+
+
+def _reviewer_evidence(pull, agent, version):
+    """Status always; from version 10 the COMMENTED review body as well."""
+    status = pull.at_merge("reviewer_status", agent)
+    if version < REVIEWER_REVIEW_VERSION:
+        return status
+    reviewed = any_evidence(pull.at_merge("reviewer_review", agent))
+    if status is False or reviewed is False:
+        return False
+    return True if status is True and reviewed is True else UNKNOWN
+
+
 def earlier_version_missing(pull, agent_account, owner, tier, version, lines):
     missing = []
     if tier != "low":
         waiver = waived(pull, owner)["reviewer"] if version == 3 else False
         if waiver is not True:
-            evidence = any_evidence((waiver, pull.at_merge("reviewer_status", agent_account)))
+            evidence = any_evidence((waiver, _reviewer_evidence(pull, agent_account, version)))
             if pull.required(evidence, "reviewer") is False:
                 missing.append("reviewer")
     if lines is not UNKNOWN and not (lines and len(lines) > 1 and lines[1].startswith(SUMMARY_REVIEWS)):
@@ -1102,7 +1155,7 @@ def _bot_slot(pull, summary, bots, tier, agent, version=None):
             return completed
         # Even unreadable declarations cannot supply a review when no provider completed
         # and a medium Reviewer substitution is impossible.
-        if completed is False and (tier == "high" or pull.at_merge("reviewer_status", agent) is False):
+        if completed is False and (tier == "high" or _reviewer_evidence(pull, agent, version) is False):
             return False
         return UNKNOWN
     state, provider = summary["bot-1"]
@@ -1112,7 +1165,7 @@ def _bot_slot(pull, summary, bots, tier, agent, version=None):
     exhausted = ((state, provider) == ("no-provider", "none")
                  or (state == "unavailable" and bool(bots) and provider == bots[-1]))
     return (tier == "medium" and exhausted and "self-verification" in summary
-            and summary.get("reviewer") == ("clear", None) and pull.at_merge("reviewer_status", agent))
+            and summary.get("reviewer") == ("clear", None) and _reviewer_evidence(pull, agent, version))
 
 
 def _waiver_eligible(tier, kind, security_applies, *, version=None):
@@ -1134,7 +1187,7 @@ def _declared_missing(pull, summary, bots, tier, agent, waivers, version, securi
         elif kind == "bot-1":
             evidence = _bot_slot(pull, summary, bots, tier, agent, version)
         elif kind == "reviewer":
-            evidence = pull.at_merge("reviewer_status", agent)
+            evidence = _reviewer_evidence(pull, agent, version)
         else:
             continue  # The writer attests to a clear self-verification or security review.
         if pull.required(evidence, kind) is False:
@@ -1184,7 +1237,7 @@ def _companion_missing(pull, bots, summary, agent, version):
         return
     if summary is not UNKNOWN:
         yield MERGE_SUMMARY
-    if pull.required(pull.at_merge("reviewer_status", agent), "reviewer") is False:
+    if pull.required(_reviewer_evidence(pull, agent, version), "reviewer") is False:
         yield "reviewer"
 
 
@@ -1217,7 +1270,7 @@ def missing_reviews(pull, agent_account, owner, tier, bots, version, lines):
         if pull.required(any_evidence((slot, waivers["bot-1"])), "bot-1") is False:
             missing.add("bot-1")
     if "reviewer" in minimum and waivers["reviewer"] is not True:
-        status = pull.at_merge("reviewer_status", agent_account)
+        status = _reviewer_evidence(pull, agent_account, version)
         if pull.required(any_evidence((status, waivers["reviewer"])), "reviewer") is False:
             missing.add("reviewer")
     companion = (_companion_missing(pull, bots, summary, agent_account, version)

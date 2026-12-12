@@ -115,6 +115,14 @@ class RecordedMerge(VersionThreeRendered):
         self.summary, = self.api[f"{self.prefix}/issues/54/comments"]
         self.statuses = self.api[f"{self.prefix}/commits/{self.head}/statuses"]
         self.review, = self.api[f"{self.prefix}/pulls/54/reviews"]
+        self.agent = self.summary["user"]["login"]
+        self.reviewer_review = {
+            "id": 9900000001, "user": {"login": self.agent}, "state": "COMMENTED",
+            "commit_id": self.head, "submitted_at": EARLY,
+            "body": ("Important: 0, Nit: 0, Pre-existing: 0\n"
+                     "Session: Reviewer — deepseekharness Desktop, Muse Ember 1.1 Free, DeepSeek (from the harness)\n"),
+        }
+        self.api[f"{self.prefix}/pulls/54/reviews"].append(self.reviewer_review)
         self.check, = next(rows for path, rows in self.api.items() if "/check-runs?" in path)
         self.run = self.api[f"{self.prefix}/actions/runs/42792788901"]
         self.comments = self.api[f"{self.prefix}/issues/54/comments"]
@@ -210,6 +218,17 @@ class RecordedMerge(VersionThreeRendered):
         return {"user": {"login": "Habit130"}, "created_at": EARLY, "updated_at": EARLY,
                 "body": f"Waiver: {kind} at {self.head} — authorized for the fixture"}
 
+    def drop_reviewer_status(self):
+        self.statuses.clear()
+        reviews = self.api[f"{self.prefix}/pulls/54/reviews"]
+        if self.reviewer_review in reviews:
+            reviews.remove(self.reviewer_review)
+
+    def drop_reviewer_review(self):
+        reviews = self.api[f"{self.prefix}/pulls/54/reviews"]
+        if self.reviewer_review in reviews:
+            reviews.remove(self.reviewer_review)
+
 
 class HistoricalEvidence(RecordedMerge):
 
@@ -220,6 +239,7 @@ class HistoricalEvidence(RecordedMerge):
         self.replay()
         self.summary["user"]["login"] = "Habit098"
         self.statuses[0]["creator"]["login"] = "Habit098"
+        self.reviewer_review["user"]["login"] = "Habit098"
         self.replay(missing=("reviewer", "merge-summary"))
 
     def test_repository_names_do_not_select_an_api_response_shape(self):
@@ -277,6 +297,7 @@ class HistoricalEvidence(RecordedMerge):
     def test_published_transition_and_modern_controls(self):
         self.comments.append(self.waiver("reviewer"))
         status = self.statuses.pop()
+        self.drop_reviewer_review()
         for version in (1, 2, 3, 4, 5):
             with self.subTest(version=version):
                 self.medium_substitution(version)
@@ -285,8 +306,9 @@ class HistoricalEvidence(RecordedMerge):
                 expected = {1: ("reviewer",), 2: ("reviewer",), 3: (), 4: ("bot-1",), 5: ("bot-1", "reviewer")}
                 self.replay(missing=expected[version])
                 self.statuses.append(status)
+                self.api[f"{self.prefix}/pulls/54/reviews"].append(self.reviewer_review)
                 self.replay()
-                self.statuses.clear()
+                self.drop_reviewer_status()
         self.api[self.record_path] = self.record.replace("version: 5", "version: 3")
         self.medium_substitution(3)
         self.comments[-1]["body"] = self.comments[-1]["body"].replace(self.head, "f" * 40)
@@ -370,7 +392,7 @@ class HistoricalEvidence(RecordedMerge):
         self.replay(missing=("bot-1", "reviewer"))
 
     def test_malformed_review_or_check_does_not_hide_a_missing_reviewer(self):
-        self.statuses.clear()
+        self.drop_reviewer_status()
         for path in (f"{self.prefix}/pulls/54/reviews", next(p for p in self.api if "/check-runs?" in p)):
             with self.subTest(path=path):
                 original = self.api[path]
@@ -407,7 +429,7 @@ class HistoricalEvidence(RecordedMerge):
         self.replay(incomplete="malformed")
 
     def test_malformed_open_issue_does_not_hide_an_independent_miss(self):
-        self.statuses.clear()
+        self.drop_reviewer_status()
         self.api[f"{self.prefix}/issues?labels=miss&state=open"] = [None]
         self.replay(missing=("reviewer",), incomplete="malformed list member")
 
@@ -450,7 +472,7 @@ class HistoricalEvidence(RecordedMerge):
 
     def test_known_merge_survives_malformed_associations_in_either_order(self):
         self.add_unassociated_commit()
-        self.statuses.clear()
+        self.drop_reviewer_status()
         pulls = self.api[f"{self.prefix}/commits/{self.squash}/pulls"]
         for rows in ([self.pr, {"merged_at": None}], [{"merged_at": None}, self.pr]):
             with self.subTest(rows=rows):
@@ -458,7 +480,7 @@ class HistoricalEvidence(RecordedMerge):
                 self.replay(missing=("reviewer",), incomplete="association")
 
     def test_only_valid_copilot_head_ids_establish_a_different_head(self):
-        self.statuses.clear()
+        self.drop_reviewer_status()
         for row, field, time in ((self.review, "commit_id", "submitted_at"),
                                  (self.check, "head_sha", "completed_at")):
             with self.subTest(field=field):
@@ -473,16 +495,16 @@ class HistoricalEvidence(RecordedMerge):
                 row[field] = self.head
 
     def test_copilot_witness_and_unreadable_row_are_both_reported_in_either_order(self):
-        self.statuses.clear()
+        self.drop_reviewer_status()
         for path, field in ((f"{self.prefix}/pulls/54/reviews", "commit_id"),
                             (next(p for p in self.api if "/check-runs?" in p), "head_sha")):
-            original, = self.api[path]
+            original = self.review
             invalid = dict(original, **{field: "malformed"})
             for rows in ([original, invalid], [invalid, original]):
                 with self.subTest(path=path, rows=rows):
                     self.api[path] = rows
                     self.replay(missing=("reviewer",), incomplete=field)
-            self.api[path] = [original]
+            self.api[path] = [original, dict(self.reviewer_review, id=9900000002)]
 
     def test_conflicting_exact_squash_associations_are_indeterminate(self):
         self.add_unassociated_commit()
@@ -490,7 +512,7 @@ class HistoricalEvidence(RecordedMerge):
         self.replay(incomplete="conflicting")
 
     def test_same_merge_with_an_unreadable_body_still_supplies_its_known_reviews(self):
-        self.statuses.clear()
+        self.drop_reviewer_status()
         pulls = self.api[f"{self.prefix}/commits/{self.squash}/pulls"]
         for body in ({}, [], 42):
             bad_copy = dict(self.pr, body=body)
@@ -504,7 +526,7 @@ class HistoricalEvidence(RecordedMerge):
         self.replay(missing=("reviewer",), incomplete="malformed PR body")
 
     def test_only_disagreeing_body_facts_become_indeterminate(self):
-        self.statuses.clear()
+        self.drop_reviewer_status()
         pulls = self.api[f"{self.prefix}/commits/{self.squash}/pulls"]
         pulls.append(dict(self.pr, body="Different prose\nRisk: high — restated reason"))
         self.replay(missing=("reviewer",))
@@ -516,7 +538,7 @@ class HistoricalEvidence(RecordedMerge):
 
     def test_unknown_tier_reports_only_misses_common_to_every_possible_tier(self):
         pulls = self.api[f"{self.prefix}/commits/{self.squash}/pulls"]
-        self.statuses.clear()
+        self.drop_reviewer_status()
         self.comments.clear()
         observation = f"Merged head {self.head}, risk tier indeterminate"
         pulls[:] = [dict(self.pr, body={})]
@@ -535,7 +557,7 @@ class HistoricalEvidence(RecordedMerge):
         self.replay(missing=("bot-1", "reviewer", "merge-summary"), incomplete="conflicting risk", observation=observation)
 
     def test_conflicting_merge_times_still_establish_evidence_before_both(self):
-        self.statuses.clear()
+        self.drop_reviewer_status()
         pulls = self.api[f"{self.prefix}/commits/{self.squash}/pulls"]
         pulls.append(dict(self.pr, merged_at=LATE))
         self.replay(missing=("reviewer",), incomplete="conflicting merge times")

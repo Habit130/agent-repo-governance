@@ -151,6 +151,25 @@ class VersionTenTaskContract(VersionThreeRendered):
         reviewer = flat(self.text("docs/agents/reviewer.md"))
         self.assertIn("green covering runs beside the evidence comment's local results", reviewer)
 
+    def test_reviewer_comment_review_uses_json_input(self):
+        reviewer = flat(self.text("docs/agents/reviewer.md"))
+        for phrase in (
+            "submit with `gh api repos/{owner}/{repo}/pulls/<n>/reviews --input <json-file>`",
+            "`commit_id=<head>`, `event=COMMENT`",
+            "never `-f body=@<path>`",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, reviewer)
+        outputs = flat(Section("docs/agents/reviewer.md", "## Outputs").read(self.text("docs/agents/reviewer.md")))
+        self.assertIn("body opens with Important, Nit, Pre-existing counts", outputs)
+        self.assertIn("own session marks at medium/high", outputs)
+        # Past-instance proof: frozen version 9 still invites the field-flag footgun.
+        frozen = os.path.join(support.REAL_STORE, "9", "templates", "docs/agents/reviewer.md")
+        with open(frozen) as handle:
+            frozen_text = handle.read()
+        self.assertNotIn("--input <json-file>", frozen_text)
+        self.assertIn("`gh api repos/{owner}/{repo}/pulls/<n>/reviews` with `commit_id=<head>`", frozen_text)
+
     def test_tiered_wording_assertions_reject_the_frozen_v9_wording(self):
         # Past-instance proof: the universal mandates the assertions above forbid are
         # present verbatim in frozen version 9, so they discriminate.

@@ -33,7 +33,7 @@ Before exploring the project, read `domain.md`. Before a mid-session request or 
 ## Outputs
 
 On exact head, as agent account, in this order:
-- **Comment review**: `gh api repos/{owner}/{repo}/pulls/<n>/reviews` with `commit_id=<head>`, `event=COMMENT`, inline findings; body opens with Important, Nit, Pre-existing counts, own session marks at medium/high (`review.md`, Session marks), and any habit-supplied Builder mark with `(as habit said)`.
+- **Comment review**: submit with `gh api repos/{owner}/{repo}/pulls/<n>/reviews --input <json-file>` holding `commit_id=<head>`, `event=COMMENT`, inline findings; never `-f body=@<path>`; body opens with Important, Nit, Pre-existing counts, own session marks at medium/high (`review.md`, Session marks), and any habit-supplied Builder mark with `(as habit said)`.
 - **`Reviewer` commit status**: `gh api repos/{owner}/{repo}/statuses/<sha> -f context=Reviewer -f state=<state>` (`failure` while Important finding open, `success` otherwise).
 - **Final handoff**, immediately after a `success` status. First read [Merge summary](merge-summary.md). Complete [Checks first](merge-summary.md#checks-first) before posting Merge summary (high-risk report at high), then follow [The merge handoff](merge-summary.md#the-merge-handoff) for the pinned command.
 
