@@ -815,14 +815,19 @@ class MergeFacts:
         source = "Reviewer review"
         if review is not UNKNOWN and review.get("state") == "PENDING":
             return False
-        # A review dismissed after the merge now reads DISMISSED; whether it
-        # stood as COMMENTED at the merge cannot be established (cf. Copilot).
-        if review is not UNKNOWN and review.get("state") == "DISMISSED":
-            return self.unknown(source, "state at merge before dismissal cannot be established")
-        identity = self._matches(review, source, {"user.login": agent_account, "commit_id": self.head,
-                                                  "state": "COMMENTED"}, by="submitted_at")
+        identity = self._matches(review, source, {"user.login": agent_account, "commit_id": self.head},
+                                 by="submitted_at")
         if identity is False or identity is UNKNOWN:
             return identity
+        state = review.get("state")
+        if not isinstance(state, str):
+            return self.unknown(source, "missing review state")
+        # A review dismissed after the merge now reads DISMISSED; whether it
+        # stood as COMMENTED at the merge cannot be established (cf. Copilot).
+        if state == "DISMISSED":
+            return self.unknown(source, "state at merge before dismissal cannot be established")
+        if state != "COMMENTED":
+            return False
         if identity is True and not valid_reviewer_body(review.get("body")):
             return False
         return UNKNOWN if identity is AT_CUTOFF else True
