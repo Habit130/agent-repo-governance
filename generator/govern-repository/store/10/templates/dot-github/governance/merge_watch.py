@@ -715,6 +715,7 @@ class MergeFacts:
         if (answer.get("errors") or not isinstance(comment, dict) or comment.get("id") != node
                 or not isinstance(comment.get("repository"), dict)
                 or comment["repository"].get("nameWithOwner") != self.repository
+                or not isinstance(comment.get("body"), str) or not isinstance(row.get("body"), str)
                 or comment.get("body") != row.get("body")
                 or timestamp(comment.get("createdAt")) != timestamp(row.get("created_at"))):
             return False
