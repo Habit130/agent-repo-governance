@@ -31,6 +31,15 @@ def hook_content(home):
     return ("#!/bin/sh\nexec %s\n" % shlex.join(parts)).encode("utf-8")
 
 
+def _write_hook(target, content):
+    """Write the hook bytes through a temporary sibling, so a reader never sees half a file."""
+    temporary = target + ".new"
+    with open(temporary, "wb") as handle:
+        handle.write(content)
+    os.chmod(temporary, 0o755)
+    os.rename(temporary, target)
+
+
 def publish(home):
     """Publish the hook, repairing drift; a foreign occupant is refused untouched."""
     target = hook_path(home)
@@ -47,11 +56,7 @@ def publish(home):
         return
     if not os.path.isdir(home.hooks):
         os.makedirs(home.hooks)
-    temporary = target + ".new"
-    with open(temporary, "wb") as handle:
-        handle.write(content)
-    os.chmod(temporary, 0o755)
-    os.rename(temporary, target)
+    _write_hook(target, content)
 
 
 def problems(home):

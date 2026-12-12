@@ -28,8 +28,7 @@ import sys
 
 # The shared output redactor, beside this script in a checkout
 # (generator/govern-repository/scripts) and in the installed layout
-# (~/.agents/skills/govern-repository/scripts). A vendored copy keeps the
-# no-leak guarantee even when the generator install is broken.
+# (~/.agents/skills/govern-repository/scripts).
 _HERE = os.path.dirname(os.path.abspath(__file__))
 for _candidate in (
     os.path.join(_HERE, "..", "..", "generator", "govern-repository", "scripts"),
@@ -39,27 +38,7 @@ for _candidate in (
         sys.path.insert(0, os.path.realpath(_candidate))
         break
 
-try:
-    from govlib.secrets import redact
-except ImportError:  # pragma: no cover - exercised only without govlib
-    import re
-
-    _SHAPES = (
-        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,})"),
-        re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
-        re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
-        re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[\s\S]*)"),
-        re.compile(r"\bsk-ant-[A-Za-z0-9_-]{20,}"),
-        re.compile(r"\bsk-(?!ant-)(?:proj-)?[A-Za-z0-9_-]{20,}"),
-        re.compile(r"\bAIza[0-9A-Za-z_-]{35}"),
-    )
-
-    def redact(value):  # noqa: F811 - fallback copy of govlib.secrets.redact
-        if not isinstance(value, str):
-            return value
-        for pattern in _SHAPES:
-            value = pattern.sub("<redacted>", value)
-        return value
+from govlib.secrets import redact  # noqa: E402
 
 
 SCHEMA_VERSION = 1
@@ -147,12 +126,12 @@ def _payload(repository, pr, head_sha, risk_tier, title, url):
 
 
 def _diagnose(message, detail=""):
+    detail = " ".join(str(detail).split())[:200]
     text = "merge-handoff-notify: %s" % message
     if detail:
-        text += ": " + " ".join(str(detail).split())[:200]
-    line = " ".join(redact(text).split())
+        text += ": " + detail
     try:
-        sys.stderr.write(line + "\n")
+        sys.stderr.write(redact(text) + "\n")
     except OSError:
         pass
 
@@ -214,16 +193,16 @@ def _run(env):
                     stderr=subprocess.PIPE, timeout=_timeout(env),
                 )
             except subprocess.TimeoutExpired:
-                _mark(marker)
+                _mark(directory, repository, pr, head_sha)
                 _diagnose("推送结果不确定（超时），已记录去重标记，不再重试")
                 return 0
             except OSError:
                 return 0
             detail = result.stderr.decode("utf-8", "replace") if result.stderr else ""
             if result.returncode == 0:
-                _mark(marker)
+                _mark(directory, repository, pr, head_sha)
             elif result.returncode == 2:
-                _mark(marker)
+                _mark(directory, repository, pr, head_sha)
                 _diagnose("推送结果不确定，已记录去重标记，不再重试", detail)
             else:
                 _diagnose("bark-notify 失败（exit %d）" % result.returncode, detail)
@@ -232,9 +211,11 @@ def _run(env):
             return 0
 
 
-def _mark(marker):
+def _mark(directory, repository, pr, head_sha):
+    key = "%s\0%d\0%s" % (repository.casefold(), pr, head_sha)
+    name = hashlib.sha256(key.encode("utf-8")).hexdigest() + ".notified"
     try:
-        with open(marker, "w") as handle:
+        with open(os.path.join(directory, name), "w") as handle:
             handle.write("\n")
     except OSError:
         pass
