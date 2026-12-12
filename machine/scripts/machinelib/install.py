@@ -25,7 +25,7 @@ import os
 import re
 import shutil
 
-from machinelib import MachineError, antigravity, check, governed, home as homes, rules, skills, state as states
+from machinelib import MachineError, antigravity, check, governed, home as homes, notify, rules, skills, state as states
 
 PROVENANCE = "skill-copies/provenance.json"
 
@@ -228,6 +228,7 @@ def run(source, home, codex=None):
     guard = antigravity.bundle(tools[antigravity.SCRIPT][1], generator["scripts/govlib/secrets.py"][1])
     antigravity.install(home, guard)
     written = _machine_skills(home, report, skill_set, installed)
+    notify.publish(home)
     _lock_file(home, report, set(skill_set))
     _machine_rules(home, report, codex)
     _links(home, report)

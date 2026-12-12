@@ -15,7 +15,7 @@ import machine_support as ms
 import support
 
 ITEMS = ("Codex rules", "Codex skill list", "Codex user-only key", "名称冲突",
-         "deny entries", "Antigravity hook", "links", "managed skills", "identity")
+         "deny entries", "Antigravity hook", "merge-handoff notify", "links", "managed skills", "identity")
 
 
 class CheckCase(support.TempDirCase):

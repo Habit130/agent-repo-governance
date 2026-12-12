@@ -64,6 +64,7 @@ SUITES = (
     ("machine-check", "test_machine_check", "macos"),
     ("machine-list", "test_machine_list", "macos"),
     ("machine-wizard", "test_machine_wizard", "macos"),
+    ("merge-handoff-notify", "test_merge_handoff_notify", "macos"),
 )
 
 # The scheduling unit is a suite module's test class, each run in its own child process.
