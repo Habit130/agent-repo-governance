@@ -23,6 +23,10 @@ DESCRIPTION_QUERY = (
     "timelineItems(first: 2, itemTypes: [MERGED_EVENT]) { pageInfo { hasNextPage } nodes { "
     "... on MergedEvent { mergeRefName commit { oid } } } } } } }"
 )
+REVIEW_EDITS_QUERY = (
+    "query($id: ID!) { node(id: $id) { ... on PullRequestReview { id body state submittedAt lastEditedAt "
+    "repository { nameWithOwner } userContentEdits(first: 1) { totalCount } } } }"
+)
 EARLY = "2026-11-10T09:44:00Z"
 LATE = "2026-11-10T09:46:00Z"
 
@@ -151,7 +155,14 @@ class RecordedMerge(VersionThreeRendered):
             calls.append({"args": ["api", "--include", "-f", "query=" + DESCRIPTION_QUERY,
                                    "-f", "owner=" + owner, "-f", "name=" + name, "-F", "number=54", "graphql"],
                           "stdout": "HTTP/2.0 200 OK\r\n\r\n" + json.dumps(data), "exit": self.description_exit})
+        review_history = self.api.get(f"{self.prefix}/pulls/54/reviews/PRR_reviewer1/edit-history")
+        if review_history is not None:
+            calls.append({"args": ["api", "--include", "-f", "query=" + REVIEW_EDITS_QUERY,
+                                   "-f", "id=PRR_reviewer1", "graphql"],
+                          "stdout": "HTTP/2.0 200 OK\r\n\r\n" + json.dumps(review_history), "exit": 0})
         for path, value in self.api.items():
+            if path.endswith("/edit-history"):
+                continue
             if "/contents/" in path:
                 args = ["api", "-H", "Accept: application/vnd.github.raw", path]
                 output = value
