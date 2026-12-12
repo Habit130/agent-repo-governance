@@ -67,7 +67,7 @@ def _timeout(env):
         value = float(env.get(TIMEOUT_ENV, ""))
     except (TypeError, ValueError):
         return DEFAULT_TIMEOUT
-    if value <= 0:
+    if not value > 0:  # also rejects NaN, whose comparisons are all false
         return DEFAULT_TIMEOUT
     # The override exists for offline tests; production stays at the hard 18s.
     return min(max(value, 0.1), DEFAULT_TIMEOUT)
