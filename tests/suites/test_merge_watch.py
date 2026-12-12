@@ -902,6 +902,31 @@ class VersionTenReviewerReview(unittest.TestCase):
                 case.reviewer_history["submittedAt"] = case.pr["merged_at"]
                 case.check(self, self.watch, (), ("#54 reviewer: indeterminate evidence at the merge timestamp",))
 
+    def test_missing_review_body_field_is_incomplete_not_missing(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        case = self.case("medium", reviews)
+        del case.reviewer_review["body"]
+        del case.reviewer_history["body"]
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # A confirmed empty body is still a proved malformed submission.
+        case = self.case("medium", reviews)
+        case.set_reviewer_body("")
+        case.check(self, self.watch, ("reviewer",))
+
+    def test_conflicting_review_state_sources_are_incomplete(self):
+        reviews = ["self-verification=clear", "reviewer=clear"]
+        case = self.case("medium", reviews)
+        case.reviewer_history["state"] = "DISMISSED"
+        case.check(self, self.watch, (), ("#54 Reviewer review: body at merge cannot be established",))
+        # A sibling valid review still proves the requirement.
+        case = self.case("medium", reviews)
+        case.reviewer_history["state"] = "DISMISSED"
+        sibling = dict(case.reviewer_review, id=9900000003, node_id="PRR_reviewer3")
+        case.reviews.append(sibling)
+        case.api["repos/Habit130/governance-sandbox/pulls/54/reviews/PRR_reviewer3/edit-history"] = {
+            "data": {"node": dict(case.reviewer_history, id="PRR_reviewer3", state="COMMENTED")}}
+        case.check(self, self.watch)
+
     def test_unreadable_review_history_is_incomplete_not_missing(self):
         reviews = ["self-verification=clear", "reviewer=clear"]
         case = self.case("medium", reviews)
