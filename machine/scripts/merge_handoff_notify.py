@@ -38,7 +38,12 @@ for _candidate in (
         sys.path.insert(0, os.path.realpath(_candidate))
         break
 
-from govlib.secrets import redact  # noqa: E402
+try:
+    from govlib.secrets import redact  # noqa: E402
+except Exception:
+    # A broken generator install must not break the caller: exit 0 silently,
+    # like every other degradation path in this wrapper.
+    raise SystemExit(0)
 
 
 SCHEMA_VERSION = 1
@@ -62,7 +67,10 @@ def _timeout(env):
         value = float(env.get(TIMEOUT_ENV, ""))
     except (TypeError, ValueError):
         return DEFAULT_TIMEOUT
-    return min(max(value, 0.1), DEFAULT_TIMEOUT) if value > 0 else DEFAULT_TIMEOUT
+    if value <= 0:
+        return DEFAULT_TIMEOUT
+    # The override exists for offline tests; production stays at the hard 18s.
+    return min(max(value, 0.1), DEFAULT_TIMEOUT)
 
 
 def _find_bark(env):
@@ -145,7 +153,9 @@ def _diagnose(message, detail=""):
 
 def _validated(data):
     """(repository, pr, head_sha, risk_tier, title, url) or None to skip silently."""
-    if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
+    version = data.get("schema_version") if isinstance(data, dict) else None
+    if not isinstance(data, dict) or isinstance(version, bool) \
+            or not isinstance(version, int) or version != SCHEMA_VERSION:
         return None
     if data.get("manual_merge_required") is not True:
         return None
