@@ -1161,8 +1161,8 @@ def _reviewer_evidence(pull, agent, version):
     facts = pull.conditional_evidence()
     reviewed = any_evidence(facts.at_merge("reviewer_review", agent))
     if reviewed is not True:
-        # Carry the indeterminate verdict back too: required() on the caller
-        # reports it only when this copy saw an equal-time witness.
+        # Report the indeterminate verdict here, on the copy that saw the
+        # equal-time witness, then promote it with the other problems.
         facts.required(reviewed, "reviewer")
         for message in facts.problems:
             unresolved(pull.problems, message)
